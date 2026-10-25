@@ -16,8 +16,14 @@ public static class ToolNames
     public const string DateTimeNow = "datetime.now";
     public const string Calculator = "math.calculate";
     public const string SqlTemplate = "sql.template";
+    public const string FilesList = "files.list";
+    public const string FilesRead = "files.read";
+    public const string FilesSearch = "files.search";
 
-    public static readonly string[] All = { DateTimeNow, Calculator, SqlTemplate };
+    public static readonly string[] All = { DateTimeNow, Calculator, SqlTemplate, FilesList, FilesRead, FilesSearch };
+
+    /// <summary>Tools only administrators may grant to agents.</summary>
+    public static readonly HashSet<string> PrivilegedOnly = new(StringComparer.OrdinalIgnoreCase) { SqlTemplate, FilesList, FilesRead, FilesSearch };
 }
 
 public sealed class DateTimeTool : ITool

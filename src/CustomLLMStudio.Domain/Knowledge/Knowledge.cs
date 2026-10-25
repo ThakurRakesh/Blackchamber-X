@@ -50,4 +50,4 @@ public sealed class KnowledgeChunk : TenantEntity
 }
 
 /// <summary>A retrieved chunk plus its similarity score and label, returned to the agent as cited evidence.</summary>
-public sealed record RetrievedChunk(string DocumentId, string SourceUri, string Text, double Score, SecurityLabel Label);
+public sealed record RetrievedChunk(string DocumentId, string SourceUri, string Text, double Score, SecurityLabel Label, float[]? Embedding = null);

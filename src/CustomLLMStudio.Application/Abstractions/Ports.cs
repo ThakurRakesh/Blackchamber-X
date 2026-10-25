@@ -43,13 +43,26 @@ public interface IModelValidator
     Task<ModelVersion> ValidateAsync(string filePath, string organizationId, CancellationToken ct = default);
 }
 
-/// <summary>Vector + metadata store for RAG knowledge chunks. Search never returns chunks above <c>maxLabel</c>.</summary>
+public sealed record RetrievalQuery(
+    string CollectionId,
+    string Text,
+    float[] Embedding,
+    int TopK,
+    SecurityLabel MaxLabel,
+    Domain.Agents.RetrievalMode Mode = Domain.Agents.RetrievalMode.Hybrid);
+
+/// <summary>Vector + keyword store for RAG knowledge chunks. Search never returns chunks above <c>MaxLabel</c>.</summary>
 public interface IVectorStore
 {
     Task UpsertAsync(IEnumerable<KnowledgeChunk> chunks, CancellationToken ct = default);
-    Task<IReadOnlyList<RetrievedChunk>> SearchAsync(
-        string collectionId, float[] queryEmbedding, int topK, SecurityLabel maxLabel, CancellationToken ct = default);
+    Task<IReadOnlyList<RetrievedChunk>> SearchAsync(RetrievalQuery query, CancellationToken ct = default);
     Task DeleteDocumentAsync(string documentId, CancellationToken ct = default);
+}
+
+/// <summary>Usage accounting and request log (one record per governed model call).</summary>
+public interface IInferenceLog
+{
+    Task RecordAsync(Domain.Operations.InferenceRecord record, CancellationToken ct = default);
 }
 
 /// <summary>Durable per-agent, per-account memory. Search never returns records above <c>maxLabel</c>.</summary>

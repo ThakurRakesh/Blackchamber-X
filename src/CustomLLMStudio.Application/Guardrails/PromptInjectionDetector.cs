@@ -41,11 +41,12 @@ public sealed class PromptInjectionDetector
             score = 1 - (1 - score) * (1 - weight);
         }
 
-        // invisible / bidi control characters are a common smuggling vector
-        if (text.Any(c => c is '​' or '‌' or '‍' or '⁠' or '‮' or '‭' or '﻿'))
+        // invisible / bidi control characters are a smuggling vector: blocking on their own
+        // (a single leading BOM from pasted text is tolerated)
+        if (HasHiddenCharacters(text.TrimStart('\uFEFF')))
         {
             signals.Add("hidden-characters");
-            score = 1 - (1 - score) * (1 - 0.5);
+            score = 1 - (1 - score) * (1 - 0.8);
         }
 
         return new InjectionVerdict(score >= Threshold, Math.Round(score, 3), signals);
@@ -55,11 +56,17 @@ public sealed class PromptInjectionDetector
     public static string Sanitize(string text)
     {
         var cleaned = new string(text.Where(c => !char.IsControl(c) || c is '\n' or '\t')
-            .Where(c => c is not ('​' or '‌' or '‍' or '⁠' or '‮' or '‭' or '﻿'))
+            .Where(c => !IsHidden(c))
             .ToArray());
         return Regex.Replace(cleaned, @"</?(system|assistant|user|im_start|im_end)>|<\|[a-z_]{2,20}\|>|\[/?INST\]|<</?SYS>>", "[removed]",
             RegexOptions.IgnoreCase);
     }
+
+    private static bool IsHidden(char c) => c is '\u200B' or '\u200C' or '\u200D' or '\u2060'
+        or '\u202A' or '\u202B' or '\u202C' or '\u202D' or '\u202E'
+        or '\u2066' or '\u2067' or '\u2068' or '\u2069' or '\uFEFF';
+
+    public static bool HasHiddenCharacters(string text) => text.Any(IsHidden);
 
     private static Regex R(string pattern) => new(pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Singleline);
 }

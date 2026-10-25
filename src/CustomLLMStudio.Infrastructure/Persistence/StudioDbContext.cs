@@ -6,6 +6,8 @@ using CustomLLMStudio.Domain.Identity;
 using CustomLLMStudio.Domain.Knowledge;
 using CustomLLMStudio.Domain.Memory;
 using CustomLLMStudio.Domain.Models;
+using CustomLLMStudio.Domain.Operations;
+using CustomLLMStudio.Domain.Pipelines;
 using CustomLLMStudio.Domain.Training;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -35,6 +37,9 @@ public sealed class StudioDbContext : DbContext
     public DbSet<Approval> Approvals => Set<Approval>();
     public DbSet<DatabaseConnection> DatabaseConnections => Set<DatabaseConnection>();
     public DbSet<QueryTemplate> QueryTemplates => Set<QueryTemplate>();
+    public DbSet<Pipeline> Pipelines => Set<Pipeline>();
+    public DbSet<InferenceRecord> InferenceRecords => Set<InferenceRecord>();
+    public DbSet<EvaluationRun> EvaluationRuns => Set<EvaluationRun>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -70,6 +75,12 @@ public sealed class StudioDbContext : DbContext
         StringList<AgentVersion>(a => a.AllowedTopics);
         StringList<AgentVersion>(a => a.BlockedTopics);
         StringList<AgentVersion>(a => a.Compartments);
+        StringList<AgentVersion>(a => a.Acronyms);
+        StringList<Pipeline>(p => p.AgentIds);
+        StringList<Pipeline>(p => p.StepPrompts);
+        b.Entity<Pipeline>().HasIndex(p => new { p.OrganizationId, p.Slug }).IsUnique();
+        b.Entity<InferenceRecord>().HasIndex(r => new { r.OrganizationId, r.CreatedUtc });
+        b.Entity<InferenceRecord>().HasIndex(r => r.AgentId);
         b.Entity<AgentVersion>().Ignore(a => a.Ceiling);
         b.Entity<AgentVersion>().Ignore(a => a.RestrictToScope);
         b.Entity<AgentVersion>().HasIndex(a => new { a.AgentId, a.VersionNo }).IsUnique();

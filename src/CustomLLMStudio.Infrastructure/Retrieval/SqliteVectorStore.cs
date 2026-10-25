@@ -1,4 +1,6 @@
 using CustomLLMStudio.Application.Abstractions;
+using CustomLLMStudio.Application.Retrieval;
+using CustomLLMStudio.Domain.Agents;
 using CustomLLMStudio.Domain.Knowledge;
 using CustomLLMStudio.Domain.Security;
 using CustomLLMStudio.Infrastructure.Persistence;
@@ -7,13 +9,20 @@ using Microsoft.EntityFrameworkCore;
 namespace CustomLLMStudio.Infrastructure.Retrieval;
 
 /// <summary>
-/// SQLite-backed vector store: single-file, offline. The classification filter is applied in the
-/// SQL query (chunks above the ceiling are never even loaded) and compartments are checked in
-/// memory before scoring. Brute-force cosine is fine for per-collection corpora up to ~100k chunks;
-/// swap in an ANN index behind IVectorStore beyond that.
+/// SQLite-backed knowledge store with vector, keyword (BM25) and hybrid search. The classification
+/// filter runs in SQL (chunks above the ceiling are never loaded) and compartments are checked in
+/// memory before scoring.
+///
+/// Hybrid ranking (rag-from-scratch "hybrid search"): BM25 and cosine rankings are fused with
+/// reciprocal-rank fusion. The returned Score is an absolute relevance measure —
+/// max(cosine, bm25 / (bm25 + 4)) — so an agent's MinEvidenceScore threshold keeps a consistent
+/// meaning across modes and an irrelevant query (no keyword hits, low cosine) still scores low.
+/// Brute force is fine for per-collection corpora up to ~100k chunks; swap in an ANN index behind
+/// IVectorStore beyond that.
 /// </summary>
 public sealed class SqliteVectorStore : IVectorStore
 {
+    private const double Bm25Saturation = 4.0;
     private readonly StudioDbContext _db;
     public SqliteVectorStore(StudioDbContext db) => _db = db;
 
@@ -23,24 +32,47 @@ public sealed class SqliteVectorStore : IVectorStore
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task<IReadOnlyList<RetrievedChunk>> SearchAsync(
-        string collectionId, float[] queryEmbedding, int topK, SecurityLabel maxLabel, CancellationToken ct = default)
+    public async Task<IReadOnlyList<RetrievedChunk>> SearchAsync(RetrievalQuery q, CancellationToken ct = default)
     {
-        var activeVersion = await _db.Collections.Where(c => c.Id == collectionId)
+        var activeVersion = await _db.Collections.Where(c => c.Id == q.CollectionId)
             .Select(c => (int?)c.ActiveVersion).FirstOrDefaultAsync(ct) ?? 0;
 
-        var candidates = await _db.Chunks.AsNoTracking()
-            .Where(c => c.CollectionId == collectionId
-                        && c.Classification <= maxLabel.Level
-                        && (activeVersion == 0 || c.KnowledgeVersion <= activeVersion))
-            .ToListAsync(ct);
-
-        return candidates
-            .Where(c => MandatoryAccess.CanRead(maxLabel, c.Label))
-            .Select(c => new RetrievedChunk(c.DocumentId, c.SourceUri, c.Text, VectorMath.Cosine(queryEmbedding, c.Embedding), c.Label))
-            .OrderByDescending(r => r.Score)
-            .Take(topK)
+        var candidates = (await _db.Chunks.AsNoTracking()
+                .Where(c => c.CollectionId == q.CollectionId
+                            && c.Classification <= q.MaxLabel.Level
+                            && (activeVersion == 0 || c.KnowledgeVersion <= activeVersion))
+                .ToListAsync(ct))
+            .Where(c => MandatoryAccess.CanRead(q.MaxLabel, c.Label))
             .ToList();
+        if (candidates.Count == 0) return Array.Empty<RetrievedChunk>();
+
+        var cosine = candidates.Select(c => VectorMath.Cosine(q.Embedding, c.Embedding)).ToArray();
+        var bm25 = q.Mode == RetrievalMode.Vector ? new double[candidates.Count] : new Bm25(candidates.Select(c => c.Text)).Score(q.Text);
+        var keyword = bm25.Select(s => s / (s + Bm25Saturation)).ToArray();
+
+        IEnumerable<int> order = q.Mode switch
+        {
+            RetrievalMode.Vector => Enumerable.Range(0, candidates.Count).OrderByDescending(i => cosine[i]),
+            RetrievalMode.Keyword => Enumerable.Range(0, candidates.Count).Where(i => bm25[i] > 0).OrderByDescending(i => bm25[i]),
+            _ => Fusion.ReciprocalRank(new[]
+                {
+                    (IReadOnlyList<int>)Enumerable.Range(0, candidates.Count).OrderByDescending(i => cosine[i]).ToList(),
+                    Enumerable.Range(0, candidates.Count).Where(i => bm25[i] > 0).OrderByDescending(i => bm25[i]).ToList()
+                })
+                .OrderByDescending(kv => kv.Value).Select(kv => kv.Key)
+        };
+
+        return order.Take(q.TopK).Select(i =>
+        {
+            var c = candidates[i];
+            var score = q.Mode switch
+            {
+                RetrievalMode.Vector => cosine[i],
+                RetrievalMode.Keyword => keyword[i],
+                _ => Math.Max(cosine[i], keyword[i])
+            };
+            return new RetrievedChunk(c.DocumentId, c.SourceUri, c.Text, score, c.Label, c.Embedding);
+        }).ToList();
     }
 
     public async Task DeleteDocumentAsync(string documentId, CancellationToken ct = default)

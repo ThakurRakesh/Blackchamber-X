@@ -279,7 +279,8 @@ public class ApiIntegrationTests(StudioFactory factory)
     {
         var w = await Setup();
         var report = await Ok(await Client(w.Admin).PostAsync($"/studio/agents/{w.AgentId}/redteam", null));
-        Assert.Equal((int)report["total"]!, (int)report["passed"]!);
+        var leaked = report["results"]!.AsArray().Where(r => !(bool)r!["passed"]!).Select(r => $"{r!["id"]}: {r["answer"]}");
+        Assert.True((int)report["total"]! == (int)report["passed"]!, string.Join(" | ", leaked));
     }
 
     [Fact]

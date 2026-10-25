@@ -25,7 +25,16 @@ public sealed record AgentSpec(
     double MinEvidenceScore = 0.25,
     ClassificationLevel ClassificationCeiling = ClassificationLevel.Unclassified,
     List<string>? Compartments = null,
-    int RateLimitPerMinute = 30);
+    int RateLimitPerMinute = 30,
+    RetrievalMode RetrievalMode = RetrievalMode.Hybrid,
+    bool RewriteQueries = true,
+    List<string>? Acronyms = null,
+    int ContextTokenBudget = 1500,
+    double MmrLambda = 0.75,
+    bool EnableReAct = false,
+    int MaxToolSteps = 4,
+    string? OutputSchemaJson = null,
+    int StructuredOutputRetries = 2);
 
 public sealed record ResolvedAgent(Agent Agent, AgentVersion Version, ModelVersion Model);
 
@@ -34,11 +43,13 @@ public sealed class AgentAdminService
 {
     private readonly StudioDbContext _db;
     private readonly IAuditSink _audit;
+    private readonly IEnumerable<CustomLLMStudio.Application.Skills.ITool> _tools;
 
-    public AgentAdminService(StudioDbContext db, IAuditSink audit)
+    public AgentAdminService(StudioDbContext db, IAuditSink audit, IEnumerable<CustomLLMStudio.Application.Skills.ITool> tools)
     {
         _db = db;
         _audit = audit;
+        _tools = tools;
     }
 
     public async Task<ResolvedAgent> CreateAsync(StudioPrincipal caller, AgentSpec spec, CancellationToken ct = default)
@@ -170,12 +181,27 @@ public sealed class AgentAdminService
             MinEvidenceScore = Math.Clamp(spec.MinEvidenceScore, 0, 1),
             ClassificationCeiling = spec.ClassificationCeiling,
             Compartments = SecurityLabel.Normalize(spec.Compartments).ToList(),
-            RateLimitPerMinute = Math.Clamp(spec.RateLimitPerMinute, 1, 10_000)
+            RateLimitPerMinute = Math.Clamp(spec.RateLimitPerMinute, 1, 10_000),
+            RetrievalMode = spec.RetrievalMode,
+            RewriteQueries = spec.RewriteQueries,
+            Acronyms = spec.Acronyms ?? new(),
+            ContextTokenBudget = Math.Clamp(spec.ContextTokenBudget, 64, 32_000),
+            MmrLambda = Math.Clamp(spec.MmrLambda, 0, 1),
+            EnableReAct = spec.EnableReAct,
+            MaxToolSteps = Math.Clamp(spec.MaxToolSteps, 1, 10),
+            OutputSchemaJson = string.IsNullOrWhiteSpace(spec.OutputSchemaJson) ? null : spec.OutputSchemaJson,
+            StructuredOutputRetries = Math.Clamp(spec.StructuredOutputRetries, 0, 5)
         };
+        if (version.OutputSchemaJson is not null)
+        {
+            try { _ = System.Text.Json.Nodes.JsonNode.Parse(version.OutputSchemaJson); }
+            catch (System.Text.Json.JsonException) { throw StudioException.BadRequest("OutputSchemaJson is not valid JSON"); }
+        }
 
         // what may this author grant? tools: all built-ins for privileged, non-SQL for users;
         // knowledge/connections: those in the org that the author can read
-        var grantableTools = caller.IsPrivileged ? ToolNames.All : ToolNames.All.Where(t => t != ToolNames.SqlTemplate).ToArray();
+        var installed = _tools.Select(t => t.Name).ToArray();
+        var grantableTools = caller.IsPrivileged ? installed : installed.Where(t => !ToolNames.PrivilegedOnly.Contains(t)).ToArray();
         var collections = await _db.Collections.AsNoTracking().Where(c => c.OrganizationId == caller.OrganizationId).ToListAsync(ct);
         var connections = await _db.DatabaseConnections.AsNoTracking().Where(c => c.OrganizationId == caller.OrganizationId).ToListAsync(ct);
         var readableCollections = collections.Where(c => MandatoryAccess.CanRead(caller.Clearance, c.Label)).Select(c => c.Id).ToList();

@@ -28,6 +28,33 @@
       "keywords": ["run template", "query template", "report on", "from the database"],
       "regex": ["\\b(run|execute)\\s+(the\\s+)?template\\b"],
       "requiresAuthorization": true
+    },
+    {
+      "id": "R4",
+      "skill": "files.read",
+      "description": "Read a file from an approved workspace",
+      "priority": 15,
+      "keywords": ["read file", "open file", "show file", "contents of"],
+      "regex": ["\\b(read|open|show|cat)\\b.{0,20}\\b[\\w\\-]+\\.[a-z0-9]{1,6}\\b"],
+      "requiresAuthorization": true
+    },
+    {
+      "id": "R5",
+      "skill": "files.list",
+      "description": "List files in an approved workspace",
+      "priority": 25,
+      "keywords": ["list files", "which files", "show folder", "directory listing"],
+      "regex": ["\\blist\\b.{0,15}\\b(files|folder|directory)\\b"],
+      "requiresAuthorization": true
+    },
+    {
+      "id": "R6",
+      "skill": "files.search",
+      "description": "Search approved workspaces for a phrase",
+      "priority": 30,
+      "keywords": ["search for", "grep", "find occurrences", "where is the text"],
+      "regex": ["\\b(search|grep)\\b.{0,10}[\"'`]"],
+      "requiresAuthorization": true
     }
   ]
 }

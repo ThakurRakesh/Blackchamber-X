@@ -27,6 +27,16 @@ public sealed class Agent : TenantEntity
     }
 }
 
+public enum RetrievalMode
+{
+    /// <summary>Embedding similarity only.</summary>
+    Vector,
+    /// <summary>BM25 keyword + embedding similarity fused with reciprocal-rank fusion.</summary>
+    Hybrid,
+    /// <summary>BM25 keyword only.</summary>
+    Keyword
+}
+
 public enum ScopeMode
 {
     /// <summary>Answers only from retrieved evidence above the threshold; refuses otherwise. Default.</summary>
@@ -82,6 +92,27 @@ public sealed class AgentVersion : TenantEntity
 
     /// <summary>Max requests per minute per caller for this agent.</summary>
     public int RateLimitPerMinute { get; set; } = 30;
+
+    // ---- retrieval (rag-from-scratch / leantoken techniques) ----
+    public RetrievalMode RetrievalMode { get; set; } = RetrievalMode.Hybrid;
+    /// <summary>Normalize, strip filler and expand acronyms before retrieval.</summary>
+    public bool RewriteQueries { get; set; } = true;
+    /// <summary>Acronym expansions, "ABBR=Full form" (e.g. "MTBF=mean time between failures").</summary>
+    public List<string> Acronyms { get; set; } = new();
+    /// <summary>Token budget for retrieved evidence + memory in the prompt. Evidence is packed, never overflowed.</summary>
+    public int ContextTokenBudget { get; set; } = 1500;
+    /// <summary>Maximal-marginal-relevance diversity: 1 = pure relevance, lower = more diverse evidence.</summary>
+    public double MmrLambda { get; set; } = 0.75;
+
+    // ---- reasoning and tools (ReAct, ai-agents-from-scratch) ----
+    /// <summary>Let a capable model choose allow-listed tools in a Thought/Action/Observation loop.</summary>
+    public bool EnableReAct { get; set; }
+    public int MaxToolSteps { get; set; } = 4;
+
+    // ---- structured output (ai-product-from-scratch) ----
+    /// <summary>Optional JSON Schema the answer must satisfy. Invalid output is retried, then withheld.</summary>
+    public string? OutputSchemaJson { get; set; }
+    public int StructuredOutputRetries { get; set; } = 2;
 
     public bool IsPublished { get; set; }
 }

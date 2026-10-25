@@ -9,6 +9,7 @@ using CustomLLMStudio.Infrastructure.Knowledge;
 using CustomLLMStudio.Infrastructure.Memory;
 using CustomLLMStudio.Infrastructure.Native;
 using CustomLLMStudio.Infrastructure.Persistence;
+using CustomLLMStudio.Infrastructure.Plugins;
 using CustomLLMStudio.Infrastructure.Retrieval;
 using CustomLLMStudio.Infrastructure.Runtime;
 using CustomLLMStudio.Infrastructure.Security;
@@ -61,6 +62,7 @@ public static class ServiceCollectionExtensions
         Bind<GuardrailOptions>("Guardrails");
         Bind<IngestionOptions>("Ingestion");
         Bind<BootstrapOptions>("Bootstrap");
+        Bind<WorkspaceOptions>("Files");
         _ = egress; _ = ollama;
 
         var dbPath = builderOptions.DatabasePath ?? Path.Combine(paths.DataDirectory, "studio.db");
@@ -74,6 +76,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
         services.AddSingleton<IEgressPolicy, EgressPolicy>();
         services.AddSingleton<IAuditSink, EfAuditSink>();
+        services.AddSingleton<IInferenceLog, EfInferenceLog>();
         services.AddSingleton<PromptInjectionDetector>();
         services.AddSingleton<OutputGuard>();
         services.AddSingleton<RateLimiter>();
@@ -108,6 +111,16 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ITool, DateTimeTool>();
         services.AddSingleton<ITool, CalculatorTool>();
         services.AddScoped<ITool, SqlTemplateTool>();
+        services.AddSingleton<ITool, FilesListTool>();
+        services.AddSingleton<ITool, FilesReadTool>();
+        services.AddSingleton<ITool, FilesSearchTool>();
+
+        // supply-chain-controlled plugins (pinned SHA-384 + static inspection)
+        var pluginOptions = new PluginOptions { Directory = Path.Combine(paths.DataDirectory, "plugins") };
+        section.GetSection("Plugins").Bind(pluginOptions);
+        var (pluginTools, pluginStatus) = PluginLoader.Load(pluginOptions);
+        services.AddSingleton<IReadOnlyList<PluginStatus>>(pluginStatus);
+        foreach (var t in pluginTools) services.AddSingleton<ITool>(t);
         services.AddScoped<AgentChatService>();
 
         // training
