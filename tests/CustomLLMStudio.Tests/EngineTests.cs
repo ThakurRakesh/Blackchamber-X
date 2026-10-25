@@ -1,0 +1,251 @@
+using System.Text;
+using CustomLLMStudio.Application.Memory;
+using CustomLLMStudio.Application.Skills;
+using CustomLLMStudio.Domain.Agents;
+using CustomLLMStudio.Domain.Memory;
+using CustomLLMStudio.Domain.Training;
+using CustomLLMStudio.Infrastructure.Knowledge;
+using CustomLLMStudio.Infrastructure.Native;
+using CustomLLMStudio.Infrastructure.Runtime;
+using CustomLLMStudio.Infrastructure.Security;
+using CustomLLMStudio.Infrastructure.Tools;
+using CustomLLMStudio.Infrastructure.Training;
+using System.Security.Cryptography;
+
+namespace CustomLLMStudio.Tests;
+
+public class NativeEngineTests
+{
+    [Fact]
+    public void Bpe_roundtrips_any_text()
+    {
+        var corpus = string.Concat(Enumerable.Repeat("the radar warms up. the generator runs on JP-8. ", 30));
+        var tok = BpeTokenizer.Train(corpus, 300);
+        Assert.True(tok.Merges.Count > 0);
+        foreach (var s in new[] { "the radar warms up", "नमस्ते दुनिया 🚀", "", "x\ny\tz" })
+            Assert.Equal(s, tok.Decode(tok.Encode(s)));
+        Assert.True(tok.Encode("the radar").Count < Encoding.UTF8.GetByteCount("the radar"));
+    }
+
+    [Fact]
+    public void Gradients_match_finite_differences()
+    {
+        var tok = BpeTokenizer.Train("abc abc abd", 260);
+        var model = new GptModel(new GptConfig(tok.VocabSize, 8, 8, 2, 1), tok, seed: 3);
+        var ids = new[] { 97, 98, 99, 32, 97 };
+        var targets = new[] { 98, 99, 32, 97, 98 };
+
+        var loss = Ops.CrossEntropy(model.Forward(ids), targets);
+        loss.Backward();
+
+        var rng = new Random(1);
+        var checkedCount = 0;
+        foreach (var p in model.Parameters.Where(p => p.Data.Length > 1).Take(12))
+        {
+            for (var k = 0; k < 3; k++)
+            {
+                var i = rng.Next(p.Data.Length);
+                var analytic = p.G[i];
+                var orig = p.Data[i];
+                const float h = 1e-2f;
+                Ops.NoGrad = true;
+                p.Data[i] = orig + h; var lp = Ops.CrossEntropy(model.Forward(ids), targets).Data[0];
+                p.Data[i] = orig - h; var lm = Ops.CrossEntropy(model.Forward(ids), targets).Data[0];
+                Ops.NoGrad = false;
+                p.Data[i] = orig;
+                var numeric = (lp - lm) / (2 * h);
+                if (Math.Abs(numeric) < 1e-4 && Math.Abs(analytic) < 1e-4) continue;
+                Assert.True(Math.Abs(numeric - analytic) <= 0.05 * Math.Max(Math.Abs(numeric), Math.Abs(analytic)) + 2e-3,
+                    $"grad mismatch: analytic {analytic} numeric {numeric}");
+                checkedCount++;
+            }
+        }
+        Assert.True(checkedCount > 5);
+    }
+
+    [Fact]
+    public async Task Scratch_training_reduces_loss_and_model_is_encrypted_at_rest()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var data = Path.Combine(dir, "d.txt");
+        await File.WriteAllTextAsync(data, string.Join("\n\n", Enumerable.Repeat("The generator uses JP-8 fuel only.", 5)));
+        var store = new NativeModelStore(new AesGcmStreamingCrypto(), new StudioKeyRing(RandomNumberGenerator.GetBytes(32)));
+        var trainer = new NativeTrainer(store);
+        var losses = new List<double>();
+        var job = new TrainingJob { OutputModelName = "t", Steps = 60, Layers = 1, EmbeddingDim = 32, Heads = 2, ContextLength = 32, VocabSize = 300, LearningRate = 5e-3 };
+        var output = await trainer.RunAsync(job, new TrainingDataset { FilePath = data }, null, dir,
+            new SyncProgress(l => { if (l.StartsWith("step")) losses.Add(double.Parse(l.Split("loss=")[1].Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture)); }));
+
+        Assert.True(losses.Last() < losses.First() * 0.6, $"loss {losses.First()} → {losses.Last()}");
+        var bytes = await File.ReadAllBytesAsync(output.ModelPath);
+        Assert.Equal("CLMS"u8.ToArray(), bytes[..4]);                  // encrypted envelope, not plaintext model
+        Assert.DoesNotContain("CLMSGPT1", Encoding.ASCII.GetString(bytes));
+        var model = await store.LoadAsync(output.ModelPath);
+        Assert.Equal(job.Steps, model.Metadata.Steps);
+
+        bytes[200] ^= 0xFF;
+        var tampered = Path.Combine(dir, "tampered" + NativeModelStore.Extension);
+        await File.WriteAllBytesAsync(tampered, bytes);
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.LoadAsync(tampered));
+    }
+
+    [Fact]
+    public void Dataset_reader_formats()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var p = Path.Combine(dir, "d.jsonl");
+        File.WriteAllLines(p, new[]
+        {
+            """{"prompt":"p1","response":"r1"}""",
+            """{"instruction":"i","input":"x","output":"o"}""",
+            """{"messages":[{"role":"user","content":"u"},{"role":"assistant","content":"a"}]}""",
+            """{"text":"plain"}"""
+        });
+        var recs = DatasetReader.ReadRecords(p);
+        Assert.Equal(4, recs.Count);
+        Assert.Equal(GptModel.FormatRecord("p1", "r1"), recs[0]);
+        File.AppendAllText(p, "{\"unknown\":1}\n");
+        Assert.Throws<InvalidDataException>(() => DatasetReader.ReadRecords(p));
+    }
+
+    private sealed class SyncProgress(Action<string> a) : IProgress<string>
+    {
+        public void Report(string value) => a(value);
+    }
+}
+
+public class MemoryTests
+{
+    [Fact]
+    public void Extracts_facts_not_questions()
+    {
+        var facts = MemoryManager.ExtractFacts("My unit is 3rd Signal Battalion. What is the radar voltage? We use JP-8 fuel.");
+        Assert.Contains(facts, f => f.Contains("3rd Signal"));
+        Assert.Contains(facts, f => f.Contains("JP-8"));
+        Assert.DoesNotContain(facts, f => f.Contains("voltage"));
+    }
+
+    [Fact]
+    public void Mem0_decisions()
+    {
+        Assert.Equal(MemoryOperation.Add, MemoryManager.Decide("my unit is alpha", null).Operation);
+        Assert.Equal(MemoryOperation.None, MemoryManager.Decide("my unit is alpha", new RecalledMemory("1", "my unit is alpha", MemoryKind.Fact, 0.97)).Operation);
+        Assert.Equal(MemoryOperation.Update, MemoryManager.Decide("my unit is bravo", new RecalledMemory("1", "my unit is alpha", MemoryKind.Fact, 0.8)).Operation);
+        Assert.Equal(MemoryOperation.Delete, MemoryManager.Decide("I no longer use JP-8", new RecalledMemory("1", "I use JP-8", MemoryKind.Fact, 0.7)).Operation);
+        Assert.Equal(MemoryOperation.Add, MemoryManager.Decide("my rank is major", new RecalledMemory("1", "radar volts", MemoryKind.Fact, 0.1)).Operation);
+    }
+
+    [Fact]
+    public void Hashing_embedder_is_deterministic_and_lexical()
+    {
+        var a = HashingEmbedder.Embed("generator fuel JP-8");
+        Assert.Equal(a, HashingEmbedder.Embed("generator fuel JP-8"));
+        var near = CustomLLMStudio.Infrastructure.Retrieval.VectorMath.Cosine(a, HashingEmbedder.Embed("what fuel does the generator use"));
+        var far = CustomLLMStudio.Infrastructure.Retrieval.VectorMath.Cosine(a, HashingEmbedder.Embed("chocolate cake recipe"));
+        Assert.True(near > far + 0.2, $"near {near} far {far}");
+    }
+
+    [Fact]
+    public void Chunker_respects_size()
+    {
+        var text = string.Join("\n\n", Enumerable.Range(0, 50).Select(i => $"Paragraph {i}. " + new string('x', 100)));
+        var chunks = IngestionPipeline.Chunk(text, 500, 50).ToList();
+        Assert.True(chunks.Count > 5);
+        Assert.All(chunks, c => Assert.True(c.Length <= 700));
+    }
+}
+
+public class ToolTests
+{
+    [Theory]
+    [InlineData("2+3*4", 14)]
+    [InlineData("(2+3)*4", 20)]
+    [InlineData("2^10", 1024)]
+    [InlineData("-3 + 10 % 4", -1)]
+    public void Calculator(string expr, double expected) => Assert.Equal(expected, CalculatorTool.Evaluate(expr), 6);
+
+    [Theory]
+    [InlineData("1/0")]
+    [InlineData("2+")]
+    [InlineData("abc")]
+    public void Calculator_rejects(string expr) => Assert.ThrowsAny<Exception>(() => CalculatorTool.Evaluate(expr));
+
+    [Theory]
+    [InlineData("SELECT * FROM t WHERE a = $a", true)]
+    [InlineData("with x as (select 1) select * from x", true)]
+    [InlineData("DELETE FROM t", false)]
+    [InlineData("SELECT 1; DROP TABLE t", false)]
+    [InlineData("select * from t; attach database 'x' as y", false)]
+    [InlineData("PRAGMA table_info(t)", false)]
+    public void Sql_template_safety(string sql, bool ok) => Assert.Equal(ok, SqlTemplateTool.IsSafeSelect(sql));
+
+    [Fact]
+    public void Skill_router_only_routes_allowed_tools()
+    {
+        var table = new SkillRoutingTable
+        {
+            Rules =
+            {
+                new SkillRule { Id = "R1", Skill = "math.calculate", Keywords = { "calculate" }, Regex = { @"\d+\s*[-+*/]\s*\d" } },
+                new SkillRule { Id = "R2", Skill = "datetime.now", Keywords = { "what time" } }
+            }
+        };
+        var router = new SkillRouter(table);
+        var agent = new AgentVersion { AllowedTools = { "math.calculate" } };
+        Assert.Equal("math.calculate", router.Route("calculate 2 + 2", agent).Single().Rule.Skill);
+        Assert.Empty(router.Route("what time is it", agent));
+    }
+}
+
+public class SoupTests
+{
+    private sealed class FakeRunner : IProcessRunner
+    {
+        public readonly List<string> Calls = new();
+        public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> args, string workingDir,
+            IReadOnlyDictionary<string, string>? env, IProgress<string>? log, CancellationToken ct)
+        {
+            Calls.Add(fileName + " " + string.Join(' ', args));
+            if (args[0] == "export")
+                File.WriteAllText(Path.Combine(workingDir, "model-q4_k_m.gguf"), "GGUF");
+            if (args[0] == "train") Assert.Equal("1", env!["HF_HUB_OFFLINE"]);
+            return Task.FromResult(new ProcessResult(0, "ok"));
+        }
+    }
+
+    [Fact]
+    public void Config_uses_documented_keys()
+    {
+        var yaml = SoupTrainer.BuildConfig(new TrainingJob { Method = TrainingMethod.Dpo, LayerStreaming = true, LoraRank = 8 },
+            new TrainingDataset { FilePath = "d.jsonl", Format = "dpo" }, "/models/base", "/out");
+        Assert.Contains("task: dpo", yaml);
+        Assert.Contains("base: /models/base", yaml);
+        Assert.Contains("stream_layers: true", yaml);
+        Assert.Contains("r: 8", yaml);
+        Assert.Contains("format: dpo", yaml);
+    }
+
+    [Fact]
+    public async Task Runs_train_export_and_registers_with_ollama()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var baseDir = Directory.CreateDirectory(Path.Combine(dir, "base")).FullName;
+        var runner = new FakeRunner();
+        var soup = new SoupTrainer(new SoupOptions(), runner);
+        var output = await soup.RunAsync(new TrainingJob { Method = TrainingMethod.Lora, OutputModelName = "Maint Bot" },
+            new TrainingDataset { FilePath = Path.Combine(dir, "d.jsonl") }, baseDir, Path.Combine(dir, "out"));
+        Assert.Equal("clms-maint-bot:latest", output.ModelPath);
+        Assert.Collection(runner.Calls,
+            c => Assert.StartsWith("soup train --config", c),
+            c => Assert.Contains("export --model", c),
+            c => Assert.StartsWith("ollama create clms-maint-bot:latest -f", c));
+    }
+
+    [Fact]
+    public async Task Air_gapped_rejects_hub_ids()
+    {
+        var soup = new SoupTrainer(new SoupOptions { AirGapped = true }, new FakeRunner());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => soup.RunAsync(new TrainingJob { Method = TrainingMethod.Sft },
+            new TrainingDataset(), "meta-llama/Llama-3.1-8B-Instruct", Path.GetTempPath()));
+    }
+}

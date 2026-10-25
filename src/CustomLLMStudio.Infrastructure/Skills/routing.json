@@ -1,0 +1,33 @@
+{
+  "version": "1",
+  "_comment": "Skill routing table in the style of reverse-skill's skills/config/routing.json. Each rule routes a request to one allow-listed Studio tool. A rule only fires for agents whose AllowedTools contain its skill.",
+  "rules": [
+    {
+      "id": "R1",
+      "skill": "math.calculate",
+      "description": "Arithmetic in the request",
+      "priority": 10,
+      "keywords": ["calculate", "compute", "how much is", "what is the total", "sum of"],
+      "regex": ["\\d+(\\.\\d+)?\\s*[-+*/%^]\\s*\\(?\\d"],
+      "requiresAuthorization": false
+    },
+    {
+      "id": "R2",
+      "skill": "datetime.now",
+      "description": "Current date or time",
+      "priority": 20,
+      "keywords": ["current time", "today's date", "what time", "what day", "date today", "time now"],
+      "regex": ["\\b(what|current)\\b.{0,15}\\b(date|time|day)\\b"],
+      "requiresAuthorization": false
+    },
+    {
+      "id": "R3",
+      "skill": "sql.template",
+      "description": "Run an approved read-only query template",
+      "priority": 5,
+      "keywords": ["run template", "query template", "report on", "from the database"],
+      "regex": ["\\b(run|execute)\\s+(the\\s+)?template\\b"],
+      "requiresAuthorization": true
+    }
+  ]
+}

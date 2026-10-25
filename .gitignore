@@ -1,0 +1,12 @@
+bin/
+obj/
+*.user
+.vs/
+.vscode/
+*.db
+*.db-shm
+*.db-wal
+/data/
+/artifacts/
+TestResults/
+*.clmsgpt

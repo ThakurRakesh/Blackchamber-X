@@ -1,0 +1,27 @@
+using CustomLLMStudio.Infrastructure.Services;
+
+namespace CustomLLMStudio.Api.Endpoints;
+
+public static class AuthExtensions
+{
+    private const string Key = "clms.principal";
+
+    /// <summary>Resolves "Authorization: Bearer &lt;session or clms_ API key&gt;" (or X-Api-Key) on every request.</summary>
+    public static IApplicationBuilder UseStudioAuthentication(this IApplicationBuilder app)
+        => app.Use(async (ctx, next) =>
+        {
+            var header = ctx.Request.Headers.Authorization.ToString();
+            var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : null;
+            token ??= ctx.Request.Headers["X-Api-Key"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                var auth = ctx.RequestServices.GetRequiredService<AuthService>();
+                var principal = await auth.AuthenticateAsync(token, ctx.RequestAborted);
+                if (principal is not null) ctx.Items[Key] = principal;
+            }
+            await next();
+        });
+
+    public static StudioPrincipal Principal(this HttpContext ctx)
+        => ctx.Items.TryGetValue(Key, out var p) && p is StudioPrincipal sp ? sp : throw StudioException.Unauthorized();
+}
