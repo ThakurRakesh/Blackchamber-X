@@ -12,7 +12,9 @@ using CustomLLMStudio.Infrastructure.Persistence;
 using CustomLLMStudio.Infrastructure.Plugins;
 using CustomLLMStudio.Infrastructure.Retrieval;
 using CustomLLMStudio.Infrastructure.Runtime;
+using CustomLLMStudio.Infrastructure.Caching;
 using CustomLLMStudio.Infrastructure.Security;
+using CustomLLMStudio.Infrastructure.Storage;
 using CustomLLMStudio.Infrastructure.Services;
 using CustomLLMStudio.Infrastructure.Tools;
 using CustomLLMStudio.Infrastructure.Training;
@@ -64,6 +66,8 @@ public static class ServiceCollectionExtensions
         Bind<BootstrapOptions>("Bootstrap");
         Bind<WorkspaceOptions>("Files");
         Bind<AnthropicOptions>("Anthropic");
+        Bind<StorageOptions>("Storage");
+        Bind<CacheOptions>("Cache");
         _ = egress; _ = ollama;
 
         var dbPath = builderOptions.DatabasePath ?? Path.Combine(paths.DataDirectory, "studio.db");
@@ -81,6 +85,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<PromptInjectionDetector>();
         services.AddSingleton<OutputGuard>();
         services.AddSingleton<RateLimiter>();
+        services.AddSingleton<IDistributedCacheService, MemoryDistributedCacheService>();
+        services.AddSingleton<IArtifactStorage, FileSystemArtifactStorage>();
 
         // runtimes and embeddings
         services.AddSingleton<NativeModelStore>();

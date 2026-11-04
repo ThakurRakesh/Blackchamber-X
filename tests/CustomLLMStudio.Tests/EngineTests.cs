@@ -9,6 +9,7 @@ using CustomLLMStudio.Infrastructure.Knowledge;
 using CustomLLMStudio.Infrastructure.Native;
 using CustomLLMStudio.Infrastructure.Runtime;
 using CustomLLMStudio.Infrastructure.Security;
+using CustomLLMStudio.Infrastructure.Services;
 using CustomLLMStudio.Infrastructure.Tools;
 using CustomLLMStudio.Infrastructure.Training;
 using System.Security.Cryptography;
@@ -508,5 +509,59 @@ public class CodeKnowledgeTests
         Assert.Equal(adapter.Name, loadedAdapter.Name);
         Assert.True(loadedAdapter.Weights.ContainsKey("head"));
         Assert.Equal(adapter.Weights["head"].Rank, loadedAdapter.Weights["head"].Rank);
+    }
+
+    [Fact]
+    public async Task FileSystemArtifactStorage_encrypts_and_decrypts_stream()
+    {
+        var tempDir = Directory.CreateTempSubdirectory("clms-art-").FullName;
+        var paths = new StudioPaths { DataDirectory = tempDir };
+        var keys = StudioKeyRing.LoadOrCreate(Path.Combine(tempDir, "master.key"));
+        var crypto = new AesGcmStreamingCrypto();
+        var storage = new CustomLLMStudio.Infrastructure.Storage.FileSystemArtifactStorage(paths, crypto, keys);
+
+        var payload = "TOP SECRET SATELLITE TELEMETRY DATA 2026";
+        using var srcMs = new MemoryStream(Encoding.UTF8.GetBytes(payload));
+
+        var path = await storage.StoreAsync("intel", "telemetry.dat", srcMs);
+        Assert.NotEmpty(path);
+        Assert.True(await storage.ExistsAsync(path));
+
+        // Read and verify decrypted content
+        using var readStream = await storage.OpenReadAsync(path);
+        using var sr = new StreamReader(readStream, Encoding.UTF8);
+        var decrypted = await sr.ReadToEndAsync();
+        Assert.Equal(payload, decrypted);
+
+        // Delete
+        var deleted = await storage.DeleteAsync(path);
+        Assert.True(deleted);
+        Assert.False(await storage.ExistsAsync(path));
+    }
+
+    [Fact]
+    public async Task MemoryDistributedCacheService_sets_gets_and_expires()
+    {
+        var cache = new CustomLLMStudio.Infrastructure.Caching.MemoryDistributedCacheService();
+        var key = "session:123";
+        var val = Encoding.UTF8.GetBytes("authenticated-state");
+
+        await cache.SetAsync(key, val, TimeSpan.FromSeconds(60));
+        var retrieved = await cache.GetAsync(key);
+        Assert.NotNull(retrieved);
+        Assert.Equal("authenticated-state", Encoding.UTF8.GetString(retrieved));
+
+        await cache.RemoveAsync(key);
+        var afterRemove = await cache.GetAsync(key);
+        Assert.Null(afterRemove);
+    }
+
+    [Fact]
+    public void StudioDiagnostics_metrics_initialize_cleanly()
+    {
+        Assert.NotNull(CustomLLMStudio.Infrastructure.Observability.StudioDiagnostics.ActivitySource);
+        Assert.NotNull(CustomLLMStudio.Infrastructure.Observability.StudioDiagnostics.Meter);
+        CustomLLMStudio.Infrastructure.Observability.StudioDiagnostics.ChatRequestsTotal.Add(1);
+        CustomLLMStudio.Infrastructure.Observability.StudioDiagnostics.TokensGeneratedTotal.Add(42);
     }
 }

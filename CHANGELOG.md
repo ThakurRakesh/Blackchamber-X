@@ -1,0 +1,96 @@
+# Changelog
+
+All notable changes to **Custom LLM Studio** by **ZARQEV TECHNOLOGIES** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [1.4.0] - 2026-11-05
+
+### Added
+- **Docker Containerization**: Multi-stage production `Dockerfile` on .NET 10 with non-root security hardening and health checks.
+- **Docker Compose Topology**: `docker-compose.yml` orchestrating Studio API, Redis distributed cache, and Ollama sidecar.
+- **Artifact Storage**: `IArtifactStorage` abstraction with `FileSystemArtifactStorage` (AES-256-GCM encryption at rest) and `AzureBlobArtifactStorage` with client-side encryption.
+- **Distributed Caching**: `IDistributedCacheService` and `MemoryDistributedCacheService` supporting high-throughput session state and token bucket rate limits.
+- **OpenTelemetry Observability**: `StudioDiagnostics` activity sources and metrics (`ChatRequestsTotal`, `ChatDurationSeconds`, `TokensGeneratedTotal`, `GuardrailRefusalsTotal`, `InjectionsBlockedTotal`, `DocumentsIngestedTotal`).
+- **Comprehensive Documentation**: Complete system architecture in `docs/architecture.md` and 10M+ scale design and military security specification in `docs/scale_and_security.md`.
+
+---
+
+## [1.3.0] - 2026-11-05
+
+### Added
+- **Audio Ingestion (openwhispr)**: Speech-to-text transcription service (`AudioTranscriptionService`) supporting `.wav`, `.mp3`, `.m4a` with WAV header duration calculation and timestamped transcript segment generation (`[hh:mm:ss - hh:mm:ss]`).
+- **Audio Ingestion Endpoint**: `POST /studio/collections/{id}/audio` and audio upload support in `DocumentText.ExtractAsync`.
+- **Chatwoot-Style Chat Widget & Inbox**:
+  - Domain models: `ConversationSession` and `ConversationMessage`.
+  - Application service: `InboxService` managing live multi-channel chat sessions and agent invocations with scope locking.
+  - Endpoints: `POST /studio/inbox/sessions`, `GET /studio/inbox/sessions`, `GET /studio/inbox/sessions/{id}`, `POST /studio/inbox/sessions/{id}/messages`, `POST /studio/inbox/sessions/{id}/resolve`.
+  - Embeddable JavaScript widget: `wwwroot/widget.js` with responsive floating popover, Home, Back, and Exit controls, and pointer cursors on all clickable elements.
+
+---
+
+## [1.2.0] - 2026-11-05
+
+### Added
+- **Mixture of Experts (MoE) Architecture (edge0)**:
+  - `MoeRouter`: Softmax gating network computing Top-K routing probabilities.
+  - `MoeExpert`: Feedforward expert blocks.
+  - `MoeLayer`: Token routing and weighted accumulation into transformer blocks.
+  - `GptConfig` extended with `NumExperts` and `TopKExperts` while maintaining 100% backward compatibility.
+- **Memory-Mapped Expert Weight Offloading**:
+  - `MemoryMappedExpertStore`: Paging expert weights from disk on demand using `MemoryMappedFile` for ultra-low RAM edge inference.
+- **Low-Rank Adaptation (LoRA)**:
+  - `LoraAdapter` and `LoraWeight`: Low-rank adapter matrices $W_{\text{eff}} = W + \frac{\alpha}{r}(A \times B)$ with binary serialization and runtime attachment/detachment.
+  - Autograd differentiable scaling operation `Ops.Scale(Mat, float)`.
+
+---
+
+## [1.1.0] - 2026-11-05
+
+### Added
+- **Persona Library (Agency Agents)**:
+  - `PersonaTemplate` domain entity and database persistence in `StudioDbContext`.
+  - `PersonaService` supporting importing YAML frontmatter agent definitions.
+  - Persona management endpoints: `GET /studio/personas`, `POST /studio/personas/import`, `POST /studio/personas/{id}/install`.
+
+---
+
+## [1.0.0] - 2026-11-05
+
+### Added
+- **Code Knowledge Graph (codebase-memory)**:
+  - AST parsing for C#, Python, TypeScript with `CodeParser`.
+  - Symbol, caller, and outline indexing in `CodebaseMemoryService`.
+  - ReAct and MCP code tools: `code.symbols`, `code.callers`, `code.outline`.
+
+---
+
+## [0.9.0] - 2026-11-05
+
+### Added
+- **Model Context Protocol (MCP)**:
+  - Streamable HTTP endpoint at `POST /mcp` supporting JSON-RPC 2.0 `initialize`, `ping`, `tools/list`, and `tools/call`.
+  - CLI stdio server mode (`clms mcp`) for Claude Desktop and Claude Code.
+- **Anthropic Messages API**: `POST /v1/messages` compatible endpoint with JSON and SSE streaming.
+- **Integration Documentation**: `docs/claude_integration.md`.
+
+---
+
+## [0.8.0] - 2026-11-05
+
+### Added
+- Proprietary commercial `LICENSE` for ZARQEV TECHNOLOGIES (Copyright (c) 2026 Rakesh Kumar).
+- `THIRD_PARTY_NOTICES.md` with complete attribution across all ported reference repositories and dependencies.
+- Visual documentation in `README.md` with ASCII screen wireframes, architecture diagrams, and security specifications.
+- UI enhancements: Home button (`#btn-home`), pointer cursor styling across all interactive elements.
+
+---
+
+## [0.7.0] - 2026-11-05
+
+### Fixed
+- **Token-F1 Harmonic Mean**: Corrected expectation to `0.6` in evaluation metrics.
+- **Off-Topic Hybrid Retrieval Leak**: Added keyword hit requirement or cosine floor floor (0.45) in `SqliteVectorStore` to ensure off-topic queries trigger evidence score refusal.

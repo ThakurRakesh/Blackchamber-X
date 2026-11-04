@@ -1,0 +1,54 @@
+services:
+  studio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: custom-llm-studio
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Studio__DataDirectory=/app/data
+      - Studio__Bootstrap__AdminEmail=rakkarajput@gmail.com
+      - Studio__Egress__AirGapped=true
+      - Studio__UseOllamaEmbeddings=false
+      # Config encryption key should be injected securely via secret or env:
+      # - CLMS_CONFIG_KEY=${CLMS_CONFIG_KEY}
+    volumes:
+      - studio-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/studio/about"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Optional distributed cache for scale (10M+ users architecture)
+  redis:
+    image: redis:7-alpine
+    container_name: clms-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --requirepass "clms_redis_secret"
+
+  # Optional Ollama sidecar runtime for GGUF model execution
+  ollama:
+    image: ollama/ollama:latest
+    container_name: clms-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+
+volumes:
+  studio-data:
+    driver: local
+  redis-data:
+    driver: local
+  ollama-models:
+    driver: local
