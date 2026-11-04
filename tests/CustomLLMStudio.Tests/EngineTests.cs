@@ -312,3 +312,88 @@ public class RetrievalRegressionTests
         Assert.True(results[0].Score < 0.2, $"Off topic score was {results[0].Score}, expected < 0.2");
     }
 }
+
+public class CodeKnowledgeTests
+{
+    [Fact]
+    public void CodeParser_extracts_csharp_symbols_and_edges()
+    {
+        var code = """
+            namespace Demo;
+            public class RadarController
+            {
+                public void WarmUp()
+                {
+                    CheckPower();
+                }
+
+                public bool CheckPower() => true;
+            }
+            """;
+        var (symbols, edges) = CustomLLMStudio.Infrastructure.Knowledge.CodeParser.Parse(code, "ws1", "Radar.cs");
+        Assert.Contains(symbols, s => s.Name == "RadarController" && s.Kind == CustomLLMStudio.Domain.Knowledge.CodeSymbolKind.Class);
+        Assert.Contains(symbols, s => s.Name == "WarmUp" && s.Kind == CustomLLMStudio.Domain.Knowledge.CodeSymbolKind.Method);
+        Assert.Contains(symbols, s => s.Name == "CheckPower" && s.Kind == CustomLLMStudio.Domain.Knowledge.CodeSymbolKind.Method);
+        Assert.Contains(edges, e => e.FromSymbol == "RadarController" && e.ToSymbol == "CheckPower");
+    }
+
+    [Fact]
+    public void CodeParser_extracts_python_and_ts_symbols()
+    {
+        var py = """
+            class DroneNav:
+                def calibrate(self):
+                    pass
+            def launch():
+                pass
+            """;
+        var (pySymbols, _) = CustomLLMStudio.Infrastructure.Knowledge.CodeParser.Parse(py, "ws1", "nav.py");
+        Assert.Contains(pySymbols, s => s.Name == "DroneNav" && s.Kind == CustomLLMStudio.Domain.Knowledge.CodeSymbolKind.Class);
+        Assert.Contains(pySymbols, s => s.Name == "calibrate" && s.Kind == CustomLLMStudio.Domain.Knowledge.CodeSymbolKind.Method);
+        Assert.Contains(pySymbols, s => s.Name == "launch" && s.Kind == CustomLLMStudio.Domain.Knowledge.CodeSymbolKind.Function);
+
+        var ts = """
+            export interface ITelemetry {
+                id: string;
+            }
+            export function sendTelemetry(data: ITelemetry): void {}
+            """;
+        var (tsSymbols, _) = CustomLLMStudio.Infrastructure.Knowledge.CodeParser.Parse(ts, "ws1", "telemetry.ts");
+        Assert.Contains(tsSymbols, s => s.Name == "ITelemetry" && s.Kind == CustomLLMStudio.Domain.Knowledge.CodeSymbolKind.Interface);
+        Assert.Contains(tsSymbols, s => s.Name == "sendTelemetry" && s.Kind == CustomLLMStudio.Domain.Knowledge.CodeSymbolKind.Function);
+    }
+
+    [Fact]
+    public async Task CodebaseMemoryService_indexes_and_searches_workspace()
+    {
+        var tempDir = Directory.CreateTempSubdirectory("clms-code-").FullName;
+        var srcFile = Path.Combine(tempDir, "Sensor.cs");
+        await File.WriteAllTextAsync(srcFile, "public class SensorService\n{\n    public double ReadTemp() => 42.0;\n}");
+
+        var tempDb = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        var options = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<CustomLLMStudio.Infrastructure.Persistence.StudioDbContext>()
+            .UseSqlite($"Data Source={tempDb}")
+            .Options;
+        using var db = new CustomLLMStudio.Infrastructure.Persistence.StudioDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var wsOptions = new CustomLLMStudio.Infrastructure.Tools.WorkspaceOptions();
+        var ws = new CustomLLMStudio.Infrastructure.Tools.WorkspaceDefinition
+        {
+            Name = "demo-src",
+            Path = tempDir,
+            Classification = CustomLLMStudio.Domain.Security.ClassificationLevel.Unclassified
+        };
+        wsOptions.Workspaces.Add(ws);
+
+        var service = new CustomLLMStudio.Infrastructure.Knowledge.CodebaseMemoryService(db, wsOptions);
+        var indexedCount = await service.IndexWorkspaceAsync(ws);
+        Assert.True(indexedCount >= 2);
+
+        var found = await service.SearchSymbolsAsync("Sensor", CustomLLMStudio.Domain.Security.SecurityLabel.Unclassified);
+        Assert.Contains(found, s => s.Name == "SensorService");
+
+        var outline = await service.GetFileOutlineAsync("Sensor.cs", CustomLLMStudio.Domain.Security.SecurityLabel.Unclassified);
+        Assert.Equal(2, outline.Count);
+    }
+}

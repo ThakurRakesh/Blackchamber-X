@@ -19,11 +19,14 @@ public static class ToolNames
     public const string FilesList = "files.list";
     public const string FilesRead = "files.read";
     public const string FilesSearch = "files.search";
+    public const string CodeSymbols = "code.symbols";
+    public const string CodeCallers = "code.callers";
+    public const string CodeOutline = "code.outline";
 
-    public static readonly string[] All = { DateTimeNow, Calculator, SqlTemplate, FilesList, FilesRead, FilesSearch };
+    public static readonly string[] All = { DateTimeNow, Calculator, SqlTemplate, FilesList, FilesRead, FilesSearch, CodeSymbols, CodeCallers, CodeOutline };
 
     /// <summary>Tools only administrators may grant to agents.</summary>
-    public static readonly HashSet<string> PrivilegedOnly = new(StringComparer.OrdinalIgnoreCase) { SqlTemplate, FilesList, FilesRead, FilesSearch };
+    public static readonly HashSet<string> PrivilegedOnly = new(StringComparer.OrdinalIgnoreCase) { SqlTemplate, FilesList, FilesRead, FilesSearch, CodeSymbols, CodeCallers, CodeOutline };
 }
 
 public sealed class DateTimeTool : ITool

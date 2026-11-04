@@ -4,6 +4,7 @@ using CustomLLMStudio.Application.Abstractions;
 using CustomLLMStudio.Application.Chat;
 using CustomLLMStudio.Domain.Agents;
 using CustomLLMStudio.Domain.Security;
+using CustomLLMStudio.Infrastructure.Knowledge;
 using CustomLLMStudio.Infrastructure.Persistence;
 using CustomLLMStudio.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,7 @@ public static class McpEndpoints
             AgentAdminService agents,
             ChatGateway gateway,
             IVectorStore vectors,
+            CodebaseMemoryService codeService,
             StudioDbContext db,
             JsonObject body) =>
         {
@@ -132,7 +134,7 @@ public static class McpEndpoints
                             }
                         }
                     },
-                    "tools/call" => await ExecuteToolCallAsync(caller, @params, agents, gateway, vectors, db, ctx.RequestAborted),
+                    "tools/call" => await ExecuteToolCallAsync(caller, @params, agents, gateway, vectors, codeService, db, ctx.RequestAborted),
                     _ => throw new InvalidOperationException($"Method '{method}' not found")
                 };
 
@@ -165,6 +167,7 @@ public static class McpEndpoints
         AgentAdminService agents,
         ChatGateway gateway,
         IVectorStore vectors,
+        CodebaseMemoryService codeService,
         StudioDbContext db,
         CancellationToken ct)
     {
@@ -225,10 +228,21 @@ public static class McpEndpoints
             }
 
             case "code_search":
+            {
+                var query = (string?)args["query"] ?? "";
+                var syms = await codeService.SearchSymbolsAsync(query, caller.Clearance, null, ct);
+                if (syms.Count == 0) return SuccessText($"No code symbols found matching '{query}'.");
+                var formatted = syms.Select(s => $"- {s.Kind} {s.Name} ({s.Language}) in {s.WorkspaceName}:{s.RelativePath}#L{s.StartLine}");
+                return SuccessText(string.Join("\n", formatted));
+            }
+
             case "code_symbols":
             {
-                var q = (string?)args["query"] ?? (string?)args["path"] ?? "";
-                return SuccessText($"Code intelligence index: '{q}'. Ready for symbol lookup and call graph exploration.");
+                var path = (string?)args["path"] ?? "";
+                var syms = await codeService.GetFileOutlineAsync(path, caller.Clearance, null, ct);
+                if (syms.Count == 0) return SuccessText($"No symbol outline found for '{path}'.");
+                var formatted = syms.Select(s => $"- {s.Kind} {s.Name} (line {s.StartLine}): {s.Signature}");
+                return SuccessText(string.Join("\n", formatted));
             }
 
             case "get_usage":

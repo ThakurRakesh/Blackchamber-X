@@ -117,6 +117,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ITool, FilesListTool>();
         services.AddSingleton<ITool, FilesReadTool>();
         services.AddSingleton<ITool, FilesSearchTool>();
+        services.AddScoped<CodebaseMemoryService>();
+        services.AddScoped<ITool, CodeSymbolsTool>();
+        services.AddScoped<ITool, CodeCallersTool>();
+        services.AddScoped<ITool, CodeOutlineTool>();
 
         // supply-chain-controlled plugins (pinned SHA-384 + static inspection)
         var pluginOptions = new PluginOptions { Directory = Path.Combine(paths.DataDirectory, "plugins") };

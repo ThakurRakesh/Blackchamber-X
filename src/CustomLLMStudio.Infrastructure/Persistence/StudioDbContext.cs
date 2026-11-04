@@ -40,6 +40,9 @@ public sealed class StudioDbContext : DbContext
     public DbSet<Pipeline> Pipelines => Set<Pipeline>();
     public DbSet<InferenceRecord> InferenceRecords => Set<InferenceRecord>();
     public DbSet<EvaluationRun> EvaluationRuns => Set<EvaluationRun>();
+    public DbSet<CodeSymbol> CodeSymbols => Set<CodeSymbol>();
+    public DbSet<CodeEdge> CodeEdges => Set<CodeEdge>();
+    public DbSet<CodeIndexedFile> CodeIndexedFiles => Set<CodeIndexedFile>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
