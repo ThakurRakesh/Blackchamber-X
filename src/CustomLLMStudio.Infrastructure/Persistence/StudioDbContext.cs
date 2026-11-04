@@ -3,6 +3,7 @@ using CustomLLMStudio.Domain.Agents;
 using CustomLLMStudio.Domain.Audit;
 using CustomLLMStudio.Domain.Data;
 using CustomLLMStudio.Domain.Identity;
+using CustomLLMStudio.Domain.Inbox;
 using CustomLLMStudio.Domain.Knowledge;
 using CustomLLMStudio.Domain.Memory;
 using CustomLLMStudio.Domain.Models;
@@ -44,6 +45,8 @@ public sealed class StudioDbContext : DbContext
     public DbSet<CodeEdge> CodeEdges => Set<CodeEdge>();
     public DbSet<CodeIndexedFile> CodeIndexedFiles => Set<CodeIndexedFile>();
     public DbSet<PersonaTemplate> Personas => Set<PersonaTemplate>();
+    public DbSet<ConversationSession> ConversationSessions => Set<ConversationSession>();
+    public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {

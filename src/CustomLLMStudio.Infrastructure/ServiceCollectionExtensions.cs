@@ -104,6 +104,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVectorStore, SqliteVectorStore>();
         services.AddScoped<IMemoryStore, SqliteMemoryStore>();
         services.AddScoped<IIngestionPipeline, IngestionPipeline>();
+        services.AddSingleton<IAudioTranscriptionService, AudioTranscriptionService>();
         services.AddScoped<MemoryManager>();
 
         // skills / tools (routing table in reverse-skill format)
@@ -147,6 +148,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ModelService>();
         services.AddScoped<DatabaseService>();
         services.AddScoped<TrainingService>();
+        services.AddScoped<InboxService>();
         services.AddScoped<ChatGateway>();
         var redteamPath = builderOptions.RedTeamSuitePath ?? Path.Combine(AppContext.BaseDirectory, "Skills", "redteam.json");
         services.AddScoped(sp => new RedTeamService(sp.GetRequiredService<ChatGateway>(), sp.GetRequiredService<IAuditSink>(), redteamPath));

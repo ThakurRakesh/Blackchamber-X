@@ -1,6 +1,8 @@
 using CustomLLMStudio.Application.Abstractions;
 using CustomLLMStudio.Domain.Agents;
 using CustomLLMStudio.Domain.Identity;
+using CustomLLMStudio.Domain.Inbox;
+using CustomLLMStudio.Infrastructure.Knowledge;
 using CustomLLMStudio.Domain.Security;
 using CustomLLMStudio.Domain.Training;
 using CustomLLMStudio.Infrastructure;
@@ -177,14 +179,29 @@ public static class StudioEndpoints
             Results.Json((await k.ListDocumentsAsync(ctx.Principal(), id, ctx.RequestAborted)).Select(DocView)));
         g.MapPost("/collections/{id}/documents", async (HttpContext ctx, string id, DocumentDto dto, KnowledgeService k) =>
             Results.Json(DocView(await k.AddDocumentAsync(ctx.Principal(), id, dto.SourceName, dto.Text, dto.Classification, dto.Compartments, ctx.RequestAborted))));
-        g.MapPost("/collections/{id}/upload", async (HttpContext ctx, string id, KnowledgeService k) =>
+        g.MapPost("/collections/{id}/upload", async (HttpContext ctx, string id, KnowledgeService k, IAudioTranscriptionService audio) =>
         {
             var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
             var file = form.Files.FirstOrDefault() ?? throw StudioException.BadRequest("attach a file");
             ClassificationLevel? level = Enum.TryParse<ClassificationLevel>(form["classification"], true, out var l) ? l : null;
             var comps = form["compartments"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-            var text = await DocumentText.ExtractAsync(file, ctx.RequestAborted);
+            var text = await DocumentText.ExtractAsync(file, audio, ctx.RequestAborted);
             return Results.Json(DocView(await k.AddDocumentAsync(ctx.Principal(), id, file.FileName, text, level, comps.Count > 0 ? comps : null, ctx.RequestAborted)));
+        }).DisableAntiforgery();
+        g.MapPost("/collections/{id}/audio", async (HttpContext ctx, string id, KnowledgeService k, IAudioTranscriptionService audio) =>
+        {
+            var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+            var file = form.Files.FirstOrDefault() ?? throw StudioException.BadRequest("attach an audio file");
+            ClassificationLevel? level = Enum.TryParse<ClassificationLevel>(form["classification"], true, out var l) ? l : null;
+            var comps = form["compartments"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            await using var stream = file.OpenReadStream();
+            var trans = await audio.TranscribeAsync(stream, file.FileName, ctx.RequestAborted);
+            return Results.Json(new
+            {
+                document = DocView(await k.AddDocumentAsync(ctx.Principal(), id, file.FileName, trans.FullText, level, comps.Count > 0 ? comps : null, ctx.RequestAborted)),
+                durationSeconds = trans.Duration.TotalSeconds,
+                segments = trans.Segments.Count
+            });
         }).DisableAntiforgery();
         g.MapDelete("/documents/{id}", async (HttpContext ctx, string id, KnowledgeService k) =>
         {
@@ -259,6 +276,55 @@ public static class StudioEndpoints
             var (agent, version) = await personas.InstallAsync(id, dto.ModelVersionId, dto.KnowledgeCollectionIds, ctx.Principal(), ctx.RequestAborted);
             return Results.Json(new { agent.Id, agent.Slug, agent.Name, version.VersionNo, ceiling = version.Ceiling.Marking });
         });
+        // ---------------------------------------------------------------- inbox (Chatwoot-style)
+        g.MapGet("/inbox/sessions", async (HttpContext ctx, InboxService inbox, ConversationStatus? status, int? limit) =>
+        {
+            var sessions = await inbox.ListSessionsAsync(ctx.Principal(), status, limit ?? 50, ctx.RequestAborted);
+            return Results.Json(sessions.Select(s => new
+            {
+                s.Id, s.AgentId, s.Title, s.CustomerName, s.CustomerEmail,
+                status = s.Status.ToString(), ceiling = s.ClassificationCeiling.ToString(),
+                s.CreatedUtc, s.UpdatedUtc
+            }));
+        });
+        g.MapPost("/inbox/sessions", async (HttpContext ctx, CreateInboxSessionDto dto, InboxService inbox) =>
+        {
+            var s = await inbox.CreateSessionAsync(ctx.Principal(), dto, ctx.RequestAborted);
+            return Results.Json(new
+            {
+                s.Id, s.AgentId, s.Title, s.CustomerName, s.CustomerEmail,
+                status = s.Status.ToString(), s.CreatedUtc
+            });
+        });
+        g.MapGet("/inbox/sessions/{id}", async (HttpContext ctx, string id, InboxService inbox) =>
+        {
+            var (session, messages) = await inbox.GetSessionAsync(ctx.Principal(), id, ctx.RequestAborted);
+            return Results.Json(new
+            {
+                session = new
+                {
+                    session.Id, session.AgentId, session.Title, session.CustomerName, session.CustomerEmail,
+                    status = session.Status.ToString(), ceiling = session.ClassificationCeiling.ToString(),
+                    session.CreatedUtc, session.UpdatedUtc
+                },
+                messages = messages.Select(m => new { m.Id, m.Role, m.Content, m.CreatedUtc })
+            });
+        });
+        g.MapPost("/inbox/sessions/{id}/messages", async (HttpContext ctx, string id, PostInboxMessageDto dto, InboxService inbox) =>
+        {
+            var (userMsg, botMsg) = await inbox.SendMessageAsync(ctx.Principal(), id, dto.Content, ctx.RequestAborted);
+            return Results.Json(new
+            {
+                userMessage = new { userMsg.Id, userMsg.Role, userMsg.Content, userMsg.CreatedUtc },
+                assistantMessage = new { botMsg.Id, botMsg.Role, botMsg.Content, botMsg.CreatedUtc }
+            });
+        });
+        g.MapPost("/inbox/sessions/{id}/resolve", async (HttpContext ctx, string id, InboxService inbox) =>
+        {
+            var s = await inbox.ResolveSessionAsync(ctx.Principal(), id, ctx.RequestAborted);
+            return Results.Json(new { s.Id, status = s.Status.ToString() });
+        });
+
         // ---------------------------------------------------------------- audit
         g.MapGet("/audit", async (HttpContext ctx, StudioDbContext db, int? take) =>
         {

@@ -2,16 +2,22 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using CustomLLMStudio.Infrastructure.Knowledge;
 using CustomLLMStudio.Infrastructure.Services;
 
 namespace CustomLLMStudio.Api.Endpoints;
 
-/// <summary>Text extraction for uploads. Plain-text formats are read directly; DOCX is parsed from its XML. Other formats are rejected.</summary>
+/// <summary>
+/// Text extraction for uploads. Plain-text formats are read directly; DOCX is parsed from its XML;
+/// Audio formats (.wav, .mp3, .m4a, etc.) are transcribed via IAudioTranscriptionService (openwhispr).
+/// Other formats are rejected.
+/// </summary>
 public static class DocumentText
 {
     private static readonly string[] PlainText = { ".txt", ".md", ".markdown", ".csv", ".json", ".jsonl", ".xml", ".log", ".yaml", ".yml", ".html", ".htm" };
+    private static readonly string[] AudioFormats = { ".wav", ".mp3", ".m4a", ".ogg", ".flac" };
 
-    public static async Task<string> ExtractAsync(IFormFile file, CancellationToken ct)
+    public static async Task<string> ExtractAsync(IFormFile file, IAudioTranscriptionService? audioTranscriber, CancellationToken ct)
     {
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         await using var s = file.OpenReadStream();
@@ -35,6 +41,12 @@ public static class DocumentText
                 .Select(p => string.Concat(p.Descendants(w + "t").Select(t => t.Value)))
                 .Where(p => p.Length > 0));
         }
-        throw new StudioException(415, $"unsupported document type '{ext}'. Supported: {string.Join(' ', PlainText)} .docx (convert PDFs to text first)");
+        if (AudioFormats.Contains(ext))
+        {
+            if (audioTranscriber == null) throw StudioException.BadRequest("Audio transcription is not configured.");
+            var res = await audioTranscriber.TranscribeAsync(s, file.FileName, ct);
+            return res.FullText;
+        }
+        throw new StudioException(415, $"unsupported document type '{ext}'. Supported: {string.Join(' ', PlainText)} {string.Join(' ', AudioFormats)} .docx (convert PDFs to text first)");
     }
 }

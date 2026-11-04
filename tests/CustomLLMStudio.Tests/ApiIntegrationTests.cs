@@ -520,4 +520,85 @@ public class ApiIntegrationTests(StudioFactory factory)
         Assert.NotNull(agentsResp);
         Assert.Contains(agentsResp, a => (string)a!["id"]! == agentId);
     }
+
+    [Fact]
+    public async Task Inbox_sessions_and_chat_messaging_flow()
+    {
+        var w = await Setup();
+        var c = Client(w.Admin);
+
+        // 1. Create inbox session
+        var sessionResp = await Ok(await c.PostAsJsonAsync("/studio/inbox/sessions", new
+        {
+            agentSlug = w.AgentSlug,
+            title = "Customer Inquiry",
+            customerName = "Jane Doe",
+            customerEmail = "jane@example.com"
+        }));
+        var sessionId = (string)sessionResp["id"]!;
+        Assert.NotEmpty(sessionId);
+        Assert.Equal("Open", (string)sessionResp["status"]!);
+
+        // 2. Send a user turn to the inbox session
+        var msgResp = await Ok(await c.PostAsJsonAsync($"/studio/inbox/sessions/{sessionId}/messages", new
+        {
+            content = "What fuel does the generator use?"
+        }));
+        var userText = (string)msgResp["userMessage"]!["content"]!;
+        var botText = (string)msgResp["assistantMessage"]!["content"]!;
+        Assert.Equal("What fuel does the generator use?", userText);
+        Assert.Contains("JP-8", botText);
+
+        // 3. Get session and history
+        var getResp = await Ok(await c.GetAsync($"/studio/inbox/sessions/{sessionId}"));
+        var history = getResp["messages"]!.AsArray();
+        Assert.Equal(2, history.Count);
+
+        // 4. Resolve session
+        var resolveResp = await Ok(await c.PostAsJsonAsync($"/studio/inbox/sessions/{sessionId}/resolve", new { }));
+        Assert.Equal("Resolved", (string)resolveResp["status"]!);
+    }
+
+    [Fact]
+    public async Task Audio_transcription_and_ingestion_endpoint()
+    {
+        var w = await Setup();
+        var c = Client(w.Admin);
+
+        // Create collection
+        var col = await Ok(await c.PostAsJsonAsync("/studio/collections", new { name = "audio-intel" }));
+        var colId = (string)col["id"]!;
+
+        // Generate valid 1-second PCM WAV
+        var wavBytes = CreateDummyWav(16000);
+        using var content = new MultipartFormDataContent();
+        var fileContent = new ByteArrayContent(wavBytes);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+        content.Add(fileContent, "file", "comm-intercept.wav");
+
+        var audioResp = await Ok(await c.PostAsync($"/studio/collections/{colId}/audio", content));
+        Assert.NotNull(audioResp["document"]);
+        Assert.True((double)audioResp["durationSeconds"]! >= 0.5);
+    }
+
+    private static byte[] CreateDummyWav(int sampleCount = 16000)
+    {
+        using var ms = new MemoryStream();
+        using var bw = new BinaryWriter(ms);
+        bw.Write("RIFF"u8);
+        bw.Write(36 + sampleCount * 2);
+        bw.Write("WAVE"u8);
+        bw.Write("fmt "u8);
+        bw.Write(16);
+        bw.Write((short)1);
+        bw.Write((short)1);
+        bw.Write(16000);
+        bw.Write(32000);
+        bw.Write((short)2);
+        bw.Write((short)16);
+        bw.Write("data"u8);
+        bw.Write(sampleCount * 2);
+        for (var i = 0; i < sampleCount; i++) bw.Write((short)0);
+        return ms.ToArray();
+    }
 }
