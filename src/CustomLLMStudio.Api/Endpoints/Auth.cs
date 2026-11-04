@@ -6,13 +6,17 @@ public static class AuthExtensions
 {
     private const string Key = "clms.principal";
 
-    /// <summary>Resolves "Authorization: Bearer &lt;session or clms_ API key&gt;" (or X-Api-Key) on every request.</summary>
+    /// <summary>Resolves "Authorization: Bearer &lt;session or clms_ API key&gt;" (or X-Api-Key or query token) on every request.</summary>
     public static IApplicationBuilder UseStudioAuthentication(this IApplicationBuilder app)
         => app.Use(async (ctx, next) =>
         {
             var header = ctx.Request.Headers.Authorization.ToString();
             var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : null;
             token ??= ctx.Request.Headers["X-Api-Key"].FirstOrDefault();
+            token ??= ctx.Request.Headers["x-api-key"].FirstOrDefault();
+            token ??= ctx.Request.Query["token"].FirstOrDefault();
+            token ??= ctx.Request.Query["api_key"].FirstOrDefault();
+
             if (!string.IsNullOrWhiteSpace(token))
             {
                 var auth = ctx.RequestServices.GetRequiredService<AuthService>();

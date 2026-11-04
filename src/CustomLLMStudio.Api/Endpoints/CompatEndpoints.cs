@@ -204,6 +204,57 @@ public static class CompatEndpoints
                 data.Add(new { @object = "embedding", index = i, embedding = await embedder.EmbedAsync(inputs[i], ctx.RequestAborted) });
             return Results.Json(new { @object = "list", data, model = embedder.Name, usage = new { prompt_tokens = 0, total_tokens = 0 } });
         });
+
+        // ------------------------------------------------------------------ Anthropic Messages API
+        app.MapPost("/v1/messages", async (HttpContext ctx, ChatGateway gateway, JsonObject body) =>
+        {
+            var model = Required(body, "model");
+            var messages = ReadMessages(body["messages"]);
+            var maxTokens = (int?)body["max_tokens"];
+            var temperature = (double?)body["temperature"];
+            var stream = (bool?)body["stream"] ?? false;
+
+            var (result, agent) = await gateway.ChatAsync(ctx.Principal(), model, messages,
+                maxTokens, temperature, null, SessionId(ctx, body), ctx.RequestAborted);
+            Stamp(ctx, result);
+
+            var msgId = "msg_" + Guid.NewGuid().ToString("N")[..24];
+            if (!stream)
+            {
+                return Results.Json(new
+                {
+                    id = msgId,
+                    type = "message",
+                    role = "assistant",
+                    model = agent.Agent.Slug,
+                    content = new[] { new { type = "text", text = result.Text } },
+                    stop_reason = result.Refused ? "max_tokens" : "end_turn",
+                    stop_sequence = (string?)null,
+                    usage = new
+                    {
+                        input_tokens = result.PromptChars / 4,
+                        output_tokens = result.Text.Length / 4
+                    },
+                    clms = Meta(result)
+                });
+            }
+
+            ctx.Response.ContentType = "text/event-stream";
+            await ctx.Response.WriteAsync($"event: message_start\ndata: {JsonSerializer.Serialize(new { type = "message_start", message = new { id = msgId, type = "message", role = "assistant", model = agent.Agent.Slug, content = Array.Empty<object>(), stop_reason = (string?)null, stop_sequence = (string?)null, usage = new { input_tokens = result.PromptChars / 4, output_tokens = 0 } } }, Json)}\n\n", ctx.RequestAborted);
+            await ctx.Response.WriteAsync($"event: content_block_start\ndata: {JsonSerializer.Serialize(new { type = "content_block_start", index = 0, content_block = new { type = "text", text = "" } }, Json)}\n\n", ctx.RequestAborted);
+
+            foreach (var piece in Chunks(result.Text))
+            {
+                await ctx.Response.WriteAsync($"event: content_block_delta\ndata: {JsonSerializer.Serialize(new { type = "content_block_delta", index = 0, delta = new { type = "text_delta", text = piece } }, Json)}\n\n", ctx.RequestAborted);
+                await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
+            }
+
+            await ctx.Response.WriteAsync($"event: content_block_stop\ndata: {JsonSerializer.Serialize(new { type = "content_block_stop", index = 0 }, Json)}\n\n", ctx.RequestAborted);
+            await ctx.Response.WriteAsync($"event: message_delta\ndata: {JsonSerializer.Serialize(new { type = "message_delta", delta = new { stop_reason = result.Refused ? "max_tokens" : "end_turn", stop_sequence = (string?)null }, usage = new { output_tokens = result.Text.Length / 4 } }, Json)}\n\n", ctx.RequestAborted);
+            await ctx.Response.WriteAsync("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n", ctx.RequestAborted);
+            await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
+            return Results.Empty;
+        });
     }
 
     // ------------------------------------------------------------------ helpers

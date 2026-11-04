@@ -89,6 +89,7 @@ app.UseStaticFiles();
 app.UseStudioAuthentication();
 app.MapCompatEndpoints();
 app.MapStudioEndpoints();
+app.MapMcpEndpoints();
 app.MapGet("/api", () => Results.Text("Custom LLM Studio is running"));
 
 app.Run();

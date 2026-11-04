@@ -363,4 +363,102 @@ public class ApiIntegrationTests(StudioFactory factory)
         }));
         Assert.Equal("Quarantined", (string)d["status"]!);
     }
+
+    [Fact]
+    public async Task Anthropic_messages_endpoint_works()
+    {
+        var w = await Setup();
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("x-api-key", w.ApiKey);
+        client.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
+
+        var r = await Ok(await client.PostAsJsonAsync("/v1/messages", new
+        {
+            model = w.AgentSlug,
+            messages = new[] { new { role = "user", content = "What fuel does the generator use?" } },
+            max_tokens = 256
+        }));
+
+        Assert.Equal("message", (string)r["type"]!);
+        Assert.Equal("assistant", (string)r["role"]!);
+        Assert.Contains("JP-8", (string)r["content"]![0]!["text"]!);
+        Assert.Equal("end_turn", (string)r["stop_reason"]!);
+        Assert.False((bool)r["clms"]!["refused"]!);
+    }
+
+    [Fact]
+    public async Task Anthropic_messages_streaming_emits_sse()
+    {
+        var w = await Setup();
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("x-api-key", w.ApiKey);
+
+        var resp = await client.PostAsJsonAsync("/v1/messages", new
+        {
+            model = w.AgentSlug,
+            stream = true,
+            messages = new[] { new { role = "user", content = "What fuel does the generator use?" } }
+        });
+        var text = await resp.Content.ReadAsStringAsync();
+        Assert.Contains("event: message_start", text);
+        Assert.Contains("event: content_block_delta", text);
+        Assert.Contains("event: message_stop", text);
+        Assert.Contains("JP-8", text);
+    }
+
+    [Fact]
+    public async Task Mcp_endpoints_support_initialize_list_and_call()
+    {
+        var w = await Setup();
+        var c = Client(w.ApiKey);
+
+        // initialize
+        var init = await Ok(await c.PostAsJsonAsync("/mcp", new
+        {
+            jsonrpc = "2.0",
+            id = 1,
+            method = "initialize",
+            @params = new { protocolVersion = "2024-11-05" }
+        }));
+        Assert.Equal("2.0", (string)init["jsonrpc"]!);
+        Assert.Equal("custom-llm-studio", (string)init["result"]!["serverInfo"]!["name"]!);
+
+        // tools/list
+        var list = await Ok(await c.PostAsJsonAsync("/mcp", new
+        {
+            jsonrpc = "2.0",
+            id = 2,
+            method = "tools/list"
+        }));
+        var tools = list["result"]!["tools"]!.AsArray();
+        Assert.Contains(tools, t => (string)t!["name"]! == "list_agents");
+        Assert.Contains(tools, t => (string)t!["name"]! == "ask_agent");
+        Assert.Contains(tools, t => (string)t!["name"]! == "search_knowledge");
+        Assert.Contains(tools, t => (string)t!["name"]! == "code_search");
+        Assert.Contains(tools, t => (string)t!["name"]! == "get_usage");
+
+        // tools/call list_agents
+        var callAgents = await Ok(await c.PostAsJsonAsync("/mcp", new
+        {
+            jsonrpc = "2.0",
+            id = 3,
+            method = "tools/call",
+            @params = new { name = "list_agents", arguments = new { } }
+        }));
+        Assert.False((bool)callAgents["result"]!["isError"]!);
+        var agentsText = (string)callAgents["result"]!["content"]![0]!["text"]!;
+        Assert.Contains(w.AgentSlug, agentsText);
+
+        // tools/call ask_agent
+        var callAsk = await Ok(await c.PostAsJsonAsync("/mcp", new
+        {
+            jsonrpc = "2.0",
+            id = 4,
+            method = "tools/call",
+            @params = new { name = "ask_agent", arguments = new { agent = w.AgentSlug, message = "What fuel does the generator use?" } }
+        }));
+        Assert.False((bool)callAsk["result"]!["isError"]!);
+        var askText = (string)callAsk["result"]!["content"]![0]!["text"]!;
+        Assert.Contains("JP-8", askText);
+    }
 }

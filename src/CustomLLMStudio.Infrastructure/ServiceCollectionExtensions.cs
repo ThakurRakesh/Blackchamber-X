@@ -63,6 +63,7 @@ public static class ServiceCollectionExtensions
         Bind<IngestionOptions>("Ingestion");
         Bind<BootstrapOptions>("Bootstrap");
         Bind<WorkspaceOptions>("Files");
+        Bind<AnthropicOptions>("Anthropic");
         _ = egress; _ = ollama;
 
         var dbPath = builderOptions.DatabasePath ?? Path.Combine(paths.DataDirectory, "studio.db");
@@ -88,6 +89,8 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<EmbeddingProvider>();
         services.AddSingleton<IModelRuntime>(sp => sp.GetRequiredService<NativeModelRuntime>());
         services.AddTransient<IModelRuntime>(sp => sp.GetRequiredService<OllamaModelRuntime>());
+        services.AddHttpClient<AnthropicModelRuntime>();
+        services.AddTransient<IModelRuntime>(sp => sp.GetRequiredService<AnthropicModelRuntime>());
         services.AddTransient<IRuntimeRouter, RuntimeRouter>();
         services.AddTransient<IEmbeddingProvider>(sp =>
         {
