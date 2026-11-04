@@ -142,6 +142,7 @@ public static class ServiceCollectionExtensions
         // application services
         services.AddScoped<AuthService>();
         services.AddScoped<AgentAdminService>();
+        services.AddScoped<PersonaService>();
         services.AddScoped<KnowledgeService>();
         services.AddScoped<ModelService>();
         services.AddScoped<DatabaseService>();

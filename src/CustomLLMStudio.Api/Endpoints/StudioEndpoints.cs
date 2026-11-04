@@ -21,6 +21,8 @@ public sealed record ReviewDto(bool Approve, string? Comment);
 public sealed record DatabaseDto(string Name, string FilePath, ClassificationLevel Classification = ClassificationLevel.Unclassified, List<string>? Compartments = null);
 public sealed record TemplateDto(string Name, string Description, string Sql, List<string>? Parameters, int MaxRows = 100);
 public sealed record StudioChatDto(string Agent, List<ChatTurn> Messages, string? SessionId, int? MaxTokens, double? Temperature);
+public sealed record ImportPersonaDto(string Markdown);
+public sealed record InstallPersonaDto(string ModelVersionId, List<string>? KnowledgeCollectionIds = null);
 
 public static class StudioEndpoints
 {
@@ -236,6 +238,27 @@ public static class StudioEndpoints
             return Results.Json(new { t.Id, t.Name, t.Parameters });
         });
 
+        // ---------------------------------------------------------------- personas (Agency Agents)
+        g.MapGet("/personas", async (HttpContext ctx, PersonaService personas) =>
+        {
+            var list = await personas.ListAsync(ctx.Principal(), ctx.RequestAborted);
+            return Results.Json(list.Select(p => new
+            {
+                p.Id, p.Slug, p.Name, p.Description, p.Author, p.Version,
+                ceiling = p.CeilingLabel.Marking, scope = p.ScopeMode.ToString(),
+                p.InstallCount, p.LastInstalledAgentId
+            }));
+        });
+        g.MapPost("/personas/import", async (HttpContext ctx, ImportPersonaDto dto, PersonaService personas) =>
+        {
+            var p = await personas.ImportAsync(dto.Markdown, ctx.Principal(), ctx.RequestAborted);
+            return Results.Json(new { p.Id, p.Slug, p.Name, p.Description, ceiling = p.CeilingLabel.Marking });
+        });
+        g.MapPost("/personas/{id}/install", async (HttpContext ctx, string id, InstallPersonaDto dto, PersonaService personas) =>
+        {
+            var (agent, version) = await personas.InstallAsync(id, dto.ModelVersionId, dto.KnowledgeCollectionIds, ctx.Principal(), ctx.RequestAborted);
+            return Results.Json(new { agent.Id, agent.Slug, agent.Name, version.VersionNo, ceiling = version.Ceiling.Marking });
+        });
         // ---------------------------------------------------------------- audit
         g.MapGet("/audit", async (HttpContext ctx, StudioDbContext db, int? take) =>
         {

@@ -461,4 +461,63 @@ public class ApiIntegrationTests(StudioFactory factory)
         var askText = (string)callAsk["result"]!["content"]![0]!["text"]!;
         Assert.Contains("JP-8", askText);
     }
+
+    [Fact]
+    public async Task Persona_import_and_install_flow()
+    {
+        var w = await Setup();
+        var c = Client(w.Admin);
+        var modelId = SeedTestModel();
+
+        var md = """
+            ---
+            name: SecOps Sentinel
+            role: Security Operations Specialist
+            description: Analyzes logs and identifies security threats.
+            instructions: Check system events and alert on suspicious intrusions.
+            scope_mode: EvidenceOnly
+            max_tokens: 512
+            temperature: 0.1
+            tools:
+              - files.search
+              - code.symbols
+            allowed_topics:
+              - security
+              - intrusion
+            blocked_topics:
+              - exploit_generation
+            min_evidence_score: 0.4
+            classification_ceiling: Confidential
+            ---
+            # SecOps Sentinel
+            Operational agent profile for incident response triage.
+            """;
+
+        // 1. Import
+        var importResp = await Ok(await c.PostAsJsonAsync("/studio/personas/import", new { markdown = md }));
+        var personaId = (string)importResp["id"]!;
+        Assert.NotEmpty(personaId);
+        Assert.Equal("SecOps Sentinel", (string)importResp["name"]!);
+        Assert.Equal("CONFIDENTIAL", (string)importResp["ceiling"]!);
+
+        // 2. List
+        var listResp = await c.GetFromJsonAsync<JsonArray>("/studio/personas");
+        Assert.NotNull(listResp);
+        Assert.Contains(listResp, p => (string)p!["name"]! == "SecOps Sentinel");
+
+        // 3. Install as an active agent
+        var installResp = await Ok(await c.PostAsJsonAsync($"/studio/personas/{personaId}/install", new
+        {
+            modelVersionId = modelId
+        }));
+        var agentId = (string)installResp["id"]!;
+        var slug = (string)installResp["slug"]!;
+        Assert.NotEmpty(agentId);
+        Assert.Equal("secops-sentinel", slug);
+
+        // 4. Verify agent list shows installed agent
+        var agentsResp = await c.GetFromJsonAsync<JsonArray>("/studio/agents");
+        Assert.NotNull(agentsResp);
+        Assert.Contains(agentsResp, a => (string)a!["id"]! == agentId);
+    }
 }
