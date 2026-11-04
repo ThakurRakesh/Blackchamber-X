@@ -4,7 +4,7 @@ using CustomLLMStudio.Application.Abstractions;
 
 namespace CustomLLMStudio.Infrastructure.Native;
 
-public sealed record GptConfig(int VocabSize, int ContextLength, int EmbeddingDim, int Heads, int Layers);
+public sealed record GptConfig(int VocabSize, int ContextLength, int EmbeddingDim, int Heads, int Layers, int NumExperts = 1, int TopKExperts = 1);
 
 public sealed class NativeModelMetadata
 {
@@ -19,8 +19,9 @@ public sealed class NativeModelMetadata
 }
 
 /// <summary>
-/// A decoder-only transformer (GPT-2 style: pre-LayerNorm blocks, GELU MLP, learned positions)
+/// A decoder-only transformer (GPT-2 style: pre-LayerNorm blocks, GELU MLP or MoE, learned positions)
 /// built on <see cref="Ops"/>. Small by design: CPU-trainable from scratch in minutes.
+/// Extended with Mixture-of-Experts and LoRA adapters (re-implemented with attribution to edge0).
 /// </summary>
 public sealed class GptModel
 {
@@ -31,13 +32,48 @@ public sealed class GptModel
     public GptConfig Config { get; }
     public BpeTokenizer Tokenizer { get; }
     public NativeModelMetadata Metadata { get; }
+    public LoraAdapter? ActiveAdapter { get; private set; }
+
+    public void AttachAdapter(LoraAdapter adapter) => ActiveAdapter = adapter;
+    public void DetachAdapter() => ActiveAdapter = null;
 
     private readonly Mat _tokEmb, _posEmb, _lnfG, _lnfB, _head;
     private readonly Block[] _blocks;
 
-    private sealed record Block(Mat Ln1G, Mat Ln1B, Mat Wqkv, Mat Bqkv, Mat Wo, Mat Bo, Mat Ln2G, Mat Ln2B, Mat W1, Mat B1, Mat W2, Mat B2)
+    public IReadOnlyList<MoeLayer> MoeLayers => _blocks.Where(b => b.Moe != null).Select(b => b.Moe!).ToList();
+
+    private sealed class Block
     {
-        public IEnumerable<Mat> Params => new[] { Ln1G, Ln1B, Wqkv, Bqkv, Wo, Bo, Ln2G, Ln2B, W1, B1, W2, B2 };
+        public Mat Ln1G { get; }
+        public Mat Ln1B { get; }
+        public Mat Wqkv { get; }
+        public Mat Bqkv { get; }
+        public Mat Wo { get; }
+        public Mat Bo { get; }
+        public Mat Ln2G { get; }
+        public Mat Ln2B { get; }
+        public Mat? W1 { get; }
+        public Mat? B1 { get; }
+        public Mat? W2 { get; }
+        public Mat? B2 { get; }
+        public MoeLayer? Moe { get; }
+
+        public Block(Mat ln1G, Mat ln1B, Mat wqkv, Mat bqkv, Mat wo, Mat bo, Mat ln2G, Mat ln2B, Mat w1, Mat b1, Mat w2, Mat b2)
+        {
+            Ln1G = ln1G; Ln1B = ln1B; Wqkv = wqkv; Bqkv = bqkv; Wo = wo; Bo = bo;
+            Ln2G = ln2G; Ln2B = ln2B; W1 = w1; B1 = b1; W2 = w2; B2 = b2;
+        }
+
+        public Block(Mat ln1G, Mat ln1B, Mat wqkv, Mat bqkv, Mat wo, Mat bo, Mat ln2G, Mat ln2B, MoeLayer moe)
+        {
+            Ln1G = ln1G; Ln1B = ln1B; Wqkv = wqkv; Bqkv = bqkv; Wo = wo; Bo = bo;
+            Ln2G = ln2G; Ln2B = ln2B; Moe = moe;
+        }
+
+        public IEnumerable<Mat> Params =>
+            Moe != null
+                ? new[] { Ln1G, Ln1B, Wqkv, Bqkv, Wo, Bo, Ln2G, Ln2B }.Concat(Moe.Params)
+                : new[] { Ln1G, Ln1B, Wqkv, Bqkv, Wo, Bo, Ln2G, Ln2B, W1!, B1!, W2!, B2! };
     }
 
     public GptModel(GptConfig config, BpeTokenizer tokenizer, NativeModelMetadata? metadata = null, int seed = 1337)
@@ -53,13 +89,31 @@ public sealed class GptModel
 
         _tokEmb = Mat.Randn(v, c, rng, std);
         _posEmb = Mat.Randn(config.ContextLength, c, rng, std);
-        _blocks = Enumerable.Range(0, config.Layers).Select(_ => new Block(
-            Mat.Filled(1, c, 1f), Mat.Filled(1, c, 0f),
-            Mat.Randn(c, 3 * c, rng, std), Mat.Filled(1, 3 * c, 0f),
-            Mat.Randn(c, c, rng, projStd), Mat.Filled(1, c, 0f),
-            Mat.Filled(1, c, 1f), Mat.Filled(1, c, 0f),
-            Mat.Randn(c, 4 * c, rng, std), Mat.Filled(1, 4 * c, 0f),
-            Mat.Randn(4 * c, c, rng, projStd), Mat.Filled(1, c, 0f))).ToArray();
+        _blocks = Enumerable.Range(0, config.Layers).Select(_ =>
+        {
+            var ln1g = Mat.Filled(1, c, 1f);
+            var ln1b = Mat.Filled(1, c, 0f);
+            var wqkv = Mat.Randn(c, 3 * c, rng, std);
+            var bqkv = Mat.Filled(1, 3 * c, 0f);
+            var wo = Mat.Randn(c, c, rng, projStd);
+            var bo = Mat.Filled(1, c, 0f);
+            var ln2g = Mat.Filled(1, c, 1f);
+            var ln2b = Mat.Filled(1, c, 0f);
+
+            if (config.NumExperts > 1)
+            {
+                var moe = new MoeLayer(c, config.NumExperts, config.TopKExperts, rng, std, projStd);
+                return new Block(ln1g, ln1b, wqkv, bqkv, wo, bo, ln2g, ln2b, moe);
+            }
+            else
+            {
+                var w1 = Mat.Randn(c, 4 * c, rng, std);
+                var b1 = Mat.Filled(1, 4 * c, 0f);
+                var w2 = Mat.Randn(4 * c, c, rng, projStd);
+                var b2 = Mat.Filled(1, c, 0f);
+                return new Block(ln1g, ln1b, wqkv, bqkv, wo, bo, ln2g, ln2b, w1, b1, w2, b2);
+            }
+        }).ToArray();
         _lnfG = Mat.Filled(1, c, 1f);
         _lnfB = Mat.Filled(1, c, 0f);
         _head = Mat.Randn(c, v, rng, std);
@@ -81,18 +135,39 @@ public sealed class GptModel
 
         var pos = SliceRows(_posEmb, ids.Length);
         var x = Ops.Embed(_tokEmb, ids, pos);
-        foreach (var b in _blocks)
+        for (var i = 0; i < _blocks.Length; i++)
         {
+            var b = _blocks[i];
             var h = Ops.LayerNorm(x, b.Ln1G, b.Ln1B);
             var qkv = Ops.AddBias(Ops.MatMul(h, b.Wqkv), b.Bqkv);
-            var att = Ops.AddBias(Ops.MatMul(Ops.CausalSelfAttention(qkv, Config.Heads), b.Wo), b.Bo);
+            ActiveAdapter?.TryApply($"block.{i}.wqkv", h, ref qkv);
+
+            var attScore = Ops.CausalSelfAttention(qkv, Config.Heads);
+            var att = Ops.AddBias(Ops.MatMul(attScore, b.Wo), b.Bo);
+            ActiveAdapter?.TryApply($"block.{i}.wo", attScore, ref att);
+
             x = Ops.Add(x, att);
             var h2 = Ops.LayerNorm(x, b.Ln2G, b.Ln2B);
-            var mlp = Ops.AddBias(Ops.MatMul(Ops.Gelu(Ops.AddBias(Ops.MatMul(h2, b.W1), b.B1)), b.W2), b.B2);
+
+            Mat mlp;
+            if (b.Moe != null)
+            {
+                mlp = b.Moe.Forward(h2);
+            }
+            else
+            {
+                var ffn1 = Ops.AddBias(Ops.MatMul(h2, b.W1!), b.B1!);
+                ActiveAdapter?.TryApply($"block.{i}.w1", h2, ref ffn1);
+                var gelu = Ops.Gelu(ffn1);
+                mlp = Ops.AddBias(Ops.MatMul(gelu, b.W2!), b.B2!);
+                ActiveAdapter?.TryApply($"block.{i}.w2", gelu, ref mlp);
+            }
             x = Ops.Add(x, mlp);
         }
         x = Ops.LayerNorm(x, _lnfG, _lnfB);
-        return Ops.MatMul(x, _head);
+        var logits = Ops.MatMul(x, _head);
+        ActiveAdapter?.TryApply("head", x, ref logits);
+        return logits;
     }
 
     /// <summary>
@@ -168,7 +243,7 @@ public sealed class GptModel
                     yield break;
                 }
                 // only emit whole UTF-8 characters (decoder emits U+FFFD for partial bytes)
-                if (!text.EndsWith('�') && text.Length > emitted)
+                if (!text.EndsWith('\uFFFD') && text.Length > emitted)
                 {
                     yield return text[emitted..];
                     emitted = text.Length;

@@ -396,4 +396,117 @@ public class CodeKnowledgeTests
         var outline = await service.GetFileOutlineAsync("Sensor.cs", CustomLLMStudio.Domain.Security.SecurityLabel.Unclassified);
         Assert.Equal(2, outline.Count);
     }
+
+    [Fact]
+    public void MoeRouter_selects_topk_and_normalizes_weights()
+    {
+        var rng = new Random(42);
+        int c = 16, numExperts = 4, topK = 2;
+        var router = new MoeRouter(c, numExperts, topK, rng, std: 0.1f);
+
+        var x = Mat.Randn(3, c, rng, 0.5f);
+        var routes = router.Route(x);
+
+        Assert.Equal(3, routes.Length);
+        foreach (var r in routes)
+        {
+            Assert.Equal(topK, r.Count);
+            var sum = r.Sum(s => s.Weight);
+            Assert.True(MathF.Abs(sum - 1f) < 1e-4f, $"Expected sum 1.0 but was {sum}");
+            Assert.All(r, s => Assert.True(s.ExpertIndex >= 0 && s.ExpertIndex < numExperts));
+        }
+    }
+
+    [Fact]
+    public void MoeLayer_forward_computes_expected_dimensions()
+    {
+        var rng = new Random(42);
+        int c = 16, numExperts = 4, topK = 2;
+        using var moe = new MoeLayer(c, numExperts, topK, rng, std: 0.02f, projStd: 0.02f);
+
+        var x = Mat.Randn(4, c, rng, 0.1f);
+        var y = moe.Forward(x);
+
+        Assert.Equal(4, y.Rows);
+        Assert.Equal(c, y.Cols);
+    }
+
+    [Fact]
+    public void MemoryMappedExpertStore_saves_and_loads_offloaded_experts()
+    {
+        var rng = new Random(42);
+        int c = 8;
+        var experts = new List<MoeExpert>
+        {
+            new(0, c, rng, 0.02f, 0.02f),
+            new(1, c, rng, 0.02f, 0.02f),
+            new(2, c, rng, 0.02f, 0.02f)
+        };
+
+        var tempFile = Path.Combine(Path.GetTempPath(), $"experts-{Guid.NewGuid():N}.moe");
+        try
+        {
+            using var store = MemoryMappedExpertStore.Create(tempFile, experts);
+            var loadedExp1 = store.LoadExpert(1);
+
+            Assert.Equal(1, loadedExp1.Index);
+            Assert.Equal(experts[1].W1.Data.Length, loadedExp1.W1.Data.Length);
+            for (var i = 0; i < loadedExp1.W1.Data.Length; i++)
+            {
+                Assert.Equal(experts[1].W1.Data[i], loadedExp1.W1.Data[i]);
+            }
+
+            // MoE layer with offloading
+            using var moe = new MoeLayer(new MoeRouter(c, 3, 2, rng, 0.02f), experts);
+            moe.OffloadStore = store;
+            var x = Mat.Randn(2, c, rng, 0.1f);
+            var y = moe.Forward(x);
+            Assert.Equal(2, y.Rows);
+            Assert.Equal(c, y.Cols);
+        }
+        finally
+        {
+            if (File.Exists(tempFile)) File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public void LoraAdapter_modulates_forward_and_roundtrips_binary_stream()
+    {
+        var rng = new Random(42);
+        var tok = BpeTokenizer.Train("the radar warms up", 260);
+        var model = new GptModel(new GptConfig(tok.VocabSize, 16, 8, 2, 1), tok, seed: 123);
+
+        var prompt = new[] { 97, 98, 99 };
+        var baseLogits = model.Forward(prompt);
+        var baseHeadVal = baseLogits[0, 0];
+
+        // Create adapter targeting head
+        var adapter = new LoraAdapter { Name = "test-lora", BaseModelSha384 = "dummy-sha" };
+        adapter.AddWeight("head", 8, tok.VocabSize, rank: 2, alpha: 1.0f, rng: rng);
+        // set B to non-zero so delta is active
+        Array.Fill(adapter.Weights["head"].B.Data, 0.5f);
+
+        model.AttachAdapter(adapter);
+        var adaptedLogits = model.Forward(prompt);
+        var adaptedHeadVal = adaptedLogits[0, 0];
+
+        // Logits should differ because adapter is active
+        Assert.NotEqual(baseHeadVal, adaptedHeadVal);
+
+        // Detach adapter and verify baseline is restored
+        model.DetachAdapter();
+        var restoredLogits = model.Forward(prompt);
+        Assert.Equal(baseHeadVal, restoredLogits[0, 0]);
+
+        // Test stream save and load
+        using var ms = new MemoryStream();
+        adapter.Save(ms);
+        ms.Position = 0;
+
+        var loadedAdapter = LoraAdapter.Load(ms);
+        Assert.Equal(adapter.Name, loadedAdapter.Name);
+        Assert.True(loadedAdapter.Weights.ContainsKey("head"));
+        Assert.Equal(adapter.Weights["head"].Rank, loadedAdapter.Weights["head"].Rank);
+    }
 }

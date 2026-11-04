@@ -181,6 +181,20 @@ public static class Ops
     }
 
     /// <summary>GELU (tanh approximation), as in GPT-2.</summary>
+    public static Mat Scale(Mat a, float scalar)
+    {
+        Mat? o = null;
+        o = Node(a.Rows, a.Cols, new[] { a }, () =>
+        {
+            var g = o!.G;
+            var dA = a.G;
+            for (var i = 0; i < g.Length; i++) dA[i] += g[i] * scalar;
+        });
+        for (var i = 0; i < o.Data.Length; i++) o.Data[i] = a.Data[i] * scalar;
+        return o;
+    }
+
+    /// <summary>GELU (tanh approximation), as in GPT-2.</summary>
     public static Mat Gelu(Mat a)
     {
         const float k = 0.7978845608f; // sqrt(2/pi)
