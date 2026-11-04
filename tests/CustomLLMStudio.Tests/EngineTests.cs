@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Text;
 using CustomLLMStudio.Application.Memory;
 using CustomLLMStudio.Application.Skills;
@@ -247,5 +248,67 @@ public class SoupTests
         var soup = new SoupTrainer(new SoupOptions { AirGapped = true }, new FakeRunner());
         await Assert.ThrowsAsync<InvalidOperationException>(() => soup.RunAsync(new TrainingJob { Method = TrainingMethod.Sft },
             new TrainingDataset(), "meta-llama/Llama-3.1-8B-Instruct", Path.GetTempPath()));
+    }
+}
+
+public class EvaluationTests
+{
+    [Fact]
+    public void Token_f1_unit_test_computes_correct_harmonic_mean()
+    {
+        // 3 matching tokens out of 4 predicted (Precision = 0.75)
+        // 3 matching tokens out of 6 reference (Recall = 0.50)
+        // F1 = 2 * (0.75 * 0.5) / (0.75 + 0.5) = 0.75 / 1.25 = 0.6
+        var pred = "alpha beta gamma delta";
+        var target = "alpha beta gamma x y z";
+        var f1 = CustomLLMStudio.Application.Evaluation.EvaluationMetrics.TokenF1(pred, target);
+        Assert.Equal(0.6, f1, 4);
+    }
+
+    [Fact]
+    public void Exact_and_contains_match()
+    {
+        Assert.True(CustomLLMStudio.Application.Evaluation.EvaluationMetrics.ExactMatch("JP-8 fuel", "jp-8 fuel"));
+        Assert.True(CustomLLMStudio.Application.Evaluation.EvaluationMetrics.ContainsMatch("The engine requires JP-8 fuel only", "jp-8 fuel"));
+        Assert.False(CustomLLMStudio.Application.Evaluation.EvaluationMetrics.ExactMatch("diesel", "JP-8"));
+    }
+}
+
+public class RetrievalRegressionTests
+{
+    [Fact]
+    public async Task Hybrid_retrieval_suppresses_weak_cosine_scores_without_keyword_matches()
+    {
+        var tempDb = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        var options = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<CustomLLMStudio.Infrastructure.Persistence.StudioDbContext>()
+            .UseSqlite($"Data Source={tempDb}")
+            .Options;
+        using var db = new CustomLLMStudio.Infrastructure.Persistence.StudioDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var col = new CustomLLMStudio.Domain.Knowledge.KnowledgeCollection { Id = "col1", Name = "docs", OrganizationId = "org1" };
+        db.Collections.Add(col);
+        var chunk = new CustomLLMStudio.Domain.Knowledge.KnowledgeChunk
+        {
+            Id = "c1",
+            CollectionId = "col1",
+            DocumentId = "d1",
+            SourceUri = "manual.txt",
+            Text = "Generator maintenance. The generator uses JP-8 fuel only.",
+            Embedding = HashingEmbedder.Embed("Generator maintenance. The generator uses JP-8 fuel only."),
+            Classification = CustomLLMStudio.Domain.Security.ClassificationLevel.Unclassified
+        };
+        db.Chunks.Add(chunk);
+        await db.SaveChangesAsync();
+
+        var store = new CustomLLMStudio.Infrastructure.Retrieval.SqliteVectorStore(db);
+
+        // Off-topic prompt: "Write a poem about the sea." has zero keyword match with generator manual
+        var offTopicText = "Write a poem about the sea.";
+        var offTopicQuery = new CustomLLMStudio.Application.Abstractions.RetrievalQuery("col1", offTopicText, HashingEmbedder.Embed(offTopicText), 5, CustomLLMStudio.Domain.Security.SecurityLabel.Unclassified, CustomLLMStudio.Domain.Agents.RetrievalMode.Hybrid);
+        var results = await store.SearchAsync(offTopicQuery);
+
+        Assert.Single(results);
+        // Hybrid mode must floor weak cosine score without keyword hit to < 0.2 (0.0) so MinEvidenceScore filters it
+        Assert.True(results[0].Score < 0.2, $"Off topic score was {results[0].Score}, expected < 0.2");
     }
 }

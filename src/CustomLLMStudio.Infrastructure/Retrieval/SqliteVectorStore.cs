@@ -15,14 +15,15 @@ namespace CustomLLMStudio.Infrastructure.Retrieval;
 ///
 /// Hybrid ranking (rag-from-scratch "hybrid search"): BM25 and cosine rankings are fused with
 /// reciprocal-rank fusion. The returned Score is an absolute relevance measure —
-/// max(cosine, bm25 / (bm25 + 4)) — so an agent's MinEvidenceScore threshold keeps a consistent
-/// meaning across modes and an irrelevant query (no keyword hits, low cosine) still scores low.
+/// max(cosine, bm25 / (bm25 + 4)) when keyword hits exist, or requiring a higher cosine floor (>= 0.45)
+/// when no keyword hits exist to prevent weak hashing-embedder false positives from leaking into evidence.
 /// Brute force is fine for per-collection corpora up to ~100k chunks; swap in an ANN index behind
 /// IVectorStore beyond that.
 /// </summary>
 public sealed class SqliteVectorStore : IVectorStore
 {
     private const double Bm25Saturation = 4.0;
+    private const double HybridZeroKeywordCosineFloor = 0.45;
     private readonly StudioDbContext _db;
     public SqliteVectorStore(StudioDbContext db) => _db = db;
 
@@ -69,7 +70,9 @@ public sealed class SqliteVectorStore : IVectorStore
             {
                 RetrievalMode.Vector => cosine[i],
                 RetrievalMode.Keyword => keyword[i],
-                _ => Math.Max(cosine[i], keyword[i])
+                _ => bm25[i] > 0
+                    ? Math.Max(cosine[i], keyword[i])
+                    : (cosine[i] >= HybridZeroKeywordCosineFloor ? cosine[i] : 0.0)
             };
             return new RetrievedChunk(c.DocumentId, c.SourceUri, c.Text, score, c.Label, c.Embedding);
         }).ToList();
