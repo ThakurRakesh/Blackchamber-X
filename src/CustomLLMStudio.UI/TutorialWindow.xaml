@@ -61,23 +61,26 @@
                             <Button x:Name="BtnTopicAgents" Tag="agents" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="TopicButton_Click" Margin="0,2">
                                 <TextBlock Text="🤖 2. Agents &amp; Governed Chat" />
                             </Button>
+                            <Button x:Name="BtnTopicTesting" Tag="testing" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="TopicButton_Click" Margin="0,2">
+                                <TextBlock Text="🧪 3. Testing Ground &amp; Lab" />
+                            </Button>
                             <Button x:Name="BtnTopicModels" Tag="models" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="TopicButton_Click" Margin="0,2">
-                                <TextBlock Text="🧠 3. Models &amp; MoE Training" />
+                                <TextBlock Text="🧠 4. Models &amp; MoE Training" />
                             </Button>
                             <Button x:Name="BtnTopicKnowledge" Tag="knowledge" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="TopicButton_Click" Margin="0,2">
-                                <TextBlock Text="📚 4. Knowledge &amp; Audio Ingestion" />
+                                <TextBlock Text="📚 5. Knowledge &amp; Audio Ingestion" />
                             </Button>
                             <Button x:Name="BtnTopicCode" Tag="code" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="TopicButton_Click" Margin="0,2">
-                                <TextBlock Text="🔍 5. Code Graph AST &amp; Symbols" />
+                                <TextBlock Text="🔍 6. Code Graph AST &amp; Symbols" />
                             </Button>
                             <Button x:Name="BtnTopicInbox" Tag="inbox" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="TopicButton_Click" Margin="0,2">
-                                <TextBlock Text="💬 6. Inbox &amp; Chat Widget" />
+                                <TextBlock Text="💬 7. Inbox &amp; Chat Widget" />
                             </Button>
                             <Button x:Name="BtnTopicAudit" Tag="audit" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="TopicButton_Click" Margin="0,2">
-                                <TextBlock Text="🛡 7. Audit &amp; Tamper Ledger" />
+                                <TextBlock Text="🛡 8. Audit &amp; Tamper Ledger" />
                             </Button>
                             <Button x:Name="BtnTopicApi" Tag="api" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="TopicButton_Click" Margin="0,2">
-                                <TextBlock Text="⚡ 8. Universal API &amp; Claude MCP" />
+                                <TextBlock Text="⚡ 9. Universal API &amp; Claude MCP" />
                             </Button>
                         </StackPanel>
                     </ScrollViewer>

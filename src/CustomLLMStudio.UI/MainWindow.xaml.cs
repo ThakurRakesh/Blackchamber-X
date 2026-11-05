@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         {
             topic = MainContent.Content switch
             {
+                TestingGroundView => "testing",
                 ModelsView => "models",
                 AgentChatView => "agents",
                 KnowledgeView => "knowledge",
@@ -82,6 +83,7 @@ public partial class MainWindow : Window
 
     private void NavDashboard_Click(object sender, RoutedEventArgs e) => NavigateTo(new DashboardView(this));
     private void NavAgents_Click(object sender, RoutedEventArgs e) => NavigateTo(new AgentChatView(this));
+    private void NavTestingGround_Click(object sender, RoutedEventArgs e) => NavigateTo(new TestingGroundView(this));
     private void NavModels_Click(object sender, RoutedEventArgs e) => NavigateTo(new ModelsView(this));
     private void NavKnowledge_Click(object sender, RoutedEventArgs e) => NavigateTo(new KnowledgeView(this));
     private void NavCode_Click(object sender, RoutedEventArgs e) => NavigateTo(new CodeGraphView(this));

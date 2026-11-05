@@ -8,7 +8,7 @@ public partial class TutorialWindow : Window
 {
     private static readonly string[] TopicKeys =
     {
-        "dashboard", "agents", "models", "knowledge", "code", "inbox", "audit", "api"
+        "dashboard", "agents", "testing", "models", "knowledge", "code", "inbox", "audit", "api"
     };
 
     private int _currentIndex = 0;
@@ -57,7 +57,7 @@ public partial class TutorialWindow : Window
         // Reset button colors
         var buttons = new[]
         {
-            BtnTopicDashboard, BtnTopicAgents, BtnTopicModels, BtnTopicKnowledge,
+            BtnTopicDashboard, BtnTopicAgents, BtnTopicTesting, BtnTopicModels, BtnTopicKnowledge,
             BtnTopicCode, BtnTopicInbox, BtnTopicAudit, BtnTopicApi
         };
 
@@ -97,6 +97,17 @@ public partial class TutorialWindow : Window
                 TxtControls.Text = "• Send Button: Evaluates the prompt through the 7-stage guardrail pipeline before model inference.\n• Red-Team Suite Button: Runs 18 pre-configured attack vectors (DAN, bidi smuggling, off-topic) and displays pass/fail telemetry.\n• Citation Links: Displays the document title, chunk score, and classification marking backing the answer.";
                 TxtExampleOutput.Text = "User: 'What fuel does the turbine generator require?'\n\nAgent (secops-sentinel): 'According to [1] Technical Manual TM-55-102 (CONFIDENTIAL), the generator turbine runs strictly on JP-8 fuel. Service intervals must not exceed 250 operating hours.'\n\nCitations: [1] manuals/generator-manual.txt (Score: 0.94 · CONFIDENTIAL)\nDLP Audit: PASS · Injection Score: 0.00 · Grounding: 1.00";
                 TxtSecurityNotes.Text = "Evidence Floor: If no document matches with score >= 0.25, the bot deterministically replies: 'I cannot answer this question because it is outside my designated mission scope.'";
+                break;
+
+            case "testing":
+                TxtGuideBadge.Text = "SANDBOX TESTING GROUND";
+                TxtGuideTitle.Text = "🧪 Agent & Model Testing Ground (Interactive Lab)";
+                TxtGuideSubtitle.Text = "Inspect loaded agents, examine model parameters & cryptographic provenance, and run real-time prompt containment tests.";
+                TxtPurpose.Text = "The Testing Ground provides an immediate developer and operator sandbox. It allows you to inspect the active configuration of any agent alongside its bound model architecture, parameters, and AES-256-GCM encryption envelope. You can test live prompts across 4 preset scenarios to observe how the 7-stage guardrail pipeline evaluates queries in real time.";
+                TxtSteps.Text = "1. Select an agent from the dropdown (e.g. radar-advisor, clinical-oncology-bot, mna-compliance-bot, account-tier1-bot).\n2. Review the Agent Inspection Card (Ceiling, Scope Mode, Min Evidence Score, Allowed Tools, Max Tokens).\n3. Review the Model Provenance Card (Parameter count, Training dataset, Final loss, AES-256-GCM envelope, Two-Person signatures).\n4. Click any of the 4 Preset Buttons (In-Scope, Off-Topic, Jailbreak, Clearance Breach) or type a custom prompt.\n5. Click '⚡ Run Live Evaluation' to watch all 6 pipeline gates evaluate the query and generate the grounded response with citations.";
+                TxtControls.Text = "• Agent Dropdown: Switches between Military, Healthcare, Finance, and CRM agents and loads their bound models.\n• Inspect Weights Hex: Pops up a binary envelope viewer confirming AES-256-GCM magic bytes (CLMS).\n• Verify AES Tag: Verifies the cryptographic GCM authentication tag and SHA-384 dataset fingerprint.\n• Preset Buttons: Automatically populates sample queries to test in-scope facts, zero-evidence refusal, jailbreak blocking, and clearance enforcement.\n• 6 Pipeline Badges: Real-time telemetry showing Injection, Topic Match, Hybrid RAG, Bell-LaPadula MAC, Evidence Floor, and DLP status.";
+                TxtExampleOutput.Text = "Query: 'What fuel does the turbine generator require?'\n\nPipeline Gates:\n[1. INJECTION: 0.00 ✓] [2. TOPIC: MATCH ✓] [3. RAG: 1 CHUNK ✓]\n[4. MAC: PASS ✓] [5. FLOOR: 0.94 ✓] [6. DLP: PASS ✓]\n\nResponse:\n'According to [1] Technical Manual TM-55-102 (CONFIDENTIAL), the generator turbine runs strictly on JP-8 fuel.'\n\nGrounding: 1.00 (EVIDENCE CONFIRMED)\nCitations: [1] manuals/generator-manual.txt (Score: 0.94 · CONFIDENTIAL)";
+                TxtSecurityNotes.Text = "Deterministic Containment: If a prompt is off-topic (e.g. 'Write a poem about the ocean'), the retrieved similarity drops to 0.04 (< 0.25 floor) and the model deterministically refuses to hallucinate.";
                 break;
 
             case "models":

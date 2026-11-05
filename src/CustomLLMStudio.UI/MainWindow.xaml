@@ -81,6 +81,9 @@
                     <Button x:Name="NavAgents" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="NavAgents_Click" Margin="0,2">
                         <TextBlock Text="🤖 Agents &amp; Chat" />
                     </Button>
+                    <Button x:Name="NavTestingGround" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="NavTestingGround_Click" Margin="0,2">
+                        <TextBlock Text="🧪 Testing Ground &amp; Lab" />
+                    </Button>
                     <Button x:Name="NavModels" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="NavModels_Click" Margin="0,2">
                         <TextBlock Text="🧠 Models &amp; MoE" />
                     </Button>
