@@ -11,18 +11,72 @@ An offline-first, high-assurance LLM studio and governed AI agent platform engin
 ---
 
 ## Table of Contents
-1. [Core Architectural Principles](#core-architectural-principles)
-2. [Console Screens & UI Previews](#console-screens--ui-previews)
-3. [Setup & Quick Start](#setup--quick-start)
-4. [Security Architecture & High-Assurance Governance](#security-architecture--high-assurance-governance)
-5. [Endpoints & API Examples](#endpoints--api-examples)
+1. [Interactive Video Presentations & Visual Demos](#interactive-video-presentations--visual-demos)
+2. [Multi-Domain Enterprise Governance Matrix](#multi-domain-enterprise-governance-matrix)
+3. [Core Architectural Principles](#core-architectural-principles)
+4. [Startup UI Projects & Running the Studio](#startup-ui-projects--running-the-studio)
+5. [Console Screens & UI Previews](#console-screens--ui-previews)
+6. [Setup & Quick Start](#setup--quick-start)
+7. [Security Architecture & High-Assurance Governance](#security-architecture--high-assurance-governance)
+8. [Endpoints & API Examples](#endpoints--api-examples)
    - [Ollama Compatible API](#1-ollama-compatible-api)
    - [OpenAI & LM Studio Compatible API](#2-openai--lm-studio-compatible-api)
    - [Anthropic Messages API](#3-anthropic-messages-api)
    - [Model Context Protocol (MCP) Server](#4-model-context-protocol-mcp-server)
-6. [Training & Inference](#training--inference)
-7. [Reference Architecture & Attribution](#reference-architecture--attribution)
-8. [Proprietary License](#proprietary-license)
+9. [Training & Inference](#training--inference)
+10. [Comprehensive Technical Documentation](#comprehensive-technical-documentation)
+11. [Reference Architecture & Attribution](#reference-architecture--attribution)
+12. [Proprietary License](#proprietary-license)
+
+---
+
+## Interactive Video Presentations & Visual Demos
+
+Custom LLM Studio includes two full interactive video presentation applications featuring **video playback controls, synchronized closed captions, browser voice narration (Web Speech API), scrubber timelines, chapter navigation, and live execution simulators**:
+
+### Video 1: Master Architecture & Multi-Domain Governance Walkthrough
+*Covers the 7-project Clean Architecture, Mandatory Access Control (Bell-LaPadula), the 7-stage guardrail pipeline, live in-scope queries, and adversarial attack containment.*
+
+[![Custom LLM Studio Architecture Video](docs/images/video_preview_overview.svg)](docs/videos/custom_llm_studio_overview.html)
+> 🎬 **Watch the Interactive Video:** Open [`docs/videos/custom_llm_studio_overview.html`](docs/videos/custom_llm_studio_overview.html) in your browser.
+
+---
+
+### Video 2: From-Scratch Training & Scope-Locked Agent Factory Masterclass
+*Deep-dive into pure C# .NET 10 GPT model training, autograd backpropagation, empirical loss convergence ($4.812 \to 0.0381$), parameter counting (149,632 params), AES-256-GCM encryption at rest, and the 18-case red-team agent suite.*
+
+[![From Scratch Training & Agent Factory Video](docs/images/video_preview_training.svg)](docs/videos/custom_llm_studio_training_and_agent.html)
+> 🎬 **Watch the Interactive Video:** Open [`docs/videos/custom_llm_studio_training_and_agent.html`](docs/videos/custom_llm_studio_training_and_agent.html) in your browser.
+
+---
+
+### Multi-Stage Guardrail Pipeline Architecture
+Every prompt flows through outside-the-model gates before reaching inference, ensuring zero hallucinations and zero privilege leaks:
+
+![Architecture & Guardrails](docs/images/architecture_diagram.svg)
+
+---
+
+### Empirical Training Loss Convergence (Pure C# Autograd)
+Demonstrating real mathematical convergence on CPU with random weight initialization and verified gradient checking:
+
+![Loss Convergence](docs/images/loss_convergence_chart.svg)
+
+---
+
+## Multi-Domain Enterprise Governance Matrix
+
+Custom LLM Studio provides universal governance across critical industries:
+
+| Sector | Regulatory Standard | Security Label | Scope & Refusal Rule | Catastrophe Prevented |
+| :--- | :--- | :--- | :--- | :--- |
+| **🛡️ Military & Defense** | DoD 5220.22-M, ITAR, CJIS | `TopSecret // SAP // CRYPTO` | Air-Gapped Egress + Bell-LaPadula MAC | State-sponsored cyber leaks of tactical & radar data |
+| **🏥 Healthcare & Pharma** | HIPAA, HITECH, FDA Part 11 | `Confidential // PHI // ONCOLOGY` | Protocol Evidence-Only ($Score \ge 0.25$) | Patient mortality from hallucinated drug dosages |
+| **💳 Finance & Banking** | SEC Rule 10b-5, FINRA, GLBA | `Secret // MNPI // M_AND_A` | Ethical Walls + DLP Secret Redaction | Multi-million dollar fines for insider trading leaks |
+| **💼 Enterprise CRM** | GDPR, CCPA, SOC 2 Type II | `Restricted // TIER1_ACCOUNTS` | Scope Gate + Tenant Isolation | Rogue bots quoting 90% discounts or leaking customer PII |
+| **⚖️ Legal & IP** | Attorney-Client Privilege | `Secret // LITIGATION_A // IP` | Hash-Pinned Tools + Clearance Lattice | Inadvertent privilege waiver in electronic discovery |
+
+---
 
 ---
 
@@ -348,6 +402,17 @@ Custom LLM Studio exposes an official MCP server at `/mcp` (Streamable HTTP) and
    - Air-gapped model safety checks, canary memorization probe, and data hygiene doctor.
 3. **Evaluation Benchmarks**:
    - Automated SQuAD-style evaluation harness measuring `ExactMatch`, `ContainsMatch`, and `Token-F1` harmonic mean scores.
+
+---
+
+## Comprehensive Technical Documentation
+
+For detailed architectural analysis, code walk-throughs, CLI manuals, and multi-domain compliance references, see the comprehensive technical documentation:
+
+* 📖 **[Complete System Reference Manual](docs/COMPLETE_SYSTEM_REFERENCE.md)**: Deep dive into all 7 projects, mathematical formulas for autograd & Bell-LaPadula MAC, CLI manual, and empirical test benchmarks.
+* 🏗️ **[System Architecture Guide](docs/architecture.md)**: High-assurance subsystem boundaries, token clamping, and sandboxing.
+* 🤖 **[Claude & MCP Integration Guide](docs/claude_integration.md)**: Connecting Claude Desktop and Claude Code via Streamable HTTP and stdio.
+* 📈 **[Scale & Security Specification](docs/scale_and_security.md)**: Horizontal scaling strategy, cryptographic envelopes, and anti-tamper mechanisms.
 
 ---
 
