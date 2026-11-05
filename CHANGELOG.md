@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.4.0] - 2026-11-05
 
 ### Added
+- **Desktop Startup UI (`CustomLLMStudio.UI`)**: Native Windows desktop application targeting .NET 10 with Home/Back/Exit navigation, pointer cursor affordances, ZARQEV military branding, Agent Chat, MoE & Scratch GPT controls, Knowledge & Speech ingestion views, Code Graph explorer, Live Inbox, and Tamper-evident Audit verification.
 - **Docker Containerization**: Multi-stage production `Dockerfile` on .NET 10 with non-root security hardening and health checks.
 - **Docker Compose Topology**: `docker-compose.yml` orchestrating Studio API, Redis distributed cache, and Ollama sidecar.
 - **Artifact Storage**: `IArtifactStorage` abstraction with `FileSystemArtifactStorage` (AES-256-GCM encryption at rest) and `AzureBlobArtifactStorage` with client-side encryption.

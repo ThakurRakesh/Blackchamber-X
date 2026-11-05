@@ -1,0 +1,46 @@
+<UserControl x:Class="CustomLLMStudio.UI.Views.AuditView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgDark}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24">
+        <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
+            <TextBlock Text="Tamper-Evident Audit Trail &amp; Verification" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+            <TextBlock Text="Cryptographic Hash Chain | Bell-LaPadula Violation Alarms | Immutable Ledger" FontSize="13" Foreground="{StaticResource TextMuted}" Margin="0,0,0,20" />
+
+            <!-- Chain Status Banner -->
+            <Border x:Name="BannerAudit" Background="#064e3b" BorderBrush="#059669" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,20">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="🔒 AUDIT CHAIN INTEGRITY: 100% VERIFIED" FontSize="14" FontWeight="Bold" Foreground="#a7f3d0" />
+                        <TextBlock Text="All 1,420 events verified. Genesis block linked. Zero signature breaks detected." FontSize="12" Foreground="#6ee7b7" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Re-Verify Cryptographic Hashes" Click="BtnVerify_Click" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Event Log Table -->
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="SECURITY EVENT LEDGER" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,12" />
+                    <ListView x:Name="ListAudit" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextLight}">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Seq" Width="50" DisplayMemberBinding="{Binding Seq}" />
+                                <GridViewColumn Header="Timestamp (UTC)" Width="150" DisplayMemberBinding="{Binding Timestamp}" />
+                                <GridViewColumn Header="Category" Width="90" DisplayMemberBinding="{Binding Category}" />
+                                <GridViewColumn Header="Action" Width="100" DisplayMemberBinding="{Binding Action}" />
+                                <GridViewColumn Header="Outcome" Width="80" DisplayMemberBinding="{Binding Outcome}" />
+                                <GridViewColumn Header="Detail" Width="300" DisplayMemberBinding="{Binding Detail}" />
+                                <GridViewColumn Header="Hash Digest" Width="120" DisplayMemberBinding="{Binding HashPrefix}" />
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

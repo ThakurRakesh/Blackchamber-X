@@ -1,0 +1,87 @@
+<UserControl x:Class="CustomLLMStudio.UI.Views.ModelsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgDark}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24">
+        <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
+            <TextBlock Text="Model Runtime &amp; Training Control" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+            <TextBlock Text="Pure C# GPT-2 Trainer | Mixture-of-Experts (MoE) | LoRA Adapters | Soup Sidecar" FontSize="13" Foreground="{StaticResource TextMuted}" Margin="0,0,0,20" />
+
+            <!-- Models Data Grid / List -->
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Text="REGISTERED MODEL ARTIFACTS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,12" />
+                    <ListView x:Name="ListModels" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextLight}">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Name" Width="180" DisplayMemberBinding="{Binding Name}" />
+                                <GridViewColumn Header="Runtime" Width="100" DisplayMemberBinding="{Binding Runtime}" />
+                                <GridViewColumn Header="Parameters" Width="110" DisplayMemberBinding="{Binding Parameters}" />
+                                <GridViewColumn Header="Classification" Width="110" DisplayMemberBinding="{Binding Classification}" />
+                                <GridViewColumn Header="Loss" Width="80" DisplayMemberBinding="{Binding Loss}" />
+                                <GridViewColumn Header="Status" Width="100" DisplayMemberBinding="{Binding Status}" />
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+                </StackPanel>
+            </Border>
+
+            <!-- MoE & LoRA Section -->
+            <UniformGrid Columns="2" Margin="0,0,0,20">
+                <!-- MoE Controls -->
+                <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="MIXTURE-OF-EXPERTS (MoE) STATUS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,8" />
+                        <TextBlock Text="• Active Architecture: 4 Experts per MLP block" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
+                        <TextBlock Text="• Routing Strategy: Top-2 Softmax Gating" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
+                        <TextBlock Text="• Offload Engine: MemoryMappedExpertStore (Active)" Foreground="{StaticResource AccentGreen}" FontSize="12" Margin="0,2" />
+                        <TextBlock Text="• Disk Paging: Low-RAM edge deployment mode enabled" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="0,2" />
+                    </StackPanel>
+                </Border>
+
+                <!-- LoRA Adapter Controls -->
+                <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="10,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="LoRA ADAPTER STATUS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,8" />
+                        <TextBlock Text="• Active Adapter: secops-v1-lora (Rank: 4, Alpha: 16.0)" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
+                        <TextBlock Text="• Target Layers: block.0.wqkv, block.0.wo, head" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Attach Adapter" Margin="0,0,8,0" Click="BtnAttachLora_Click" />
+                            <Button Content="Detach Adapter" Style="{StaticResource NavButton}" Click="BtnDetachLora_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Pure C# Scratch GPT Trainer -->
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="START FROM-SCRATCH GPT TRAINING JOB" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,8" />
+                    <TextBlock Text="Pure C# autograd AdamW trainer. Models encrypted with AES-256-GCM streaming envelope at rest." Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,12" />
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" Text="Steps:" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Margin="0,0,8,0" />
+                        <TextBox Grid.Column="1" x:Name="TxtSteps" Text="400" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" Padding="4" VerticalAlignment="Center" Margin="0,0,16,0" />
+
+                        <TextBlock Grid.Column="2" Text="Learn Rate:" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Margin="0,0,8,0" />
+                        <TextBox Grid.Column="3" x:Name="TxtLr" Text="0.003" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" Padding="4" VerticalAlignment="Center" Margin="0,0,16,0" />
+
+                        <Button Grid.Column="5" Content="Start Scratch Training" Click="BtnStartTrain_Click" />
+                    </Grid>
+
+                    <ProgressBar x:Name="TrainProgress" Height="6" Value="0" Maximum="100" Margin="0,0,0,8" />
+                    <TextBlock x:Name="TxtTrainStatus" Text="Ready to train on approved dataset." Foreground="{StaticResource TextMuted}" FontSize="12" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

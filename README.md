@@ -40,6 +40,31 @@ An offline-first, high-assurance LLM studio and governed AI agent platform engin
 
 ---
 
+## Startup UI Projects & Running the Studio
+
+Custom LLM Studio provides two dedicated UI experiences:
+1. **Desktop Native Application (`src/CustomLLMStudio.UI`)**:
+   - Native Windows desktop application built with .NET 10.
+   - Company branding: `🛡 ZARQEV TECHNOLOGIES — Intelligence Innovation Beyond Limits`.
+   - Every screen has `◀ Back` and `🏠 Home` buttons, and an `✕ Exit` button with confirmation.
+   - Screen navigation never auto-closes or exits accidentally.
+   - Pointer hand cursor on all interactive elements.
+   - Run directly:
+     ```bash
+     dotnet run --project src/CustomLLMStudio.UI
+     ```
+
+2. **Web API & Web Console (`src/CustomLLMStudio.Api`)**:
+   - High-throughput ASP.NET Core API server hosting the static SPA Web Console (`src/CustomLLMStudio.Api/wwwroot/`).
+   - Embeddable multi-session chat widget (`wwwroot/widget.js`).
+   - Run directly:
+     ```bash
+     dotnet run --project src/CustomLLMStudio.Api
+     ```
+     Access at `http://127.0.0.1:11435`.
+
+---
+
 ## Console Screens & UI Previews
 
 The studio features a responsive web console with persistent navigation (`← Back`, `🏠 Home`, `Exit`), dynamic session classification banners, and hand-pointer affordances on all interactive elements.
