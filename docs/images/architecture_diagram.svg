@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="100%" height="100%">
+  <defs>
+    <linearGradient id="boxGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.4"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1000" height="520" rx="16" fill="#090d16" />
+
+  <!-- Title -->
+  <text x="40" y="45" font-family="system-ui, sans-serif" font-size="20" font-weight="bold" fill="#f8fafc">Custom LLM Studio: Multi-Stage Guardrail Pipeline Architecture</text>
+  <text x="40" y="70" font-family="ui-monospace, monospace" font-size="12" fill="#10b981">MANDATORY ACCESS CONTROL (BELL-LAPADULA) + OUTSIDE-THE-MODEL VERIFICATION</text>
+
+  <!-- Step 1: User Request -->
+  <g transform="translate(40, 110)">
+    <rect width="120" height="90" rx="10" fill="url(#boxGrad)" stroke="#38bdf8" stroke-width="1.5" filter="url(#cardShadow)" />
+    <text x="60" y="32" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#38bdf8" text-anchor="middle">1. USER REQUEST</text>
+    <text x="60" y="55" font-family="ui-monospace, monospace" font-size="9" fill="#94a3b8" text-anchor="middle">Prompt + Caller</text>
+    <text x="60" y="72" font-family="ui-monospace, monospace" font-size="9" fill="#38bdf8" text-anchor="middle">Clearance Label</text>
+  </g>
+
+  <!-- Arrow 1 -->
+  <path d="M 165 155 L 185 155" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- Step 2: Injection Detector -->
+  <g transform="translate(190, 110)">
+    <rect width="130" height="90" rx="10" fill="url(#boxGrad)" stroke="#ef4444" stroke-width="1.5" filter="url(#cardShadow)" />
+    <text x="65" y="30" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f87171" text-anchor="middle">2. INJECTION GUARD</text>
+    <text x="65" y="52" font-family="ui-monospace, monospace" font-size="9" fill="#94a3b8" text-anchor="middle">Bidi &amp; \u200B Strip</text>
+    <text x="65" y="68" font-family="ui-monospace, monospace" font-size="9" fill="#f87171" text-anchor="middle">Jailbreak Heuristic</text>
+  </g>
+
+  <!-- Arrow 2 -->
+  <path d="M 325 155 L 345 155" stroke="#64748b" stroke-width="2" />
+
+  <!-- Step 3: Scope Gate -->
+  <g transform="translate(350, 110)">
+    <rect width="130" height="90" rx="10" fill="url(#boxGrad)" stroke="#f59e0b" stroke-width="1.5" filter="url(#cardShadow)" />
+    <text x="65" y="30" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-anchor="middle">3. SCOPE GATE</text>
+    <text x="65" y="52" font-family="ui-monospace, monospace" font-size="9" fill="#94a3b8" text-anchor="middle">Topic Whitelist</text>
+    <text x="65" y="68" font-family="ui-monospace, monospace" font-size="9" fill="#fbbf24" text-anchor="middle">Domain Boundaries</text>
+  </g>
+
+  <!-- Arrow 3 -->
+  <path d="M 485 155 L 505 155" stroke="#64748b" stroke-width="2" />
+
+  <!-- Step 4: Hybrid RAG -->
+  <g transform="translate(510, 110)">
+    <rect width="130" height="90" rx="10" fill="url(#boxGrad)" stroke="#a855f7" stroke-width="1.5" filter="url(#cardShadow)" />
+    <text x="65" y="30" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#c084fc" text-anchor="middle">4. HYBRID RAG</text>
+    <text x="65" y="52" font-family="ui-monospace, monospace" font-size="9" fill="#94a3b8" text-anchor="middle">BM25 + Vectors</text>
+    <text x="65" y="68" font-family="ui-monospace, monospace" font-size="9" fill="#c084fc" text-anchor="middle">RRF + MMR Rerank</text>
+  </g>
+
+  <!-- Arrow 4 -->
+  <path d="M 645 155 L 665 155" stroke="#64748b" stroke-width="2" />
+
+  <!-- Step 5: MAC Clearance -->
+  <g transform="translate(670, 110)">
+    <rect width="130" height="90" rx="10" fill="url(#boxGrad)" stroke="#10b981" stroke-width="1.5" filter="url(#cardShadow)" />
+    <text x="65" y="30" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#34d399" text-anchor="middle">5. MAC CLEARANCE</text>
+    <text x="65" y="52" font-family="ui-monospace, monospace" font-size="9" fill="#94a3b8" text-anchor="middle">Bell-LaPadula</text>
+    <text x="65" y="68" font-family="ui-monospace, monospace" font-size="9" fill="#34d399" text-anchor="middle">No Read-Up / Down</text>
+  </g>
+
+  <!-- Arrow 5 -->
+  <path d="M 805 155 L 825 155" stroke="#64748b" stroke-width="2" />
+
+  <!-- Step 6: Evidence Floor -->
+  <g transform="translate(830, 110)">
+    <rect width="130" height="90" rx="10" fill="url(#boxGrad)" stroke="#3b82f6" stroke-width="1.5" filter="url(#cardShadow)" />
+    <text x="65" y="30" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#60a5fa" text-anchor="middle">6. EVIDENCE FLOOR</text>
+    <text x="65" y="52" font-family="ui-monospace, monospace" font-size="9" fill="#94a3b8" text-anchor="middle">Score &gt;= 0.25</text>
+    <text x="65" y="68" font-family="ui-monospace, monospace" font-size="9" fill="#60a5fa" text-anchor="middle">Refuse if Missing</text>
+  </g>
+
+  <!-- Down & Return Flow to Inference & Output -->
+  <path d="M 895 205 L 895 260 L 100 260 L 100 320" stroke="#64748b" stroke-width="2" stroke-dasharray="4" fill="none" />
+
+  <!-- Step 7: Model Inference -->
+  <g transform="translate(40, 320)">
+    <rect width="250" height="95" rx="10" fill="url(#boxGrad)" stroke="#8b5cf6" stroke-width="1.5" filter="url(#cardShadow)" />
+    <text x="125" y="30" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#c084fc" text-anchor="middle">7. AIR-GAPPED INFERENCE</text>
+    <text x="125" y="54" font-family="ui-monospace, monospace" font-size="10" fill="#94a3b8" text-anchor="middle">Pure C# GPT (149k params)</text>
+    <text x="125" y="74" font-family="ui-monospace, monospace" font-size="10" fill="#c084fc" text-anchor="middle">or Local Ollama GGUF (Air-Gapped)</text>
+  </g>
+
+  <!-- Arrow 7 -->
+  <path d="M 295 365 L 340 365" stroke="#64748b" stroke-width="2" />
+
+  <!-- Step 8: DLP Guard -->
+  <g transform="translate(345, 320)">
+    <rect width="250" height="95" rx="10" fill="url(#boxGrad)" stroke="#10b981" stroke-width="1.5" filter="url(#cardShadow)" />
+    <text x="125" y="30" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#34d399" text-anchor="middle">8. DLP &amp; SECRET REDACTION</text>
+    <text x="125" y="54" font-family="ui-monospace, monospace" font-size="10" fill="#94a3b8" text-anchor="middle">API Keys, Passwords &amp; Over-Mark</text>
+    <text x="125" y="74" font-family="ui-monospace, monospace" font-size="10" fill="#34d399" text-anchor="middle">System-Prompt Echo Blocked</text>
+  </g>
+
+  <!-- Arrow 8 -->
+  <path d="M 600 365 L 645 365" stroke="#64748b" stroke-width="2" />
+
+  <!-- Step 9: Final Response -->
+  <g transform="translate(650, 320)">
+    <rect width="310" height="95" rx="10" fill="url(#boxGrad)" stroke="#38bdf8" stroke-width="1.5" filter="url(#cardShadow)" />
+    <text x="155" y="30" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#38bdf8" text-anchor="middle">9. GUARDED RESPONSE + AUDIT</text>
+    <text x="155" y="54" font-family="ui-monospace, monospace" font-size="10" fill="#f8fafc" text-anchor="middle">Grounding: 1.00 · Verified Citations</text>
+    <text x="155" y="74" font-family="ui-monospace, monospace" font-size="10" fill="#f59e0b" text-anchor="middle">Tamper-Evident Hash Chain Appended</text>
+  </g>
+
+  <!-- Bottom Legend -->
+  <g transform="translate(40, 470)">
+    <text x="0" y="20" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">🛡️ ZARQEV TECHNOLOGIES — Clean Architecture: Domain · Application · Infrastructure · Api · Cli · UI · Tests</text>
+  </g>
+</svg>

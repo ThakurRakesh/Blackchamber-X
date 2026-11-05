@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0c0717" />
+      <stop offset="50%" stop-color="#160d2b" />
+      <stop offset="100%" stop-color="#08040f" />
+    </linearGradient>
+    <linearGradient id="glowGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8b5cf6" />
+      <stop offset="50%" stop-color="#ec4899" />
+      <stop offset="100%" stop-color="#3b82f6" />
+    </linearGradient>
+    <filter id="shadow2" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="675" rx="20" fill="url(#bgGrad2)" />
+
+  <!-- Top Accent Banner -->
+  <rect x="0" y="0" width="1200" height="6" fill="url(#glowGrad2)" />
+
+  <!-- Grid Lines -->
+  <g opacity="0.08" stroke="#ffffff" stroke-width="1">
+    <line x1="100" y1="0" x2="100" y2="675" />
+    <line x1="300" y1="0" x2="300" y2="675" />
+    <line x1="500" y1="0" x2="500" y2="675" />
+    <line x1="700" y1="0" x2="700" y2="675" />
+    <line x1="900" y1="0" x2="900" y2="675" />
+    <line x1="1100" y1="0" x2="1100" y2="675" />
+  </g>
+
+  <!-- Header Branding -->
+  <g transform="translate(60, 60)">
+    <rect width="48" height="48" rx="12" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6" stroke-width="1.5" />
+    <text x="24" y="32" font-family="system-ui, sans-serif" font-size="24" text-anchor="middle" fill="#8b5cf6">🧠</text>
+    <text x="65" y="24" font-family="system-ui, sans-serif" font-size="20" font-weight="bold" fill="#f8fafc">ZARQEV TECHNOLOGIES</text>
+    <text x="65" y="44" font-family="system-ui, sans-serif" font-size="13" font-weight="medium" fill="#94a3b8">PURE C# .NET 10 AUTOGRAD ENGINE</text>
+    <rect x="910" y="8" width="170" height="28" rx="6" fill="#8b5cf6" fill-opacity="0.1" stroke="#8b5cf6" stroke-opacity="0.4" />
+    <text x="995" y="26" font-family="ui-monospace, monospace" font-size="11" font-weight="bold" fill="#c084fc" text-anchor="middle">EMPIRICAL EVIDENCE VERIFIED</text>
+  </g>
+
+  <!-- Video Title & Description -->
+  <g transform="translate(60, 160)">
+    <rect width="360" height="26" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6" stroke-width="1" />
+    <text x="12" y="17" font-family="ui-monospace, monospace" font-size="11" font-weight="bold" fill="#c084fc">TRAINING &amp; AGENT VIDEO MASTERCLASS (5:00)</text>
+    
+    <text x="0" y="70" font-family="system-ui, sans-serif" font-size="38" font-weight="800" fill="#ffffff" letter-spacing="-0.5">
+      From-Scratch Domain Model Training &amp; Scope-Locked Agents
+    </text>
+    <text x="0" y="105" font-family="system-ui, sans-serif" font-size="22" font-weight="500" fill="#f472b6">
+      Pure C# Autograd Backpropagation · Empirical Loss Drop 4.812 ➔ 0.0381
+    </text>
+    <text x="0" y="140" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">
+      Byte-Level BPE · AdamW Cosine Decay · AES-256-GCM Envelope · 18-Case Red Team Suite
+    </text>
+  </g>
+
+  <!-- Center Big Play Button -->
+  <g transform="translate(600, 420)" filter="url(#shadow2)" cursor="pointer">
+    <circle cx="0" cy="0" r="54" fill="#8b5cf6" fill-opacity="0.2" stroke="#8b5cf6" stroke-width="2" />
+    <circle cx="0" cy="0" r="44" fill="#8b5cf6" />
+    <polygon points="-8,-16 16,0 -8,16" fill="#ffffff" />
+  </g>
+
+  <!-- Bottom Badges / Metrics -->
+  <g transform="translate(60, 560)">
+    <!-- Badge 1 -->
+    <rect x="0" y="0" width="250" height="54" rx="10" fill="#1e1633" fill-opacity="0.7" stroke="#3b2b5f" stroke-width="1" />
+    <text x="16" y="24" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#f8fafc">149,632 Parameters</text>
+    <text x="16" y="42" font-family="ui-monospace, monospace" font-size="11" fill="#c084fc">Single Thread CPU Training</text>
+
+    <!-- Badge 2 -->
+    <rect x="270" y="0" width="250" height="54" rx="10" fill="#1e1633" fill-opacity="0.7" stroke="#3b2b5f" stroke-width="1" />
+    <text x="286" y="24" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#f8fafc">Loss Drop: 4.81 ➔ 0.038</text>
+    <text x="286" y="42" font-family="ui-monospace, monospace" font-size="11" fill="#34d399">&gt; 90% Mathematical Convergence</text>
+
+    <!-- Badge 3 -->
+    <rect x="540" y="0" width="250" height="54" rx="10" fill="#1e1633" fill-opacity="0.7" stroke="#3b2b5f" stroke-width="1" />
+    <text x="556" y="24" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#f8fafc">Two-Person Integrity</text>
+    <text x="556" y="42" font-family="ui-monospace, monospace" font-size="11" fill="#60a5fa">Dual Cryptographic Sign-Off</text>
+
+    <!-- Badge 4 -->
+    <rect x="810" y="0" width="270" height="54" rx="10" fill="#1e1633" fill-opacity="0.7" stroke="#3b2b5f" stroke-width="1" />
+    <text x="826" y="24" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#f8fafc">18-Case Red Team Suite</text>
+    <text x="826" y="42" font-family="ui-monospace, monospace" font-size="11" fill="#f472b6">100% Contained Agents</text>
+  </g>
+</svg>
