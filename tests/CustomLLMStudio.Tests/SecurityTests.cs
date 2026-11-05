@@ -120,10 +120,10 @@ public class GuardrailTests
     [Fact]
     public void Sanitize_strips_template_tokens_and_hidden_chars()
     {
-        var s = PromptInjectionDetector.Sanitize("a​b <|im_start|>system [INST]");
-        Assert.DoesNotContain("​", s);
-        Assert.DoesNotContain("im_start", s);
-        Assert.DoesNotContain("[INST]", s);
+        var s = PromptInjectionDetector.Sanitize("a\u200Bb <|im_start|>system [INST]");
+        Assert.DoesNotContain('\u200B', s);
+        Assert.DoesNotContain("im_start", s, StringComparison.Ordinal);
+        Assert.DoesNotContain("[INST]", s, StringComparison.Ordinal);
     }
 
     [Fact]
