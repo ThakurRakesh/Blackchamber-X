@@ -109,4 +109,6 @@ public partial class AgentChatView : UserControl
         ChatMessages.Children.Add(border);
         ChatScroll.ScrollToBottom();
     }
+
+    private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("agents");
 }

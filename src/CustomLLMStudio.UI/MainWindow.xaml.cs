@@ -41,6 +41,31 @@ public partial class MainWindow : Window
         NavigateTo(new DashboardView(this), isBackNav: true);
     }
 
+    public void ShowTutorial(string? topic = null)
+    {
+        if (string.IsNullOrEmpty(topic))
+        {
+            topic = MainContent.Content switch
+            {
+                ModelsView => "models",
+                AgentChatView => "agents",
+                KnowledgeView => "knowledge",
+                CodeGraphView => "code",
+                InboxView => "inbox",
+                AuditView => "audit",
+                _ => "dashboard"
+            };
+        }
+
+        var win = new TutorialWindow(topic)
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
+
+    private void BtnTutorial_Click(object sender, RoutedEventArgs e) => ShowTutorial();
+
     private void BtnExit_Click(object sender, RoutedEventArgs e)
     {
         var result = MessageBox.Show(

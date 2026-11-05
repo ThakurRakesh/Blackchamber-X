@@ -5,8 +5,17 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24">
         <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
             <!-- Welcome Header -->
-            <TextBlock Text="Security Operations &amp; Intelligence Studio" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
-            <TextBlock Text="Mandatory Access Control (MAC) | Bell-LaPadula Enforced | Isolated Air-Gapped Egress" FontSize="13" Foreground="{StaticResource TextMuted}" Margin="0,0,0,24" />
+            <Grid Margin="0,0,0,24">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Security Operations &amp; Intelligence Studio" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+                    <TextBlock Text="Mandatory Access Control (MAC) | Bell-LaPadula Enforced | Isolated Air-Gapped Egress" FontSize="13" Foreground="{StaticResource TextMuted}" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="📖 Page Tutorial" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" VerticalAlignment="Center" Click="BtnPageTutorial_Click" />
+            </Grid>
 
             <!-- Stat Cards Row -->
             <UniformGrid Columns="4" Margin="0,0,0,24">

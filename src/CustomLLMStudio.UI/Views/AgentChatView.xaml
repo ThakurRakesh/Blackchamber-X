@@ -39,7 +39,10 @@
                     </Border>
                 </StackPanel>
 
-                <Button Grid.Column="3" Content="Clear Transcript" Style="{StaticResource NavButton}" Click="BtnClear_Click" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="📖 Page Tutorial" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" Click="BtnPageTutorial_Click" Margin="0,0,8,0" />
+                    <Button Content="Clear Transcript" Style="{StaticResource NavButton}" Click="BtnClear_Click" />
+                </StackPanel>
             </Grid>
         </Border>
 

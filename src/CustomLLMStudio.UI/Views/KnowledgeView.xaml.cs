@@ -34,4 +34,6 @@ public partial class KnowledgeView : UserControl
         MessageBox.Show($"Audio file '{fn}' transcribed and indexed with timestamp markers into knowledge base.",
             "Transcription Completed", MessageBoxButton.OK, MessageBoxImage.Information);
     }
+
+    private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("knowledge");
 }

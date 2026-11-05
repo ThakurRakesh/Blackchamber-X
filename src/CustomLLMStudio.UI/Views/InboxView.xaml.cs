@@ -20,4 +20,6 @@ public partial class InboxView : UserControl
             new("Generator Spec Verification", "generator-tech", "engineer@zarqev.mil", "Open", "1 hour ago")
         };
     }
+
+    private void BtnPageTutorial_Click(object sender, System.Windows.RoutedEventArgs e) => _mainWindow.ShowTutorial("inbox");
 }

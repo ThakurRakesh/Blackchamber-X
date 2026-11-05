@@ -30,4 +30,6 @@ public partial class CodeGraphView : UserControl
         MessageBox.Show($"Code graph searched for '{q}'. 5 matching symbols returned within security clearance.",
             "Symbols Found", MessageBoxButton.OK, MessageBoxImage.Information);
     }
+
+    private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("code");
 }

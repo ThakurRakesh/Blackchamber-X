@@ -4,8 +4,17 @@
              Background="{StaticResource BgDark}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24">
         <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
-            <TextBlock Text="Tamper-Evident Audit Trail &amp; Verification" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
-            <TextBlock Text="Cryptographic Hash Chain | Bell-LaPadula Violation Alarms | Immutable Ledger" FontSize="13" Foreground="{StaticResource TextMuted}" Margin="0,0,0,20" />
+            <Grid Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Tamper-Evident Audit Trail &amp; Verification" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+                    <TextBlock Text="Cryptographic Hash Chain | Bell-LaPadula Violation Alarms | Immutable Ledger" FontSize="13" Foreground="{StaticResource TextMuted}" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="📖 Page Tutorial" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" VerticalAlignment="Center" Click="BtnPageTutorial_Click" />
+            </Grid>
 
             <!-- Chain Status Banner -->
             <Border x:Name="BannerAudit" Background="#064e3b" BorderBrush="#059669" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,20">

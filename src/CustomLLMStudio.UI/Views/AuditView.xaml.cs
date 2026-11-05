@@ -29,4 +29,6 @@ public partial class AuditView : UserControl
         MessageBox.Show("Cryptographic hash verification complete.\nAll SHA-384 chain blocks match forward hashes.\nZero tampering detected.",
             "Integrity Verified", MessageBoxButton.OK, MessageBoxImage.Information);
     }
+
+    private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("audit");
 }

@@ -54,4 +54,6 @@ public partial class ModelsView : UserControl
         MessageBox.Show("Scratch GPT model successfully trained and saved with AES-256-GCM encryption envelope.",
             "Training Succeeded", MessageBoxButton.OK, MessageBoxImage.Information);
     }
+
+    private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("models");
 }
