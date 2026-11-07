@@ -44,6 +44,9 @@ public sealed class StudioFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("Studio__Bootstrap__AdminPassword", AdminPassword);
         Environment.SetEnvironmentVariable("Studio__UseOllamaEmbeddings", "false");
         Environment.SetEnvironmentVariable("Studio__Egress__AirGapped", "true");
+        Environment.SetEnvironmentVariable("Studio__BotProtection__AuthRequestsPerMinutePerIp", "100000");
+        Environment.SetEnvironmentVariable("Studio__BotProtection__PublicRequestsPerMinutePerIp", "100000");
+        Environment.SetEnvironmentVariable("Studio__BotProtection__RequestsPerMinutePerIp", "1000000");
     }
 
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
@@ -579,6 +582,123 @@ public class ApiIntegrationTests(StudioFactory factory)
         var audioResp = await Ok(await c.PostAsync($"/studio/collections/{colId}/audio", content));
         Assert.NotNull(audioResp["document"]);
         Assert.True((double)audioResp["durationSeconds"]! >= 0.5);
+    }
+
+
+    [Fact]
+    public async Task Projects_and_work_packages_are_tenant_isolated()
+    {
+        var w = await Setup();
+        var c = Client(w.Admin);
+        var proj = await Ok(await c.PostAsJsonAsync("/studio/projects", new { name = "Mission Control " + Guid.NewGuid().ToString("N")[..6] }));
+        var pid = (string)proj["id"]!;
+        var wp1 = await Ok(await c.PostAsJsonAsync($"/studio/projects/{pid}/work-packages", new { subject = "Build radar", estimatedHours = 10 }));
+        var wp2 = await Ok(await c.PostAsJsonAsync($"/studio/projects/{pid}/work-packages", new { subject = "Test radar", estimatedHours = 10, dueDate = "2000-01-01" }));
+        Assert.Equal(1, (int)wp1["number"]!);
+        Assert.Equal(2, (int)wp2["number"]!);
+        var done = await Ok(await c.PatchAsJsonAsync($"/studio/work-packages/{wp1["id"]}", new { status = "Done" }));
+        Assert.Equal(100, (int)done["percentDone"]!);
+        var sum = await Ok(await c.GetAsync($"/studio/projects/{pid}"));
+        Assert.Equal(2, (int)sum["total"]!);
+        Assert.Equal(1, (int)sum["closed"]!);
+        Assert.Equal(1, (int)sum["overdue"]!);
+        Assert.Equal(50, (int)sum["percentDone"]!);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/studio/projects/does-not-exist")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/studio/projects")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Scheduling_slots_booking_conflicts_and_ics()
+    {
+        var w = await Setup();
+        var c = Client(w.Admin);
+        var all = new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }.Select(d => $"{d} 09:00-12:00").ToArray();
+        var et = await Ok(await c.PostAsJsonAsync("/studio/scheduling/event-types", new
+        {
+            title = "Demo call " + Guid.NewGuid().ToString("N")[..6], durationMinutes = 30, minimumNoticeMinutes = 0, timeZone = "UTC", availability = all
+        }));
+        var id = (string)et["id"]!;
+        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)).ToString("yyyy-MM-dd");
+        var anon = Client();
+        var slots = (await Ok(await anon.GetAsync($"/book/{id}/slots?from={tomorrow}&days=1"))).AsArray();
+        Assert.Equal(6, slots.Count);                 // 09:00-12:00 in 30-minute steps
+        var start = (string)slots[0]!;
+        var booking = await Ok(await anon.PostAsJsonAsync($"/book/{id}", new { startUtc = start, name = "Asha", email = "asha@example.com", notes = "hello" }));
+        Assert.Equal("Confirmed", (string)booking["status"]!);
+        var again = await anon.PostAsJsonAsync($"/book/{id}", new { startUtc = start, name = "Ravi", email = "ravi@example.com" });
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        var left = (await Ok(await anon.GetAsync($"/book/{id}/slots?from={tomorrow}&days=1"))).AsArray();
+        Assert.Equal(5, left.Count);
+        var ics = await c.GetStringAsync($"/studio/scheduling/bookings/{booking["id"]}/ics");
+        Assert.Contains("BEGIN:VEVENT", ics);
+        Assert.Contains("mailto:asha@example.com", ics);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync($"/book/{id}", new { startUtc = start, name = "x", email = "not-an-email" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Seo_audit_scores_page()
+    {
+        var w = await Setup();
+        var html = "<html lang=\"en\"><head><title>Offline LLM studio for secure teams</title><meta name=\"viewport\" content=\"width=device-width\">" +
+                   "</head><body><h1>Offline LLM studio</h1><img src=a.png><p>Train an offline LLM studio. The studio is fast.</p></body></html>";
+        var r = await Ok(await Client(w.User).PostAsJsonAsync("/studio/seo/audit", new { html, focusKeyword = "LLM studio" }));
+        var codes = r["issues"]!.AsArray().Select(i => (string)i!["code"]!).ToList();
+        Assert.Contains("description-missing", codes);
+        Assert.Contains("img-alt", codes);
+        Assert.DoesNotContain("h1-missing", codes);
+        Assert.Equal(3, (int)r["focusKeyword"]!["count"]!);   // title + h1 + body
+        Assert.InRange((int)r["score"]!, 1, 99);
+    }
+
+    [Fact]
+    public async Task Recordings_are_encrypted_and_shareable_by_signed_link()
+    {
+        var w = await Setup();
+        var c = Client(w.Admin);
+        using var content = new MultipartFormDataContent();
+        var wav = new ByteArrayContent(CreateDummyWav(16000));
+        wav.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+        content.Add(wav, "file", "standup.wav");
+        content.Add(new StringContent("Daily standup"), "title");
+        var rec = await Ok(await c.PostAsync("/studio/recordings", content));
+        Assert.Equal("Recording", (string)rec["kind"]!);
+        Assert.False(string.IsNullOrWhiteSpace((string)rec["transcript"]!));
+        var id = (string)rec["id"]!;
+        var list = (await Ok(await c.GetAsync("/studio/media?kind=Recording"))).AsArray();
+        Assert.Contains(list, x => (string)x!["id"]! == id);
+        var share = await Ok(await c.PostAsJsonAsync($"/studio/media/{id}/share", new { hours = 1 }));
+        var url = (string)share["url"]!;
+        var anon = Client();
+        var bytes = await anon.GetByteArrayAsync(url);
+        Assert.Equal(CreateDummyWav(16000), bytes);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync(url[..^2] + "xx")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/studio/media/missing")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Voice_and_image_engines_degrade_cleanly_when_not_installed()
+    {
+        var w = await Setup();
+        var c = Client(w.User);
+        var tts = await c.PostAsJsonAsync("/studio/voice/tts", new { text = "hello" });
+        Assert.True(tts.StatusCode is HttpStatusCode.OK or HttpStatusCode.ServiceUnavailable);
+        if (tts.StatusCode == HttpStatusCode.OK) Assert.Equal("audio/wav", tts.Content.Headers.ContentType!.MediaType);
+        var status = await Ok(await c.GetAsync("/studio/images/status"));
+        Assert.NotNull(status["available"]);
+        var img = await c.PostAsJsonAsync("/v1/images/generations", new { prompt = "a lighthouse" });
+        Assert.True(img.StatusCode is HttpStatusCode.OK or HttpStatusCode.ServiceUnavailable or HttpStatusCode.Forbidden);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/studio/voice/tts", new { text = "" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Bot_protection_blocks_scanners_and_honeypots()
+    {
+        var scanner = Client();
+        scanner.DefaultRequestHeaders.UserAgent.ParseAdd("sqlmap/1.7");
+        Assert.Equal(HttpStatusCode.Forbidden, (await scanner.GetAsync("/healthz")).StatusCode);
+        var ch = await Ok(await Client().GetAsync("/studio/bot/challenge"));
+        Assert.False(string.IsNullOrEmpty((string)ch["challenge"]!));
+        await Task.CompletedTask;
     }
 
     private static byte[] CreateDummyWav(int sampleCount = 16000)

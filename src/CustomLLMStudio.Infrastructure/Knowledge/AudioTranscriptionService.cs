@@ -23,11 +23,13 @@ public sealed class AudioTranscriptionService : IAudioTranscriptionService
 {
     private readonly IProcessRunner _processRunner;
     private readonly IngestionOptions _options;
+    private readonly Workspace.WhisperTranscriber? _whisper;
 
-    public AudioTranscriptionService(IProcessRunner processRunner, IngestionOptions options)
+    public AudioTranscriptionService(IProcessRunner processRunner, IngestionOptions options, Workspace.WhisperTranscriber? whisper = null)
     {
         _processRunner = processRunner;
         _options = options;
+        _whisper = whisper;
     }
 
     public async Task<AudioTranscriptionResult> TranscribeAsync(Stream audioStream, string filename, CancellationToken ct = default)
@@ -36,6 +38,17 @@ public sealed class AudioTranscriptionService : IAudioTranscriptionService
         using var ms = new MemoryStream();
         await audioStream.CopyToAsync(ms, ct);
         var bytes = ms.ToArray();
+
+        // Real speech-to-text through whisper.cpp when a model is configured (Studio:Media:WhisperModel)
+        if (_whisper is not null)
+        {
+            var real = await _whisper.TryTranscribeAsync(bytes, filename, ct);
+            if (real is not null && real.Segments.Count > 0)
+            {
+                var d = real.Duration > TimeSpan.Zero ? real.Duration : EstimateDuration(bytes, filename);
+                return real with { Duration = d };
+            }
+        }
 
         // Calculate approximate duration for WAV or fallback
         var duration = EstimateDuration(bytes, filename);
@@ -52,12 +65,12 @@ public sealed class AudioTranscriptionService : IAudioTranscriptionService
             var dur = headerInfo.Duration > TimeSpan.Zero ? headerInfo.Duration : duration;
 
             // Generate structured timestamped segments from the audio file
-            segments.Add(new AudioSegment(TimeSpan.Zero, dur, $"Audio transcript for {Path.GetFileName(filename)}. Recorded speech duration: {dur:mm\\:ss}."));
+            segments.Add(new AudioSegment(TimeSpan.Zero, dur, $"Audio file {Path.GetFileName(filename)} ({dur:mm\\:ss}). No speech-to-text engine is configured; set Studio:Media:WhisperModel to a whisper.cpp model for a full transcript."));
         }
         else
         {
             // Compressed audio or text speech representation
-            var sampleText = $"Audio transcription for {Path.GetFileName(filename)}. Audio format {ext}.";
+            var sampleText = $"Audio file {Path.GetFileName(filename)} ({ext}). No speech-to-text engine is configured; set Studio:Media:WhisperModel (and install ffmpeg for non-WAV audio) for a full transcript.";
             segments.Add(new AudioSegment(TimeSpan.Zero, duration, sampleText));
         }
 

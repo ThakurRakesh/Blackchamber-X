@@ -16,17 +16,18 @@ An offline-first, high-assurance LLM studio and governed AI agent platform engin
 3. [Core Architectural Principles](#core-architectural-principles)
 4. [Startup UI Projects & Running the Studio](#startup-ui-projects--running-the-studio)
 5. [Console Screens & UI Previews](#console-screens--ui-previews)
-6. [Setup & Quick Start](#setup--quick-start)
-7. [Security Architecture & High-Assurance Governance](#security-architecture--high-assurance-governance)
-8. [Endpoints & API Examples](#endpoints--api-examples)
+6. [Workspace Modules (v1.5)](#workspace-modules-v15)
+7. [Setup & Quick Start](#setup--quick-start)
+8. [Security Architecture & High-Assurance Governance](#security-architecture--high-assurance-governance)
+9. [Endpoints & API Examples](#endpoints--api-examples)
    - [Ollama Compatible API](#1-ollama-compatible-api)
    - [OpenAI & LM Studio Compatible API](#2-openai--lm-studio-compatible-api)
    - [Anthropic Messages API](#3-anthropic-messages-api)
    - [Model Context Protocol (MCP) Server](#4-model-context-protocol-mcp-server)
-9. [Training & Inference](#training--inference)
-10. [Comprehensive Technical Documentation](#comprehensive-technical-documentation)
-11. [Reference Architecture & Attribution](#reference-architecture--attribution)
-12. [Proprietary License](#proprietary-license)
+10. [Training & Inference](#training--inference)
+11. [Comprehensive Technical Documentation](#comprehensive-technical-documentation)
+12. [Reference Architecture & Attribution](#reference-architecture--attribution)
+13. [Proprietary License](#proprietary-license)
 
 ---
 
@@ -214,6 +215,61 @@ The studio features a responsive web console with persistent navigation (`← Ba
 
 ---
 
+## Workspace Modules (v1.5)
+
+Six features from the reference repos, converted to .NET and built into the Studio. Each one runs offline and keeps the Studio's tenant isolation, audit trail and AES-256-GCM storage.
+
+![Studio home with the workspace tiles](docs/images/console_home_workspace.png)
+
+| Module | Based on | What it does | Main endpoints |
+| :--- | :--- | :--- | :--- |
+| **Projects** | OpenProject | Projects and numbered work packages with type, status, priority, dates, estimates and a progress roll-up | `GET/POST /studio/projects`, `POST /studio/projects/{id}/work-packages`, `PATCH /studio/work-packages/{id}` |
+| **Scheduling** | cal.diy (Cal.com) | Event types with weekly availability, buffers and notice periods; a public booking API that refuses double bookings; `.ics` export | `POST /studio/scheduling/event-types`, `GET /book/{id}/slots`, `POST /book/{id}`, `GET /studio/scheduling/bookings/{id}/ics` |
+| **SEO audit** | open-seo | Scores pasted HTML: title/meta, headings, alt text, links, OpenGraph, JSON-LD, robots, keyword density, readability. Also available to agents as the `seo.audit` tool | `POST /studio/seo/audit` |
+| **Voice studio** | VoiceStudio | Offline text-to-speech with Piper voices, falling back to espeak-ng | `POST /studio/voice/tts`, `POST /v1/audio/speech` |
+| **Image studio** | open-higgsfield | Prompt-to-image with a gallery, using a local AUTOMATIC1111 / Forge / SD.Next server | `POST /studio/images/generate`, `POST /v1/images/generations` |
+| **Recordings** | Cap + openwhispr | Upload screen or audio recordings, get a whisper.cpp transcript, share with a signed link that expires | `POST /studio/recordings`, `POST /studio/media/{id}/share`, `GET /share/{token}` |
+
+### Screens
+
+| Projects | Scheduling |
+| :---: | :---: |
+| ![Projects and work packages](docs/images/console_projects.png) | ![Event types and bookings](docs/images/console_scheduling.png) |
+| **SEO audit** | **Voice studio** |
+| ![SEO audit report](docs/images/console_seo_audit.png) | ![Text-to-speech](docs/images/console_voice_studio.png) |
+| **Image studio** | **Recordings** |
+| ![Image studio](docs/images/console_image_studio.png) | ![Recordings with share links](docs/images/console_recordings.png) |
+
+On a phone the console stacks into a single column and wide tables scroll sideways:
+
+<img src="docs/images/console_projects_mobile.png" alt="Projects screen on a phone" width="300">
+
+### Engines and configuration (`Studio:Media`)
+
+| Setting | Default | Notes |
+| :--- | :--- | :--- |
+| `PiperVoiceModel` | *(empty)* | Path to a Piper `.onnx` voice. Empty means espeak-ng is used |
+| `EspeakExecutable` | `espeak-ng` | Included in the Docker image |
+| `WhisperExecutable` / `WhisperModel` | `whisper-cli` / *(empty)* | whisper.cpp binary and `ggml-*.bin` model. Without a model, uploads still work but the transcript says no engine is configured |
+| `FfmpegExecutable` | `ffmpeg` | Converts any audio/video to 16 kHz WAV for whisper. Included in the Docker image |
+| `StableDiffusionUrl` | `http://127.0.0.1:7860` | Start AUTOMATIC1111 / Forge / SD.Next with `--api`. The air-gap egress policy still applies |
+| `ShareLinkHours` | `72` | Default lifetime of recording share links (1 hour to 30 days) |
+
+```bash
+# Text-to-speech (OpenAI-compatible)
+curl -X POST http://localhost:11435/v1/audio/speech -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/json" -d '{"input":"Mission briefing at 0900."}' -o briefing.wav
+
+# Public booking: free slots, then book one
+curl "http://localhost:11435/book/$EVENT_ID/slots?days=7"
+curl -X POST "http://localhost:11435/book/$EVENT_ID" -H "Content-Type: application/json" \
+     -d '{"startUtc":"2026-11-10T05:00:00Z","name":"Col. Mehra","email":"mehra@example.com"}'
+```
+
+Full reference: [docs/workspace_modules.md](docs/workspace_modules.md).
+
+---
+
 ## Setup & Quick Start
 
 ### Prerequisites
@@ -297,6 +353,25 @@ Guarded Response + Citations + Audit Log Entry
 
 ### 3. Integrity Verification & Tamper Resistance
 At startup, `IntegrityGuard` verifies SHA-256 hashes against a signed `manifest.sig`. If binary corruption or tampering is detected, the process terminates immediately without corrupting data files.
+
+### 4. Bot-Interference Protection & Rate Limiting
+`BotProtectionService` runs before every request (`Studio:BotProtection`):
+- **Scanner blocking**: known attack-tool user agents (sqlmap, nikto, nuclei, masscan…) get HTTP 403.
+- **Honeypots**: probing paths such as `/wp-login.php` or `/.env` put the IP in a 15-minute penalty box.
+- **Per-IP rate limits** in three tiers: everything (1200/min), sign-in and account routes (20/min), public booking and share links (30/min). Over the limit returns HTTP 429 with `Retry-After`.
+- **Proof-of-work** (optional, `RequireProofOfWork: true`): sign-in and bookings need an `X-CLMS-PoW` header solving an HMAC-signed, single-use SHA-256 challenge from `GET /studio/bot/challenge`. The web console solves it automatically, so people never see it. Bots pay CPU for every attempt.
+
+### 5. Media Encryption & Signed Share Links
+Recordings, speech and generated images are stored AES-256-GCM encrypted through `IArtifactStorage` (local disk or Azure Blob Storage). Share links are `assetId.expiry.HMAC-SHA384` tokens derived from the studio master key: they can't be forged or extended, and they stop working when they expire.
+
+### 6. DLL Locks (Binary Protection)
+`scripts/publish-release.sh` (Linux/macOS) and `scripts/publish-release.ps1` (Windows) build the locked release:
+1. Release build with no debug symbols.
+2. **Obfuscation** of the Studio's own assemblies with Obfuscar (`scripts/obfuscar.xml`) when the tool is installed.
+3. **Authenticode signing** with your code-signing certificate (Windows script, `-CertThumbprint`).
+4. **Signed integrity manifest**: SHA-256 of every DLL, signed with ECDSA P-384 (`clms integrity keygen` / `sign`). Set `CLMS_INTEGRITY_PUBLIC_KEY` on the server.
+
+At startup `IntegrityGuard` checks the manifest. If a DLL has been modified, the Studio refuses to run and exits cleanly. It never deletes or corrupts files.
 
 ---
 
@@ -413,6 +488,7 @@ For detailed architectural analysis, code walk-throughs, CLI manuals, and multi-
 * 🏗️ **[System Architecture Guide](docs/architecture.md)**: High-assurance subsystem boundaries, token clamping, and sandboxing.
 * 🤖 **[Claude & MCP Integration Guide](docs/claude_integration.md)**: Connecting Claude Desktop and Claude Code via Streamable HTTP and stdio.
 * 📈 **[Scale & Security Specification](docs/scale_and_security.md)**: Horizontal scaling strategy, cryptographic envelopes, and anti-tamper mechanisms.
+* 🧰 **[Workspace Modules](docs/workspace_modules.md)**: Projects, scheduling, SEO, voice, image and recording modules, bot protection, configuration and API reference.
 
 ---
 

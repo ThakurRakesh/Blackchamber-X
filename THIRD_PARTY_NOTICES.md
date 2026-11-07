@@ -70,6 +70,16 @@ Custom LLM Studio (ZARQEV TECHNOLOGIES) re-implements selected design patterns, 
 - **Attribution:** Chatwoot Inc.
 - **Ported Capabilities:** Embeddable agent chat widget component and conversational session management.
 
+### 15. OpenProject, cal.diy, open-seo, open-higgsfield, Cap (v1.5 workspace modules)
+- **Approach:** Clean-room .NET re-implementations of the *concepts* only. No source code, assets or text from these projects is copied, so their licenses (e.g. GPL-3.0 for OpenProject, AGPL-3.0 for Cal.com-derived and Cap code) do not attach to this code base. See each upstream repository for its own license.
+- **OpenProject:** project / work-package model (type, status, priority, dates, estimates, progress roll-up) → `ProjectService`.
+- **cal.diy (Cal.com):** event types, weekly availability, minimum notice, buffers, conflict-safe booking, `.ics` export → `SchedulingService`.
+- **open-seo:** on-page SEO audit (title/meta lengths, headings, alt text, links, OpenGraph, JSON-LD, robots, keyword density, Flesch) → `SeoAnalyzer`, agent tool `seo.audit`.
+- **open-higgsfield:** prompt-to-image studio and gallery → `ImageGenerationService` against a local AUTOMATIC1111-compatible Stable Diffusion server.
+- **VoiceStudio:** offline text-to-speech → `SpeechSynthesisService` (Piper voices, espeak-ng fallback) and `/v1/audio/speech`.
+- **Cap:** recordings library with transcripts and expiring share links → `MediaLibrary` + `/studio/recordings`, `/share/{token}`.
+- **Executables invoked at runtime (not bundled):** Piper (MIT), espeak-ng (GPL-3.0), whisper.cpp (MIT), ffmpeg (LGPL/GPL). They run as separate processes; install them yourself or use the Docker image.
+
 ---
 
 ### Third-Party NuGet Dependencies

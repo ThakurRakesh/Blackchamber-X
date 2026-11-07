@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.0] - 2026-11-07
+
+### Added
+- **Workspace modules** (separate encrypted-storage-backed `workspace.db`, created automatically on existing installs):
+  - **Projects (OpenProject-style)**: projects, numbered work packages (Task/Feature/Bug/Milestone/Epic), status, priority, assignee, dates, estimates, progress roll-up, overdue count. `/studio/projects…`, `/studio/work-packages/{id}`.
+  - **Scheduling (cal.diy-style)**: event types with weekly availability and time zones, buffers, minimum notice, public slot + booking API (`/book/{id}`), double-booking protection (HTTP 409), cancellations, `.ics` export.
+  - **SEO audit (open-seo-style)**: `/studio/seo/audit` and agent tool `seo.audit` (routing rule R7).
+  - **Voice studio (VoiceStudio-style)**: offline TTS via Piper or espeak-ng, `/studio/voice/tts` and OpenAI-compatible `/v1/audio/speech`.
+  - **Image studio (open-higgsfield-style)**: `/studio/images/generate`, `/studio/images/status` and OpenAI-compatible `/v1/images/generations` against a local Stable Diffusion server (egress-policy checked).
+  - **Recordings (Cap-style)**: upload video/audio, auto-transcript, AES-256-GCM encrypted storage, HMAC-SHA384 signed expiring share links (`/share/{token}`).
+- **Real speech-to-text**: whisper.cpp + ffmpeg adapter (`Studio:Media:WhisperModel`), also exposed as OpenAI-compatible `/v1/audio/transcriptions`.
+- **Bot-interference protection**: scanner user-agent blocking, honeypot paths with a 15-minute IP penalty box, per-IP rate limits (global / auth / public tiers, HTTP 429 + Retry-After) and an optional stateless, replay-protected SHA-256 proof-of-work (`/studio/bot/challenge`, `X-CLMS-PoW`), solved automatically by the web console.
+- Web console screens for all six modules; Docker image now ships espeak-ng and ffmpeg.
+- 12 new tests (110 total, all passing).
+
+### Fixed
+- Web console **Home** button had no click handler.
+- Stray PowerShell `` `r`n `` in `app.css` broke the button/pointer-cursor rule.
+- Audio "transcripts" were placeholder text that looked real; without a whisper model the text now says plainly that no speech-to-text engine is configured.
+- CSP now allows `blob:` images/audio so generated media can be previewed.
+
+---
+
 ## [1.4.0] - 2026-11-05
 
 ### Added

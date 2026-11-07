@@ -18,6 +18,7 @@ using CustomLLMStudio.Infrastructure.Storage;
 using CustomLLMStudio.Infrastructure.Services;
 using CustomLLMStudio.Infrastructure.Tools;
 using CustomLLMStudio.Infrastructure.Training;
+using CustomLLMStudio.Infrastructure.Workspace;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,10 +69,14 @@ public static class ServiceCollectionExtensions
         Bind<AnthropicOptions>("Anthropic");
         Bind<StorageOptions>("Storage");
         Bind<CacheOptions>("Cache");
+        var media = Bind<MediaOptions>("Media");
+        Bind<BotProtectionOptions>("BotProtection");
         _ = egress; _ = ollama;
 
         var dbPath = builderOptions.DatabasePath ?? Path.Combine(paths.DataDirectory, "studio.db");
         services.AddDbContext<StudioDbContext>(o => o.UseSqlite($"Data Source={dbPath}"));
+        var workspaceDbPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath))!, "workspace.db");
+        services.AddDbContext<WorkspaceDbContext>(o => o.UseSqlite($"Data Source={workspaceDbPath}"));
 
         // security primitives
         var keyRing = builderOptions.KeyRing ?? StudioKeyRing.LoadOrCreate(Path.Combine(paths.DataDirectory, "keys", "master.key"));
@@ -87,6 +92,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<RateLimiter>();
         services.AddSingleton<IDistributedCacheService, MemoryDistributedCacheService>();
         services.AddSingleton<IArtifactStorage, FileSystemArtifactStorage>();
+        services.AddSingleton<BotProtectionService>();
 
         // runtimes and embeddings
         services.AddSingleton<NativeModelStore>();
@@ -110,6 +116,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVectorStore, SqliteVectorStore>();
         services.AddScoped<IMemoryStore, SqliteMemoryStore>();
         services.AddScoped<IIngestionPipeline, IngestionPipeline>();
+        services.AddSingleton<WhisperTranscriber>();
         services.AddSingleton<IAudioTranscriptionService, AudioTranscriptionService>();
         services.AddScoped<MemoryManager>();
 
@@ -128,6 +135,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITool, CodeSymbolsTool>();
         services.AddScoped<ITool, CodeCallersTool>();
         services.AddScoped<ITool, CodeOutlineTool>();
+        services.AddSingleton<ITool, SeoAuditTool>();
 
         // supply-chain-controlled plugins (pinned SHA-384 + static inspection)
         var pluginOptions = new PluginOptions { Directory = Path.Combine(paths.DataDirectory, "plugins") };
@@ -156,6 +164,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<TrainingService>();
         services.AddScoped<InboxService>();
         services.AddScoped<ChatGateway>();
+
+        // workspace modules: projects (OpenProject), scheduling (cal.diy), media (VoiceStudio / open-higgsfield / Cap)
+        services.AddScoped<ProjectService>();
+        services.AddScoped<SchedulingService>();
+        services.AddScoped<MediaLibrary>();
+        services.AddSingleton<SpeechSynthesisService>();
+        services.AddHttpClient<ImageGenerationService>(c => c.Timeout = TimeSpan.FromSeconds(Math.Max(30, media.ImageTimeoutSeconds + 10)));
         var redteamPath = builderOptions.RedTeamSuitePath ?? Path.Combine(AppContext.BaseDirectory, "Skills", "redteam.json");
         services.AddScoped(sp => new RedTeamService(sp.GetRequiredService<ChatGateway>(), sp.GetRequiredService<IAuditSink>(), redteamPath));
         return services;
@@ -168,6 +183,9 @@ public static class ServiceCollectionExtensions
         var db = scope.ServiceProvider.GetRequiredService<StudioDbContext>();
         await db.Database.EnsureCreatedAsync(ct);
         await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", ct);
+        var workspace = scope.ServiceProvider.GetRequiredService<WorkspaceDbContext>();
+        await workspace.Database.EnsureCreatedAsync(ct);
+        await workspace.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", ct);
 
         var boot = scope.ServiceProvider.GetRequiredService<BootstrapOptions>();
         if (!string.IsNullOrWhiteSpace(boot.AdminEmail) && !string.IsNullOrWhiteSpace(boot.AdminPassword))

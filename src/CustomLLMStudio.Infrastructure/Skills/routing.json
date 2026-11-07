@@ -7,8 +7,16 @@
       "skill": "math.calculate",
       "description": "Arithmetic in the request",
       "priority": 10,
-      "keywords": ["calculate", "compute", "how much is", "what is the total", "sum of"],
-      "regex": ["\\d+(\\.\\d+)?\\s*[-+*/%^]\\s*\\(?\\d"],
+      "keywords": [
+        "calculate",
+        "compute",
+        "how much is",
+        "what is the total",
+        "sum of"
+      ],
+      "regex": [
+        "\\d+(\\.\\d+)?\\s*[-+*/%^]\\s*\\(?\\d"
+      ],
       "requiresAuthorization": false
     },
     {
@@ -16,8 +24,17 @@
       "skill": "datetime.now",
       "description": "Current date or time",
       "priority": 20,
-      "keywords": ["current time", "today's date", "what time", "what day", "date today", "time now"],
-      "regex": ["\\b(what|current)\\b.{0,15}\\b(date|time|day)\\b"],
+      "keywords": [
+        "current time",
+        "today's date",
+        "what time",
+        "what day",
+        "date today",
+        "time now"
+      ],
+      "regex": [
+        "\\b(what|current)\\b.{0,15}\\b(date|time|day)\\b"
+      ],
       "requiresAuthorization": false
     },
     {
@@ -25,8 +42,15 @@
       "skill": "sql.template",
       "description": "Run an approved read-only query template",
       "priority": 5,
-      "keywords": ["run template", "query template", "report on", "from the database"],
-      "regex": ["\\b(run|execute)\\s+(the\\s+)?template\\b"],
+      "keywords": [
+        "run template",
+        "query template",
+        "report on",
+        "from the database"
+      ],
+      "regex": [
+        "\\b(run|execute)\\s+(the\\s+)?template\\b"
+      ],
       "requiresAuthorization": true
     },
     {
@@ -34,8 +58,15 @@
       "skill": "files.read",
       "description": "Read a file from an approved workspace",
       "priority": 15,
-      "keywords": ["read file", "open file", "show file", "contents of"],
-      "regex": ["\\b(read|open|show|cat)\\b.{0,20}\\b[\\w\\-]+\\.[a-z0-9]{1,6}\\b"],
+      "keywords": [
+        "read file",
+        "open file",
+        "show file",
+        "contents of"
+      ],
+      "regex": [
+        "\\b(read|open|show|cat)\\b.{0,20}\\b[\\w\\-]+\\.[a-z0-9]{1,6}\\b"
+      ],
       "requiresAuthorization": true
     },
     {
@@ -43,8 +74,15 @@
       "skill": "files.list",
       "description": "List files in an approved workspace",
       "priority": 25,
-      "keywords": ["list files", "which files", "show folder", "directory listing"],
-      "regex": ["\\blist\\b.{0,15}\\b(files|folder|directory)\\b"],
+      "keywords": [
+        "list files",
+        "which files",
+        "show folder",
+        "directory listing"
+      ],
+      "regex": [
+        "\\blist\\b.{0,15}\\b(files|folder|directory)\\b"
+      ],
       "requiresAuthorization": true
     },
     {
@@ -52,9 +90,34 @@
       "skill": "files.search",
       "description": "Search approved workspaces for a phrase",
       "priority": 30,
-      "keywords": ["search for", "grep", "find occurrences", "where is the text"],
-      "regex": ["\\b(search|grep)\\b.{0,10}[\"'`]"],
+      "keywords": [
+        "search for",
+        "grep",
+        "find occurrences",
+        "where is the text"
+      ],
+      "regex": [
+        "\\b(search|grep)\\b.{0,10}[\"'`]"
+      ],
       "requiresAuthorization": true
+    },
+    {
+      "id": "R7",
+      "skill": "seo.audit",
+      "description": "On-page SEO audit of pasted HTML (open-seo)",
+      "priority": 12,
+      "keywords": [
+        "seo audit",
+        "audit seo",
+        "seo score",
+        "check seo",
+        "meta description",
+        "seo check"
+      ],
+      "regex": [
+        "\\bseo\\b.{0,30}<\\s*(html|head|title)"
+      ],
+      "requiresAuthorization": false
     }
   ]
 }

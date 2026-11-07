@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- Obfuscar config: renames private/internal members of the Studio's own assemblies only. -->
+<Obfuscator>
+  <Var name="InPath" value="." />
+  <Var name="OutPath" value="./Obfuscated" />
+  <Var name="KeepPublicApi" value="true" />
+  <Var name="HidePrivateApi" value="true" />
+  <Var name="RenameProperties" value="false" />
+  <Var name="RenameEvents" value="false" />
+  <Module file="$(InPath)/CustomLLMStudio.Domain.dll" />
+  <Module file="$(InPath)/CustomLLMStudio.Application.dll" />
+  <Module file="$(InPath)/CustomLLMStudio.Infrastructure.dll" />
+  <Module file="$(InPath)/CustomLLMStudio.Api.dll" />
+</Obfuscator>

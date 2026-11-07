@@ -27,6 +27,9 @@ RUN dotnet publish src/CustomLLMStudio.Api/CustomLLMStudio.Api.csproj -c Release
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
+# Offline media engines: espeak-ng (text-to-speech fallback) and ffmpeg (audio/video conversion for whisper.cpp)
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng ffmpeg && rm -rf /var/lib/apt/lists/*
+
 # Harden security: create non-root service account
 RUN groupadd -g 10001 studio && \
     useradd -u 10001 -g studio -s /bin/false -m studio
