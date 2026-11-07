@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2026-11-07
+
+### Added (work in progress)
+- **Built-in media engines, no external installs**: whisper.cpp (Whisper.net), Piper neural voices (sherpa-onnx 1.13.8) and stable-diffusion.cpp (StableDiffusion.NET, CPU backend) run inside the Studio process. WAV and MP3 decode in .NET; ffmpeg is only an optional fallback for other formats.
+- **Media model manager** (`/studio/media-models`): SHA-256-pinned catalogue (Whisper tiny/base/small, Piper English + Hindi voices, SD 1.5 Q4, SD-Turbo), one-click admin install with progress, offline import (raw upload, multi-GB streaming), HMAC-signed install manifests, remove. External Piper/espeak/whisper-cli/SD server remain as fallbacks.
+- Verified live: catalogue download + hash check, offline import matched to catalogue, Piper TTS to whisper STT round trip.
+
+### Not finished yet
+- Web console screen for media models, tests and README/docs for this feature; image generation through the API not yet re-checked end to end.
+
+---
+
 ## [1.5.0] - 2026-11-07
 
 ### Added

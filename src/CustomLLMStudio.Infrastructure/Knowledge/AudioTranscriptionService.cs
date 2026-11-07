@@ -43,8 +43,9 @@ public sealed class AudioTranscriptionService : IAudioTranscriptionService
         if (_whisper is not null)
         {
             var real = await _whisper.TryTranscribeAsync(bytes, filename, ct);
-            if (real is not null && real.Segments.Count > 0)
+            if (real is not null)
             {
+                if (real.Segments.Count == 0) return real with { FullText = "(no speech detected)", Duration = EstimateDuration(bytes, filename) };
                 var d = real.Duration > TimeSpan.Zero ? real.Duration : EstimateDuration(bytes, filename);
                 return real with { Duration = d };
             }

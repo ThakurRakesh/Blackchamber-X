@@ -11,6 +11,14 @@
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
     <PackageReference Include="YamlDotNet" />
+    <!-- in-process media engines: whisper.cpp, Piper (sherpa-onnx), stable-diffusion.cpp -->
+    <PackageReference Include="Whisper.net" />
+    <PackageReference Include="Whisper.net.Runtime" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" />
+    <PackageReference Include="StableDiffusion.NET" />
+    <PackageReference Include="StableDiffusion.NET.Backend.Cpu" />
+    <PackageReference Include="SharpZipLib" />
+    <PackageReference Include="NLayer" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Skills\routing.json" CopyToOutputDirectory="PreserveNewest" />

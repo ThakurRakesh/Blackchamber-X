@@ -14,9 +14,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CustomLLMStudio.Infrastructure.Workspace;
 
-/// <summary>Configuration under "Studio:Media". Every engine is a local, offline executable or loopback server.</summary>
+/// <summary>
+/// Configuration under "Studio:Media". The engines run inside the Studio process (whisper.cpp,
+/// Piper, stable-diffusion.cpp); the external executables and servers below are optional fallbacks.
+/// </summary>
 public sealed class MediaOptions
 {
+    /// <summary>Where installed media models live. Empty = {data}/models/media.</summary>
+    public string ModelDirectory { get; set; } = string.Empty;
+    /// <summary>Lets administrators install catalogue models from the console. Downloads are SHA-256 pinned.</summary>
+    public bool ModelDownloadsEnabled { get; set; } = true;
+    public List<string> ModelDownloadHosts { get; set; } = new() { "huggingface.co", "github.com" };
+    public string DefaultSpeechToTextModel { get; set; } = string.Empty;
+    public string DefaultVoice { get; set; } = string.Empty;
+    public string DefaultImageModel { get; set; } = string.Empty;
     /// <summary>Piper neural TTS (VoiceStudio-style voices). Leave the model empty to skip Piper.</summary>
     public string PiperExecutable { get; set; } = "piper";
     public string PiperVoiceModel { get; set; } = string.Empty;
@@ -33,7 +44,7 @@ public sealed class MediaOptions
     public long MaxRecordingBytes { get; set; } = 60L * 1024 * 1024;   // under the 64 MB Kestrel body limit
 }
 
-public sealed record SpeechRequest(string Text, string? Voice = null, double Speed = 1.0);
+public sealed record SpeechRequest(string Text, string? Voice = null, double Speed = 1.0, int Speaker = 0);
 public sealed record ImageRequest(string Prompt, string? NegativePrompt = null, int Width = 768, int Height = 768, int Steps = 25, double CfgScale = 7, long Seed = -1, string? Model = null);
 
 /// <summary>Stores, lists and streams encrypted media, and issues HMAC-signed expiring share links (Cap-style).</summary>
@@ -117,7 +128,7 @@ public sealed class MediaLibrary(WorkspaceDbContext db, IArtifactStorage storage
 /// Offline text-to-speech (VoiceStudio-style): Piper neural voices when a voice model is configured,
 /// otherwise espeak-ng. Output is a 16-bit PCM WAV.
 /// </summary>
-public sealed class SpeechSynthesisService(MediaOptions options)
+public sealed class SpeechSynthesisService(MediaOptions options, MediaModelManager? models = null)
 {
     public const int MaxChars = 5000;
 
@@ -127,6 +138,13 @@ public sealed class SpeechSynthesisService(MediaOptions options)
         if (text.Length == 0) throw StudioException.BadRequest("text is required");
         if (text.Length > MaxChars) throw StudioException.BadRequest($"text is limited to {MaxChars} characters");
         var speed = Math.Clamp(req.Speed <= 0 ? 1.0 : req.Speed, 0.5, 2.0);
+
+        // 1) built-in Piper voice running in-process (sherpa-onnx)
+        if (models?.Resolve(MediaModelKind.TextToSpeech, string.IsNullOrWhiteSpace(req.Voice) ? null : req.Voice) is { } builtInVoice)
+            return (await MediaEngines.SpeakAsync(builtInVoice, text, speed, req.Speaker, ct), "piper:" + builtInVoice.Id);
+        if (!string.IsNullOrWhiteSpace(req.Voice) && MediaModelCatalog.Find(req.Voice!) is not null)
+            throw new StudioException(409, $"voice '{req.Voice}' is not installed yet. Install it from Media models.");
+
         var dir = Directory.CreateTempSubdirectory("clms-tts-").FullName;
         try
         {
@@ -152,7 +170,7 @@ public sealed class SpeechSynthesisService(MediaOptions options)
             if (es.Ok && File.Exists(outFile)) return (await File.ReadAllBytesAsync(outFile, ct), "espeak-ng");
             errors.Add("espeak-ng: " + es.Error);
 
-            throw new StudioException(503, "no offline text-to-speech engine is available. Install Piper (set Studio:Media:PiperVoiceModel) or espeak-ng. " + string.Join(" | ", errors));
+            throw new StudioException(503, "no voice is installed. Open Media models and install a Piper voice (one click), or import a voice archive. " + string.Join(" | ", errors));
         }
         finally
         {
@@ -205,10 +223,13 @@ public sealed class SpeechSynthesisService(MediaOptions options)
 /// AUTOMATIC1111 txt2img API. The call goes through the egress policy, so in air-gapped mode only
 /// a loopback server is reachable.
 /// </summary>
-public sealed class ImageGenerationService(HttpClient http, MediaOptions options, IEgressPolicy egress)
+public sealed class ImageGenerationService(HttpClient http, MediaOptions options, IEgressPolicy egress, MediaModelManager? models = null)
 {
+    public InstalledMediaModel? BuiltInModel(string? id = null) => models?.Resolve(MediaModelKind.Image, id);
+
     public async Task<bool> IsAvailableAsync(CancellationToken ct = default)
     {
+        if (BuiltInModel() is not null) return true;
         if (!Uri.TryCreate(options.StableDiffusionUrl, UriKind.Absolute, out var baseUri) || !egress.IsAllowed(baseUri)) return false;
         try
         {
@@ -224,6 +245,15 @@ public sealed class ImageGenerationService(HttpClient http, MediaOptions options
     {
         if (string.IsNullOrWhiteSpace(req.Prompt)) throw StudioException.BadRequest("prompt is required");
         if (req.Prompt.Length > 2000) throw StudioException.BadRequest("prompt is limited to 2000 characters");
+
+        // 1) built-in stable-diffusion.cpp running in-process
+        if (BuiltInModel(req.Model) is { } local)
+        {
+            var (png, usedSeed) = await MediaEngines.GenerateImageAsync(local, req, ct);
+            return ([png], usedSeed);
+        }
+
+        // 2) optional external AUTOMATIC1111-compatible server
         if (!Uri.TryCreate(options.StableDiffusionUrl, UriKind.Absolute, out var baseUri)) throw new StudioException(503, "Studio:Media:StableDiffusionUrl is not a valid URL");
         if (!egress.IsAllowed(baseUri)) throw StudioException.Forbidden($"egress to {baseUri.Host} is blocked by the air-gap policy");
 
@@ -247,7 +277,7 @@ public sealed class ImageGenerationService(HttpClient http, MediaOptions options
         try { resp = await http.PostAsJsonAsync(new Uri(baseUri, "/sdapi/v1/txt2img"), body, cts.Token); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
-            throw new StudioException(503, $"local image server at {baseUri} is not reachable. Start AUTOMATIC1111/Forge/SD.Next with --api. ({e.Message})");
+            throw new StudioException(503, "no image model is installed. Open Media models and install Stable Diffusion (one click), or import a .gguf / .safetensors file.");
         }
         using (resp)
         {
@@ -269,13 +299,24 @@ public sealed class ImageGenerationService(HttpClient http, MediaOptions options
 /// Real speech-to-text through whisper.cpp (converted to 16 kHz mono WAV with ffmpeg when needed).
 /// Returns null when no whisper model is configured so callers can fall back.
 /// </summary>
-public sealed class WhisperTranscriber(MediaOptions options)
+public sealed class WhisperTranscriber(MediaOptions options, MediaModelManager? models = null)
 {
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(options.WhisperModel) && File.Exists(options.WhisperModel);
+    public bool IsConfigured => models?.Resolve(MediaModelKind.SpeechToText) is not null
+                                || (!string.IsNullOrWhiteSpace(options.WhisperModel) && File.Exists(options.WhisperModel));
 
-    public async Task<AudioTranscriptionResult?> TryTranscribeAsync(byte[] audio, string fileName, CancellationToken ct = default)
+    public async Task<AudioTranscriptionResult?> TryTranscribeAsync(byte[] audio, string fileName, CancellationToken ct = default, string? language = null)
     {
-        if (!IsConfigured) return null;
+        // 1) built-in whisper.cpp running in-process; WAV and MP3 are decoded in .NET
+        if (models?.Resolve(MediaModelKind.SpeechToText) is { } model)
+        {
+            var samples = AudioDecoder.TryDecode16kMono(audio, fileName) ?? await DecodeWithFfmpegAsync(audio, fileName, ct);
+            if (samples is null)
+                throw StudioException.BadRequest("unsupported audio format. WAV and MP3 work out of the box; other formats (m4a, ogg, video) need ffmpeg on the server.");
+            if (samples.Length == 0) return new AudioTranscriptionResult(string.Empty, [], TimeSpan.Zero);
+            return await MediaEngines.TranscribeAsync(model, samples, language, ct);
+        }
+
+        if (string.IsNullOrWhiteSpace(options.WhisperModel) || !File.Exists(options.WhisperModel)) return null;
         var dir = Directory.CreateTempSubdirectory("clms-stt-").FullName;
         try
         {
@@ -295,6 +336,24 @@ public sealed class WhisperTranscriber(MediaOptions options)
             var segments = ParseSrt(await File.ReadAllTextAsync(outBase + ".srt", ct));
             var full = string.Join("\n", segments.Select(s => $"[{s.Start:hh\\:mm\\:ss} - {s.End:hh\\:mm\\:ss}] {s.Text}"));
             return new AudioTranscriptionResult(full, segments, segments.Count == 0 ? TimeSpan.Zero : segments[^1].End);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private async Task<float[]?> DecodeWithFfmpegAsync(byte[] audio, string fileName, CancellationToken ct)
+    {
+        var dir = Directory.CreateTempSubdirectory("clms-dec-").FullName;
+        try
+        {
+            var ext = Path.GetExtension(fileName).ToLowerInvariant();
+            var input = Path.Combine(dir, "input" + (ext.Length is > 1 and < 8 ? ext : ".bin"));
+            await File.WriteAllBytesAsync(input, audio, ct);
+            var wav = Path.Combine(dir, "audio16k.wav");
+            var r = await SpeechSynthesisService.RunAsync(options.FfmpegExecutable, ["-y", "-loglevel", "error", "-i", input, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav], null, ct, 600);
+            return r.Ok && File.Exists(wav) ? WavCodec.Decode(await File.ReadAllBytesAsync(wav, ct))?.Samples : null;
         }
         finally
         {

@@ -91,6 +91,51 @@ public static class WorkspaceEndpoints
             return Results.Json(SeoAnalyzer.Analyze(dto.Html, dto.FocusKeyword, dto.SiteHost));
         });
 
+        // ------------------------------------------------------------ built-in media models (whisper.cpp / Piper / stable-diffusion.cpp)
+        g.MapGet("/media-models", (HttpContext ctx, MediaModelManager mm, MediaOptions o) =>
+        {
+            _ = ctx.Principal();
+            var installed = mm.Installed();
+            var jobs = mm.Jobs().ToDictionary(j => j.Id, StringComparer.OrdinalIgnoreCase);
+            return Results.Json(new
+            {
+                downloadsEnabled = o.ModelDownloadsEnabled,
+                installed = installed.Select(m => new { m.Id, kind = m.Kind.ToString(), m.Name, m.Language, m.SizeBytes, m.Sha256, m.Source, m.InstalledUtc }),
+                catalogue = MediaModelCatalog.All.Select(e => new
+                {
+                    e.Id, kind = e.Kind.ToString(), e.Name, e.Description, e.Language, e.SizeBytes, e.Sha256,
+                    installed = installed.Any(m => m.Id == e.Id),
+                    job = jobs.TryGetValue(e.Id, out var j) ? new { j.State, j.BytesDone, j.BytesTotal, j.Percent, j.Error } : null
+                })
+            });
+        });
+        g.MapPost("/media-models/{id}/install", (HttpContext ctx, string id, MediaModelManager mm) =>
+        {
+            var j = mm.StartInstall(ctx.Principal(), id);
+            return Results.Json(new { j.Id, j.State, j.BytesDone, j.BytesTotal, j.Percent });
+        });
+        g.MapPost("/media-models/{id}/cancel", (HttpContext ctx, string id, MediaModelManager mm) =>
+        {
+            if (!ctx.Principal().IsPrivileged) throw StudioException.Forbidden("administrators only");
+            mm.Cancel(id);
+            return Results.NoContent();
+        });
+        g.MapDelete("/media-models/{id}", async (HttpContext ctx, string id, MediaModelManager mm) =>
+        {
+            await mm.DeleteAsync(ctx.Principal(), id, ctx.RequestAborted);
+            return Results.NoContent();
+        });
+        // raw upload so multi-GB models stream straight to disk: POST ?kind=Image&fileName=model.gguf
+        g.MapPost("/media-models/import", async (HttpContext ctx, MediaModelKind kind, string fileName, string? name, MediaModelManager mm) =>
+        {
+            var p = ctx.Principal();
+            if (!p.IsPrivileged) throw StudioException.Forbidden("only an administrator can import models");
+            if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+                limit.MaxRequestBodySize = 16L * 1024 * 1024 * 1024;
+            var m = await mm.ImportAsync(p, kind, fileName, ctx.Request.Body, name, ctx.RequestAborted);
+            return Results.Json(new { m.Id, kind = m.Kind.ToString(), m.Name, m.SizeBytes, m.Sha256 });
+        });
+
         // ------------------------------------------------------------ voice (VoiceStudio)
         g.MapPost("/voice/tts", async (HttpContext ctx, SpeechRequest dto, SpeechSynthesisService tts, MediaLibrary lib, bool? save) =>
         {
@@ -110,7 +155,8 @@ public static class WorkspaceEndpoints
         g.MapGet("/images/status", async (HttpContext ctx, ImageGenerationService img, MediaOptions o) =>
         {
             _ = ctx.Principal();
-            return Results.Json(new { available = await img.IsAvailableAsync(ctx.RequestAborted), server = o.StableDiffusionUrl });
+            var builtIn = img.BuiltInModel();
+            return Results.Json(new { available = await img.IsAvailableAsync(ctx.RequestAborted), builtInModel = builtIn?.Name, server = builtIn is null ? o.StableDiffusionUrl : null });
         });
         g.MapPost("/images/generate", async (HttpContext ctx, ImageRequest dto, ImageGenerationService img, MediaLibrary lib) =>
         {
@@ -120,7 +166,7 @@ public static class WorkspaceEndpoints
             foreach (var png in images)
             {
                 var a = await lib.SaveAsync(p, MediaKind.Image, dto.Prompt.Length > 60 ? dto.Prompt[..60] + "…" : dto.Prompt, "image.png", "image/png", png,
-                    "stable-diffusion", prompt: dto.Prompt, ct: ctx.RequestAborted);
+                    img.BuiltInModel(dto.Model)?.Id is { } mid ? "sd.cpp:" + mid : "stable-diffusion-server", prompt: dto.Prompt, ct: ctx.RequestAborted);
                 saved.Add(new { a.Id, a.Title, a.SizeBytes, url = $"/studio/media/{a.Id}/content" });
             }
             return Results.Json(new { seed, images = saved });

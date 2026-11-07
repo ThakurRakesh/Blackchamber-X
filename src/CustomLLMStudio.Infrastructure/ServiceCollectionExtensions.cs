@@ -116,6 +116,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVectorStore, SqliteVectorStore>();
         services.AddScoped<IMemoryStore, SqliteMemoryStore>();
         services.AddScoped<IIngestionPipeline, IngestionPipeline>();
+        services.AddSingleton<MediaModelManager>();
+        services.AddHttpClient("media-models", c => { c.Timeout = Timeout.InfiniteTimeSpan; c.DefaultRequestHeaders.UserAgent.ParseAdd("CustomLLMStudio-ModelManager/1.6"); });
         services.AddSingleton<WhisperTranscriber>();
         services.AddSingleton<IAudioTranscriptionService, AudioTranscriptionService>();
         services.AddScoped<MemoryManager>();
