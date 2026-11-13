@@ -226,9 +226,9 @@ Six features from the reference repos, converted to .NET and built into the Stud
 | **Projects** | OpenProject | Projects and numbered work packages with type, status, priority, dates, estimates and a progress roll-up | `GET/POST /studio/projects`, `POST /studio/projects/{id}/work-packages`, `PATCH /studio/work-packages/{id}` |
 | **Scheduling** | cal.diy (Cal.com) | Event types with weekly availability, buffers and notice periods; a public booking API that refuses double bookings; `.ics` export | `POST /studio/scheduling/event-types`, `GET /book/{id}/slots`, `POST /book/{id}`, `GET /studio/scheduling/bookings/{id}/ics` |
 | **SEO audit** | open-seo | Scores pasted HTML: title/meta, headings, alt text, links, OpenGraph, JSON-LD, robots, keyword density, readability. Also available to agents as the `seo.audit` tool | `POST /studio/seo/audit` |
-| **Voice studio** | VoiceStudio | Offline text-to-speech with Piper voices, falling back to espeak-ng | `POST /studio/voice/tts`, `POST /v1/audio/speech` |
-| **Image studio** | open-higgsfield | Prompt-to-image with a gallery, using a local AUTOMATIC1111 / Forge / SD.Next server | `POST /studio/images/generate`, `POST /v1/images/generations` |
-| **Recordings** | Cap + openwhispr | Upload screen or audio recordings, get a whisper.cpp transcript, share with a signed link that expires | `POST /studio/recordings`, `POST /studio/media/{id}/share`, `GET /share/{token}` |
+| **Voice studio** | VoiceStudio | Offline text-to-speech with built-in Piper voices (English and Hindi) | `POST /studio/voice/tts`, `POST /v1/audio/speech` |
+| **Image studio** | open-higgsfield | Prompt-to-image with a gallery, using built-in stable-diffusion.cpp | `POST /studio/images/generate`, `POST /v1/images/generations` |
+| **Recordings** | Cap + openwhispr | Upload screen or audio recordings, get a built-in whisper.cpp transcript, share with a signed link that expires | `POST /studio/recordings`, `POST /studio/media/{id}/share`, `GET /share/{token}` |
 
 ### Screens
 
@@ -244,15 +244,35 @@ On a phone the console stacks into a single column and wide tables scroll sidewa
 
 <img src="docs/images/console_projects_mobile.png" alt="Projects screen on a phone" width="300">
 
-### Engines and configuration (`Studio:Media`)
+### Built-in media engines (v1.6): nothing to install
 
-| Setting | Default | Notes |
+Speech-to-text, voices and image generation run **inside the Studio process**. The native engines ship in the NuGet packages for Windows, Linux and macOS, so there is no separate whisper.cpp, Piper, ffmpeg or Stable Diffusion install.
+
+| Engine | Library | Models (Media models screen) | Measured here (2 CPU cores) |
+| :--- | :--- | :--- | :--- |
+| Speech-to-text | whisper.cpp via Whisper.net | Whisper tiny / base (English), base / small (99 languages incl. Hindi) | 4 s of speech transcribed in about 2 s (tiny) |
+| Text-to-speech | Piper VITS via sherpa-onnx | Amy, Lessac (English), Pratham, Priyamvada (Hindi) | A sentence in under 1 s |
+| Images | stable-diffusion.cpp via StableDiffusion.NET | Stable Diffusion 1.5 (Q4_0), SD-Turbo (Q8_0) | 320 px, 10 steps: about 2.5 min (SD 1.5). Use SD-Turbo for faster CPU images |
+
+![Media models screen](docs/images/console_media_models.png)
+
+**Installing a model**
+- **Connected server**: an administrator clicks **Install**. The Studio downloads from huggingface.co or github.com only, shows progress, and keeps the file only if its SHA-256 matches the pinned catalogue hash.
+- **Air-gapped server**: click **Import** and upload the file (`.bin` whisper, `.tar.bz2` Piper voice, `.gguf` / `.safetensors` image). Uploads stream straight to disk, so multi-GB models are fine. A file whose hash matches a catalogue model is recognised as that model.
+- Each install writes a manifest signed with the studio master key (HMAC-SHA256). If a model file or its manifest is changed on disk, the Studio ignores that model.
+
+![Installing a model](docs/images/console_media_models_installing.png)
+
+WAV and MP3 are decoded in .NET. Other formats (m4a, ogg, video) use ffmpeg when it's present; the Docker image includes it. The older external engines (Piper/espeak-ng/whisper-cli executables, an AUTOMATIC1111 server) still work as fallbacks.
+
+| Setting (`Studio:Media`) | Default | Notes |
 | :--- | :--- | :--- |
-| `PiperVoiceModel` | *(empty)* | Path to a Piper `.onnx` voice. Empty means espeak-ng is used |
-| `EspeakExecutable` | `espeak-ng` | Included in the Docker image |
-| `WhisperExecutable` / `WhisperModel` | `whisper-cli` / *(empty)* | whisper.cpp binary and `ggml-*.bin` model. Without a model, uploads still work but the transcript says no engine is configured |
-| `FfmpegExecutable` | `ffmpeg` | Converts any audio/video to 16 kHz WAV for whisper. Included in the Docker image |
-| `StableDiffusionUrl` | `http://127.0.0.1:7860` | Start AUTOMATIC1111 / Forge / SD.Next with `--api`. The air-gap egress policy still applies |
+| `ModelDownloadsEnabled` | `true` | Set `false` for strictly offline servers: only Import is allowed |
+| `ModelDownloadHosts` | `huggingface.co`, `github.com` | Downloads from any other host are refused |
+| `ModelDirectory` | `{data}/models/media` | Where installed models live |
+| `DefaultSpeechToTextModel` / `DefaultVoice` / `DefaultImageModel` | *(first installed)* | Catalogue id to prefer, e.g. `whisper-base` |
+| `FfmpegExecutable` | `ffmpeg` | Optional, for formats other than WAV and MP3 |
+| `StableDiffusionUrl` | `http://127.0.0.1:7860` | Optional external server, used only when no image model is installed |
 | `ShareLinkHours` | `72` | Default lifetime of recording share links (1 hour to 30 days) |
 
 ```bash

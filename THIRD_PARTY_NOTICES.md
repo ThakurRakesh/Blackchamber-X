@@ -80,6 +80,10 @@ Custom LLM Studio (ZARQEV TECHNOLOGIES) re-implements selected design patterns, 
 - **Cap:** recordings library with transcripts and expiring share links → `MediaLibrary` + `/studio/recordings`, `/share/{token}`.
 - **Executables invoked at runtime (not bundled):** Piper (MIT), espeak-ng (GPL-3.0), whisper.cpp (MIT), ffmpeg (LGPL/GPL). They run as separate processes; install them yourself or use the Docker image.
 
+### 16. Built-in media engines and models (v1.6)
+- **Libraries (NuGet, used unmodified):** Whisper.net + Whisper.net.Runtime (MIT, bundles whisper.cpp, MIT), org.k2fsa.sherpa.onnx 1.13.8 (Apache-2.0, bundles ONNX Runtime, MIT, and espeak-ng data, GPL-3.0), StableDiffusion.NET + Backend.Cpu (MIT, bundles stable-diffusion.cpp / ggml, MIT), SharpZipLib (MIT), NLayer (MIT).
+- **Models (not shipped; downloaded or imported by the administrator):** OpenAI Whisper weights (MIT); Piper voices (each voice has its own model card and licence; check it before redistribution); Stable Diffusion 1.5 (CreativeML Open RAIL-M); SD-Turbo (Stability AI licence that limits commercial use; check its current terms before commercial deployment).
+
 ---
 
 ### Third-Party NuGet Dependencies

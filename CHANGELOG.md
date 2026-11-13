@@ -7,15 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased] - 2026-11-07
+## [1.6.0] - 2026-11-13
 
-### Added (work in progress)
-- **Built-in media engines, no external installs**: whisper.cpp (Whisper.net), Piper neural voices (sherpa-onnx 1.13.8) and stable-diffusion.cpp (StableDiffusion.NET, CPU backend) run inside the Studio process. WAV and MP3 decode in .NET; ffmpeg is only an optional fallback for other formats.
-- **Media model manager** (`/studio/media-models`): SHA-256-pinned catalogue (Whisper tiny/base/small, Piper English + Hindi voices, SD 1.5 Q4, SD-Turbo), one-click admin install with progress, offline import (raw upload, multi-GB streaming), HMAC-signed install manifests, remove. External Piper/espeak/whisper-cli/SD server remain as fallbacks.
-- Verified live: catalogue download + hash check, offline import matched to catalogue, Piper TTS to whisper STT round trip.
+### Added
+- **Built-in media engines, nothing to install**: whisper.cpp (Whisper.net 1.9.1), Piper voices (sherpa-onnx 1.13.8) and stable-diffusion.cpp (StableDiffusion.NET 7.0.0, CPU backend) run inside the Studio process on Windows, Linux and macOS. WAV and MP3 decode in .NET; ffmpeg is only needed for other formats.
+- **Media model manager** (`/studio/media-models` and a new **Media models** console screen): SHA-256-pinned catalogue (Whisper tiny/base/small, Piper English and Hindi voices, SD 1.5 Q4_0, SD-Turbo Q8_0), one-click admin install with live progress and cancel, offline streaming import for multi-GB files, HMAC-signed install manifests, remove.
+- Voice studio picks from installed voices; Image studio shows the built-in model and defaults to 512 px / 20 steps.
+- 9 new tests (119 total), including a real Piper → whisper round trip when models are available.
 
-### Not finished yet
-- Web console screen for media models, tests and README/docs for this feature; image generation through the API not yet re-checked end to end.
+### Changed
+- External piper / espeak-ng / whisper-cli / AUTOMATIC1111 are now optional fallbacks, not requirements.
+- Error messages point to Media models instead of asking for separate installs.
+
+### Security
+- Model downloads: admin-only, audited, HTTPS to `huggingface.co` / `github.com` only, size-capped and hash-verified before anything is kept. `Studio:Media:ModelDownloadsEnabled=false` turns them off for strictly air-gapped servers.
+- `.tar.bz2` voice archives are extracted with path-traversal and link guards.
 
 ---
 

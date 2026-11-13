@@ -45,7 +45,7 @@ public sealed class MediaOptions
 }
 
 public sealed record SpeechRequest(string Text, string? Voice = null, double Speed = 1.0, int Speaker = 0);
-public sealed record ImageRequest(string Prompt, string? NegativePrompt = null, int Width = 768, int Height = 768, int Steps = 25, double CfgScale = 7, long Seed = -1, string? Model = null);
+public sealed record ImageRequest(string Prompt, string? NegativePrompt = null, int Width = 512, int Height = 512, int Steps = 20, double CfgScale = 7, long Seed = -1, string? Model = null);
 
 /// <summary>Stores, lists and streams encrypted media, and issues HMAC-signed expiring share links (Cap-style).</summary>
 public sealed class MediaLibrary(WorkspaceDbContext db, IArtifactStorage storage, StudioKeyRing keys, MediaOptions options, IAuditSink audit)

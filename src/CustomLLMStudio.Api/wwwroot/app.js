@@ -148,6 +148,7 @@ const screens = {
       ["Voice studio", "Offline text-to-speech", () => go("voice")],
       ["Image studio", "Local Stable Diffusion", () => go("images")],
       ["Recordings", "Upload, transcribe, share", () => go("recordings")],
+      ["Media models", "Built-in speech, voice and image engines", () => go("mediamodels")],
     ];
     if (me.isPrivileged) tiles.push(["Audit log", "Hash-chained security events", () => go("audit")]);
     $view.append(el("h1", null, "Studio"),
@@ -436,6 +437,7 @@ const screens = {
   },
 
   async voice() {
+    const voices = (await api("GET", "/studio/media-models")).installed.filter(m => m.kind === "TextToSpeech");
     const player = el("audio", { controls: true });
     const btn = el("button", { type: "submit" }, "Speak");
     $view.append(el("form", { class: "card", onsubmit: e => { e.preventDefault(); guarded(btn, async () => {
@@ -445,7 +447,7 @@ const screens = {
       player.src = URL.createObjectURL(await res.blob());
       player.play().catch(() => {});
     }); } }, el("h1", null, "Voice studio"), field("Text", el("textarea", { id: "ttstext", rows: "5", required: true })),
-      field("Voice (espeak name or Piper .onnx path)", input("ttsvoice", { placeholder: "en" })), field("Speed", input("ttsspeed", { type: "number", step: "0.1", value: "1" })),
+      field("Voice", voices.length ? select("ttsvoice", voices.map(v => v.id), voices[0].id) : el("p", { class: "bad" }, "No voice installed yet: open Media models and install one.")), field("Speed", input("ttsspeed", { type: "number", step: "0.1", value: "1" })),
       el("p", null, btn), errorBox(), player));
   },
 
@@ -458,14 +460,71 @@ const screens = {
       gallery.prepend(el("img", { src: URL.createObjectURL(await res.blob()), alt: "generated image", class: "thumb" }));
     }
     $view.append(el("form", { class: "card", onsubmit: e => { e.preventDefault(); guarded(btn, async () => {
-      const r = await api("POST", "/studio/images/generate", { prompt: val("iprompt"), negativePrompt: val("ineg") || null, width: Number(val("iw") || 768), height: Number(val("ih") || 768) });
+      const r = await api("POST", "/studio/images/generate", { prompt: val("iprompt"), negativePrompt: val("ineg") || null, width: Number(val("iw") || 512), height: Number(val("ih") || 512), steps: Number(val("isteps") || 20) });
       for (const i of r.images) await show(i.id);
     }); } }, el("h1", null, "Image studio"),
-      el("p", { class: status.available ? "ok" : "bad" }, status.available ? `Local server ready at ${status.server}` : `No image server at ${status.server}. Start AUTOMATIC1111 / Forge / SD.Next with --api.`),
+      el("p", { class: status.available ? "ok" : "bad" }, status.available ? `Ready: ${status.builtInModel || status.server}. CPU generation can take a minute or two.` : "No image model installed yet: open Media models and install Stable Diffusion."),
       field("Prompt", input("iprompt", { required: true })), field("Negative prompt", input("ineg")),
-      field("Width", input("iw", { type: "number", value: "768", step: "64" })), field("Height", input("ih", { type: "number", value: "768", step: "64" })),
+      field("Width", input("iw", { type: "number", value: "512", step: "64" })), field("Height", input("ih", { type: "number", value: "512", step: "64" })), field("Steps", input("isteps", { type: "number", value: "20", min: "1", max: "80" })),
       el("p", null, btn), errorBox(), gallery));
     for (const m of (await api("GET", "/studio/media?kind=Image")).slice(0, 12)) await show(m.id);
+  },
+
+  async mediamodels() {
+    const fmt = b => b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : (b / 1e6).toFixed(0) + " MB";
+    const kinds = { SpeechToText: "Speech-to-text (whisper.cpp)", TextToSpeech: "Voices (Piper)", Image: "Images (stable-diffusion.cpp)" };
+    const data = await api("GET", "/studio/media-models");
+    const card = el("div", { class: "card" }, el("h1", null, "Media models"),
+      el("p", null, "These engines run inside the Studio. Install a model once and speech-to-text, voices and image generation work offline."), errorBox());
+    if (!data.downloadsEnabled) card.append(el("p", { class: "bad" }, "Downloads are turned off on this server (Studio:Media:ModelDownloadsEnabled). Use Import below."));
+    let busy = false;
+    for (const k of Object.keys(kinds)) {
+      card.append(el("h2", null, kinds[k]));
+      card.append(el("table", null, el("tr", null, el("th", null, "Model"), el("th", null, "Language"), el("th", null, "Size"), el("th", null, "Status")),
+        data.catalogue.filter(c => c.kind === k).map(c => {
+          let status;
+          if (c.installed) {
+            const rm = el("button", { class: "danger" }, "Remove");
+            rm.addEventListener("click", () => guarded(rm, async () => { await api("DELETE", `/studio/media-models/${c.id}`); go("mediamodels", null, false); }));
+            status = el("span", null, el("span", { class: "ok" }, "Installed "), state.me?.isPrivileged ? rm : "");
+          } else if (c.job && ["queued", "downloading", "verifying", "extracting"].includes(c.job.state)) {
+            busy = true;
+            const cancel = el("button", { class: "ghost" }, "Cancel");
+            cancel.addEventListener("click", () => api("POST", `/studio/media-models/${c.id}/cancel`).then(() => go("mediamodels", null, false)).catch(showError));
+            status = el("span", null, el("progress", { max: "100", value: String(c.job.percent) }), ` ${c.job.state} ${c.job.percent}% `, cancel);
+          } else {
+            const inst = el("button", null, c.job?.state === "failed" ? "Retry install" : "Install");
+            inst.addEventListener("click", () => guarded(inst, async () => { await api("POST", `/studio/media-models/${c.id}/install`); go("mediamodels", null, false); }));
+            status = el("span", null, c.job?.error ? el("span", { class: "bad" }, c.job.error + " ") : "", data.downloadsEnabled ? inst : "");
+          }
+          return el("tr", null, el("td", null, el("strong", null, c.name), el("br"), el("small", null, c.description)), el("td", null, c.language), el("td", null, fmt(c.sizeBytes)), el("td", null, status));
+        })));
+    }
+    const imported = data.installed.filter(m => !data.catalogue.some(c => c.id === m.id));
+    if (imported.length) card.append(el("h2", null, "Imported"), el("table", null, imported.map(m => el("tr", null, el("td", null, m.name), el("td", null, m.kind), el("td", null, fmt(m.sizeBytes))))));
+
+    const file = el("input", { type: "file", id: "mmfile", required: true });
+    const btn = el("button", { type: "submit" }, "Import");
+    const prog = el("span");
+    card.append(el("h2", null, "Import a model file (offline servers)"),
+      el("form", { onsubmit: e => { e.preventDefault(); guarded(btn, async () => {
+        const f = file.files[0];
+        await new Promise((resolve, reject) => {
+          const x = new XMLHttpRequest();
+          x.open("POST", `/studio/media-models/import?kind=${val("mmkind")}&fileName=${encodeURIComponent(f.name)}`);
+          x.setRequestHeader("Authorization", "Bearer " + state.token);
+          x.setRequestHeader("Content-Type", "application/octet-stream");
+          x.upload.onprogress = ev => { if (ev.lengthComputable) prog.textContent = ` ${Math.round(ev.loaded * 100 / ev.total)}%`; };
+          x.onload = () => x.status < 300 ? resolve() : reject(new Error((JSON.parse(x.responseText || "{}").error) || x.statusText));
+          x.onerror = () => reject(new Error("upload failed"));
+          x.send(f);
+        });
+        go("mediamodels", null, false);
+      }); } },
+        field("Kind", select("mmkind", ["SpeechToText", "TextToSpeech", "Image"], "SpeechToText")),
+        field("File (.bin whisper, .tar.bz2 Piper voice, .gguf / .safetensors image)", file), el("p", null, btn, prog)));
+    $view.append(card);
+    if (busy) setTimeout(() => { if (state.current?.screen === "mediamodels") go("mediamodels", null, false); }, 2000);
   },
 
   async recordings() {
