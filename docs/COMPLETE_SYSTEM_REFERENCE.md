@@ -1,5 +1,5 @@
 # Custom LLM Studio — Complete Technical System Reference
-> **🛡 ZARQEV TECHNOLOGIES** — *Intelligence Innovation Beyond Limits*  
+> **Custom LLM Studio** — *offline, scope-locked AI*
 > High-Assurance, Offline-First LLM Studio & Governed Agent Platform in Pure C# / .NET 10
 
 ---
@@ -166,7 +166,7 @@ Hosts minimal APIs, OpenAPI specs, static Web Console, and the Claude MCP server
 Entry point for automation, CI/CD, headless serving, and Claude Desktop stdio connection (`clms mcp`).
 
 ### 6. UI Layer (`CustomLLMStudio.UI`)
-WPF desktop client featuring the full ZARQEV TECHNOLOGIES branding, persistent Back/Home/Exit controls, and dark-theme telemetry.
+WPF desktop client featuring Custom LLM Studio branding, persistent Back/Home/Exit controls, and dark-theme telemetry.
 
 ---
 

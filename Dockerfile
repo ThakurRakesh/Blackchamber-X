@@ -1,5 +1,5 @@
 # ==============================================================================
-# Custom LLM Studio (ZARQEV TECHNOLOGIES) - Containerfile
+# Custom LLM Studio - Containerfile
 # Multi-stage production build targeting .NET 10.0 runtime
 # ==============================================================================
 

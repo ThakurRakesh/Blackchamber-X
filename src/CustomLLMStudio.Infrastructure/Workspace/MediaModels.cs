@@ -33,9 +33,11 @@ public sealed record InstallProgress(string Id, string State, long BytesDone, lo
 }
 
 /// <summary>
-/// Built-in catalogue of offline media models. whisper.cpp (ggml) for speech-to-text, Piper voices
-/// (sherpa-onnx VITS) for text-to-speech and stable-diffusion.cpp (gguf) for images. Hashes are the
-/// publishers' LFS / release SHA-256 digests, so a tampered or swapped download is refused.
+/// Built-in catalogue of offline media models. Only models without usage restrictions are listed:
+/// Whisper weights (MIT) and a Piper voice trained on public-domain data. Image models with
+/// restrictive licences (Stable Diffusion's OpenRAIL-M, SD-Turbo) are deliberately not offered:
+/// train your own in the Studio or import one whose licence you accept. Hashes are the publishers'
+/// LFS / release SHA-256 digests, so a tampered or swapped download is refused.
 /// </summary>
 public static class MediaModelCatalog
 {
@@ -52,20 +54,8 @@ public static class MediaModelCatalog
             Whisper + "ggml-base.bin", "ggml-base.bin", "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe", 147951465),
         new("whisper-small", MediaModelKind.SpeechToText, "Whisper small (multilingual)", "Most accurate here; slower on CPU.", "multi",
             Whisper + "ggml-small.bin", "ggml-small.bin", "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b", 487601967),
-        new("piper-en-us-amy-low", MediaModelKind.TextToSpeech, "Piper Amy (US English, female)", "Small and fast neural voice.", "en",
-            Piper + "vits-piper-en_US-amy-low.tar.bz2", "vits-piper-en_US-amy-low.tar.bz2", "c70f5284a09a7fd4ed203b39b2ff51cac1432b422b852eb647b481dade3cf639", 67095344, true),
-        new("piper-en-us-lessac-medium", MediaModelKind.TextToSpeech, "Piper Lessac (US English, male)", "Natural medium-quality voice.", "en",
-            Piper + "vits-piper-en_US-lessac-medium.tar.bz2", "vits-piper-en_US-lessac-medium.tar.bz2", "9e3febfacf0abf4270172d2958bcec246032b7e88efc2720840cc80c93de334e", 67230653, true),
-        new("piper-hi-in-pratham-medium", MediaModelKind.TextToSpeech, "Piper Pratham (Hindi, male)", "Hindi neural voice.", "hi",
-            Piper + "vits-piper-hi_IN-pratham-medium.tar.bz2", "vits-piper-hi_IN-pratham-medium.tar.bz2", "2084d321e1d2752f2b64ed3012ba27751df01a80da46f52920098cdcb7e35648", 67238438, true),
-        new("piper-hi-in-priyamvada-medium", MediaModelKind.TextToSpeech, "Piper Priyamvada (Hindi, female)", "Hindi neural voice.", "hi",
-            Piper + "vits-piper-hi_IN-priyamvada-medium.tar.bz2", "vits-piper-hi_IN-priyamvada-medium.tar.bz2", "399d91cc97eb288725633261f26b715f9a971e3bf7ec4fa1d7910cd0080d37eb", 67240610, true),
-        new("sd15-q4", MediaModelKind.Image, "Stable Diffusion 1.5 (Q4_0)", "General-purpose images, 512 px; runs on CPU.", "en",
-            "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf",
-            "stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf", "b8944e9fe0b69b36ae1b5bb0185b3a7b8ef14347fe0fa9af6c64c4829022261f", 1566768416),
-        new("sd-turbo-q8", MediaModelKind.Image, "SD-Turbo (Q8_0)", "1-4 step images: much faster on CPU.", "en",
-            "https://huggingface.co/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf",
-            "sd_turbo-f16-q8_0.gguf", "d50be7655f0a554cf8041c145d88b210bd5f3c545423119dee62ae08cae51580", 2023745376),
+        new("piper-en-us-ljspeech-medium", MediaModelKind.TextToSpeech, "Piper LJSpeech (US English, female)", "Neural voice trained on the public-domain LJ Speech dataset.", "en",
+            Piper + "vits-piper-en_US-ljspeech-medium.tar.bz2", "vits-piper-en_US-ljspeech-medium.tar.bz2", "3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba", 67169893, true),
     };
 
     public static MediaModelEntry? Find(string id) => All.FirstOrDefault(e => e.Id.Equals(id, StringComparison.OrdinalIgnoreCase));

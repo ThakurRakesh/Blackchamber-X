@@ -170,7 +170,7 @@ public sealed class SpeechSynthesisService(MediaOptions options, MediaModelManag
             if (es.Ok && File.Exists(outFile)) return (await File.ReadAllBytesAsync(outFile, ct), "espeak-ng");
             errors.Add("espeak-ng: " + es.Error);
 
-            throw new StudioException(503, "no voice is installed. Open Media models and install a Piper voice (one click), or import a voice archive. " + string.Join(" | ", errors));
+            throw new StudioException(503, "no voice is installed. Open Media models and install the LJSpeech voice (one click), or import a voice archive. " + string.Join(" | ", errors));
         }
         finally
         {
@@ -277,7 +277,7 @@ public sealed class ImageGenerationService(HttpClient http, MediaOptions options
         try { resp = await http.PostAsJsonAsync(new Uri(baseUri, "/sdapi/v1/txt2img"), body, cts.Token); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
-            throw new StudioException(503, "no image model is installed. Open Media models and install Stable Diffusion (one click), or import a .gguf / .safetensors file.");
+            throw new StudioException(503, "no image model is installed. Import a .gguf / .safetensors model on the Media models screen, or train your own.");
         }
         using (resp)
         {

@@ -1,6 +1,6 @@
 # Third-Party Notices & Attribution
 
-Custom LLM Studio (ZARQEV TECHNOLOGIES) re-implements selected design patterns, algorithms, and architectural concepts from several open-source projects in idiomatic C# / .NET 10 with Clean Architecture. No proprietary code is copied where prohibited, and original author copyrights and licenses are acknowledged below.
+Custom LLM Studio re-implements selected design patterns, algorithms, and architectural concepts from several open-source projects in idiomatic C# / .NET 10 with Clean Architecture. No proprietary code is copied where prohibited, and original author copyrights and licenses are acknowledged below.
 
 ---
 
@@ -82,7 +82,9 @@ Custom LLM Studio (ZARQEV TECHNOLOGIES) re-implements selected design patterns, 
 
 ### 16. Built-in media engines and models (v1.6)
 - **Libraries (NuGet, used unmodified):** Whisper.net + Whisper.net.Runtime (MIT, bundles whisper.cpp, MIT), org.k2fsa.sherpa.onnx 1.13.8 (Apache-2.0, bundles ONNX Runtime, MIT, and espeak-ng data, GPL-3.0), StableDiffusion.NET + Backend.Cpu (MIT, bundles stable-diffusion.cpp / ggml, MIT), SharpZipLib (MIT), NLayer (MIT).
-- **Models (not shipped; downloaded or imported by the administrator):** OpenAI Whisper weights (MIT); Piper voices (each voice has its own model card and licence; check it before redistribution); Stable Diffusion 1.5 (CreativeML Open RAIL-M); SD-Turbo (Stability AI licence that limits commercial use; check its current terms before commercial deployment).
+- **Models offered for download (not shipped):** OpenAI Whisper weights (MIT); Piper LJSpeech voice (trained on the public-domain LJ Speech dataset). Models with non-commercial or usage-restricted licences are deliberately not offered; anything an administrator imports stays under its own licence.
+- **espeak-ng data** inside the Piper voice archive is GPL-3.0. It is used unmodified as data by the phonemizer and is not linked into the Studio's code.
+- **Cache:** docker-compose uses Valkey (BSD-3), the open fork of Redis, because Redis 7.4+ moved to restrictive licences.
 
 ---
 

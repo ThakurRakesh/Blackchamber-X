@@ -104,7 +104,7 @@ public sealed class PersonaService
             Slug = slug,
             Name = meta.Name,
             Description = meta.Description ?? string.Empty,
-            Author = meta.Author ?? "ZARQEV Agency",
+            Author = meta.Author ?? "Custom LLM Studio",
             Version = meta.Version ?? "1.0.0",
             ClassificationCeiling = ceiling,
             ScopeMode = scopeMode,

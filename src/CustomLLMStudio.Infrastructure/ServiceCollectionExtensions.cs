@@ -27,8 +27,8 @@ namespace CustomLLMStudio.Infrastructure;
 
 public sealed class BootstrapOptions
 {
-    public string OrganizationName { get; set; } = "🛡 ZARQEV TECHNOLOGIES";
-    public string Motto { get; set; } = "Intelligence Innovation Beyond Limits";
+    public string OrganizationName { get; set; } = "Custom LLM Studio";
+    public string Motto { get; set; } = "Offline, scope-locked AI";
     public string AdminEmail { get; set; } = string.Empty;
     /// <summary>Should be an enc: value (AES-256-GCM); see ConfigProtector.</summary>
     public string AdminPassword { get; set; } = string.Empty;

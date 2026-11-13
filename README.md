@@ -1,6 +1,5 @@
 # Custom LLM Studio
-> **🛡 ZARQEV TECHNOLOGIES** — *Intelligence Innovation Beyond Limits*
-
+> **Custom LLM Studio** — *offline, scope-locked AI*
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-purple.svg)](https://dotnet.microsoft.com/)
 [![Security](https://img.shields.io/badge/Security-Mandatory%20Access%20Control%20%28Bell--LaPadula%29-green.svg)]()
 [![Air-Gapped](https://img.shields.io/badge/Mode-Air--Gapped%20Offline-blue.svg)]()
@@ -100,7 +99,7 @@ Custom LLM Studio provides universal governance across critical industries:
 Custom LLM Studio provides two dedicated UI experiences:
 1. **Desktop Native Application (`src/CustomLLMStudio.UI`)**:
    - Native Windows desktop application built with .NET 10.
-   - Company branding: `🛡 ZARQEV TECHNOLOGIES — Intelligence Innovation Beyond Limits`.
+   - Product branding: `Custom LLM Studio`.
    - Every screen has `◀ Back` and `🏠 Home` buttons, and an `✕ Exit` button with confirmation.
    - Screen navigation never auto-closes or exits accidentally.
    - Pointer hand cursor on all interactive elements.
@@ -127,7 +126,7 @@ The studio features a responsive web console with persistent navigation (`← Ba
 ### 1. Sign In Screen (`/studio/auth/login`)
 ```text
 +-----------------------------------------------------------------------------------+
-| 🛡 ZARQEV TECHNOLOGIES   Intelligence Innovation Beyond Limits                     |
+| 🛡 Custom LLM Studio   offline, scope-locked AI                                      |
 |                                                     [← Back] [🏠 Home] [Exit]     |
 +-----------------------------------------------------------------------------------+
 |                                                                                   |
@@ -151,7 +150,7 @@ The studio features a responsive web console with persistent navigation (`← Ba
 ### 2. Main Studio Dashboard
 ```text
 +-----------------------------------------------------------------------------------+
-| 🛡 ZARQEV TECHNOLOGIES   Intelligence Innovation Beyond Limits                     |
+| 🛡 Custom LLM Studio   offline, scope-locked AI                                      |
 |  rakkarajput@gmail.com (TOP SECRET//ALPHA)          [← Back] [🏠 Home] [Exit]     |
 +-----------------------------------------------------------------------------------+
 | *** SESSION CLEARANCE: TOP SECRET//ALPHA ***                                      |
@@ -176,7 +175,7 @@ The studio features a responsive web console with persistent navigation (`← Ba
 ### 3. Governed Chat Screen (`/studio/chat`)
 ```text
 +-----------------------------------------------------------------------------------+
-| 🛡 ZARQEV TECHNOLOGIES                               [← Back] [🏠 Home] [Exit]     |
+| 🛡 Custom LLM Studio                                 [← Back] [🏠 Home] [Exit]     |
 +-----------------------------------------------------------------------------------+
 | [Maintenance Bot]  Ceiling: SECRET · Mode: EvidenceOnly · Runtime: native-gpt     |
 +-----------------------------------------------------------------------------------+
@@ -226,8 +225,8 @@ Six features from the reference repos, converted to .NET and built into the Stud
 | **Projects** | OpenProject | Projects and numbered work packages with type, status, priority, dates, estimates and a progress roll-up | `GET/POST /studio/projects`, `POST /studio/projects/{id}/work-packages`, `PATCH /studio/work-packages/{id}` |
 | **Scheduling** | cal.diy (Cal.com) | Event types with weekly availability, buffers and notice periods; a public booking API that refuses double bookings; `.ics` export | `POST /studio/scheduling/event-types`, `GET /book/{id}/slots`, `POST /book/{id}`, `GET /studio/scheduling/bookings/{id}/ics` |
 | **SEO audit** | open-seo | Scores pasted HTML: title/meta, headings, alt text, links, OpenGraph, JSON-LD, robots, keyword density, readability. Also available to agents as the `seo.audit` tool | `POST /studio/seo/audit` |
-| **Voice studio** | VoiceStudio | Offline text-to-speech with built-in Piper voices (English and Hindi) | `POST /studio/voice/tts`, `POST /v1/audio/speech` |
-| **Image studio** | open-higgsfield | Prompt-to-image with a gallery, using built-in stable-diffusion.cpp | `POST /studio/images/generate`, `POST /v1/images/generations` |
+| **Voice studio** | VoiceStudio | Offline text-to-speech with a built-in Piper voice (public-domain LJSpeech) | `POST /studio/voice/tts`, `POST /v1/audio/speech` |
+| **Image studio** | open-higgsfield | Prompt-to-image with a gallery, using built-in stable-diffusion.cpp and a model you import | `POST /studio/images/generate`, `POST /v1/images/generations` |
 | **Recordings** | Cap + openwhispr | Upload screen or audio recordings, get a built-in whisper.cpp transcript, share with a signed link that expires | `POST /studio/recordings`, `POST /studio/media/{id}/share`, `GET /share/{token}` |
 
 ### Screens
@@ -251,8 +250,10 @@ Speech-to-text, voices and image generation run **inside the Studio process**. T
 | Engine | Library | Models (Media models screen) | Measured here (2 CPU cores) |
 | :--- | :--- | :--- | :--- |
 | Speech-to-text | whisper.cpp via Whisper.net | Whisper tiny / base (English), base / small (99 languages incl. Hindi) | 4 s of speech transcribed in about 2 s (tiny) |
-| Text-to-speech | Piper VITS via sherpa-onnx | Amy, Lessac (English), Pratham, Priyamvada (Hindi) | A sentence in under 1 s |
-| Images | stable-diffusion.cpp via StableDiffusion.NET | Stable Diffusion 1.5 (Q4_0), SD-Turbo (Q8_0) | 320 px, 10 steps: about 2.5 min (SD 1.5). Use SD-Turbo for faster CPU images |
+| Text-to-speech | Piper VITS via sherpa-onnx | LJSpeech (US English, trained on public-domain data) | A sentence in under 1 s |
+| Images | stable-diffusion.cpp via StableDiffusion.NET | None offered: import your own `.gguf` / `.safetensors` model | 320 px, 10 steps: about 2.5 min on 2 CPU cores |
+
+**Only unrestricted models are offered for download.** Whisper weights are MIT and the LJSpeech voice comes from a public-domain dataset. Other Piper voices (including the Hindi ones) and every Stable Diffusion release carry non-commercial or usage-restricted licences, so they are left out. You can still import any model whose licence you accept, or train your own in the Studio.
 
 ![Media models screen](docs/images/console_media_models.png)
 
@@ -385,17 +386,13 @@ At startup, `IntegrityGuard` verifies SHA-256 hashes against a signed `manifest.
 Recordings, speech and generated images are stored AES-256-GCM encrypted through `IArtifactStorage` (local disk or Azure Blob Storage). Share links are `assetId.expiry.HMAC-SHA384` tokens derived from the studio master key: they can't be forged or extended, and they stop working when they expire.
 
 ### 6. DLL Locks (Binary Protection)
-`scripts/publish-release.sh` (Linux/macOS) and `scripts/publish-release.ps1` (Windows) build the locked release:
+Built only from free, in-house tooling: no paid certificate is needed. `scripts/publish-release.sh` (Linux/macOS) and `scripts/publish-release.ps1` (Windows) build the locked release:
 1. Release build with no debug symbols.
-2. **Obfuscation** of the Studio's own assemblies with Obfuscar (`scripts/obfuscar.xml`) when the tool is installed.
-3. **Authenticode signing** with your code-signing certificate (Windows script, `-CertThumbprint`).
-4. **Signed integrity manifest**: SHA-256 of every DLL, signed with ECDSA P-384 (`clms integrity keygen` / `sign`). Set `CLMS_INTEGRITY_PUBLIC_KEY` on the server.
+2. **Obfuscation** of the Studio's own assemblies with Obfuscar (MIT, `scripts/obfuscar.xml`) when the tool is installed.
+3. **Self-signed Authenticode** (Windows script, `-SelfSign`): a free code-signing certificate created once on the build machine. Import it into Trusted Publishers on machines that should trust it.
+4. **In-house signed integrity manifest**: SHA-256 of every DLL, signed with ECDSA P-384 (`clms integrity keygen` / `sign`). Set `CLMS_INTEGRITY_PUBLIC_KEY` on the server.
 
 At startup `IntegrityGuard` checks the manifest. If a DLL has been modified, the Studio refuses to run and exits cleanly. It never deletes or corrupts files.
-
----
-
-## Endpoints & API Examples
 
 ### 1. Ollama Compatible API
 

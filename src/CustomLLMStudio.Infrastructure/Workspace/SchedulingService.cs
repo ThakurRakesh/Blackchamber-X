@@ -198,7 +198,7 @@ public sealed class SchedulingService(WorkspaceDbContext db, IAuditSink audit, T
         void L(string line) => sb.Append(line).Append("\r\n");
         L("BEGIN:VCALENDAR");
         L("VERSION:2.0");
-        L("PRODID:-//ZARQEV TECHNOLOGIES//Custom LLM Studio//EN");
+        L("PRODID:-//Custom LLM Studio//EN");
         L("METHOD:PUBLISH");
         L("BEGIN:VEVENT");
         L($"UID:{b.Uid}");

@@ -12,7 +12,7 @@ public sealed class PersonaTemplate : TenantEntity
     public string Slug { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
-    public string Author { get; set; } = "ZARQEV Agency";
+    public string Author { get; set; } = "Custom LLM Studio";
     public string Version { get; set; } = "1.0.0";
     public ClassificationLevel ClassificationCeiling { get; set; } = ClassificationLevel.Unclassified;
     public ScopeMode ScopeMode { get; set; } = ScopeMode.EvidenceOnly;

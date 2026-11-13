@@ -71,7 +71,7 @@ public partial class MainWindow : Window
     {
         var result = MessageBox.Show(
             "Are you sure you want to exit Custom LLM Studio?\nAll active operations and models are securely encrypted at rest.",
-            "Confirm Exit — ZARQEV TECHNOLOGIES",
+            "Confirm Exit — Custom LLM Studio",
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
 

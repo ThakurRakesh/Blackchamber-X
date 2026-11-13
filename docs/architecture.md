@@ -1,6 +1,6 @@
 # Custom LLM Studio — System Architecture
 
-**ZARQEV TECHNOLOGIES** — *Intelligence Innovation Beyond Limits*  
+**Custom LLM Studio** — *offline, scope-locked AI*  
 Copyright (c) 2026 Rakesh Kumar <rakkarajput@gmail.com>. All rights reserved.
 
 ---

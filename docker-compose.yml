@@ -26,14 +26,14 @@ services:
 
   # Optional distributed cache for scale (10M+ users architecture)
   redis:
-    image: redis:7-alpine
+    image: valkey/valkey:8-alpine   # BSD-3 Redis-compatible cache (Redis 7.4+ moved to restrictive licences)
     container_name: clms-redis
     restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
       - redis-data:/data
-    command: redis-server --appendonly yes --requirepass "clms_redis_secret"
+    command: valkey-server --appendonly yes --requirepass "clms_redis_secret"
 
   # Optional Ollama sidecar runtime for GGUF model execution
   ollama:

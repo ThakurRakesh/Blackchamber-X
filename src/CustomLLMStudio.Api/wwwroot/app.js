@@ -463,7 +463,7 @@ const screens = {
       const r = await api("POST", "/studio/images/generate", { prompt: val("iprompt"), negativePrompt: val("ineg") || null, width: Number(val("iw") || 512), height: Number(val("ih") || 512), steps: Number(val("isteps") || 20) });
       for (const i of r.images) await show(i.id);
     }); } }, el("h1", null, "Image studio"),
-      el("p", { class: status.available ? "ok" : "bad" }, status.available ? `Ready: ${status.builtInModel || status.server}. CPU generation can take a minute or two.` : "No image model installed yet: open Media models and install Stable Diffusion."),
+      el("p", { class: status.available ? "ok" : "bad" }, status.available ? `Ready: ${status.builtInModel || status.server}. CPU generation can take a minute or two.` : "No image model installed yet: import one on the Media models screen (.gguf / .safetensors), or train your own."),
       field("Prompt", input("iprompt", { required: true })), field("Negative prompt", input("ineg")),
       field("Width", input("iw", { type: "number", value: "512", step: "64" })), field("Height", input("ih", { type: "number", value: "512", step: "64" })), field("Steps", input("isteps", { type: "number", value: "20", min: "1", max: "80" })),
       el("p", null, btn), errorBox(), gallery));
@@ -475,11 +475,12 @@ const screens = {
     const kinds = { SpeechToText: "Speech-to-text (whisper.cpp)", TextToSpeech: "Voices (Piper)", Image: "Images (stable-diffusion.cpp)" };
     const data = await api("GET", "/studio/media-models");
     const card = el("div", { class: "card" }, el("h1", null, "Media models"),
-      el("p", null, "These engines run inside the Studio. Install a model once and speech-to-text, voices and image generation work offline."), errorBox());
+      el("p", null, "These engines run inside the Studio. Only models without usage restrictions are listed for download; you can import any other model whose licence you accept."), errorBox());
     if (!data.downloadsEnabled) card.append(el("p", { class: "bad" }, "Downloads are turned off on this server (Studio:Media:ModelDownloadsEnabled). Use Import below."));
     let busy = false;
     for (const k of Object.keys(kinds)) {
       card.append(el("h2", null, kinds[k]));
+      if (!data.catalogue.some(c => c.kind === k)) { card.append(el("p", null, "No unrestricted model is available to download. Import your own below.")); continue; }
       card.append(el("table", null, el("tr", null, el("th", null, "Model"), el("th", null, "Language"), el("th", null, "Size"), el("th", null, "Status")),
         data.catalogue.filter(c => c.kind === k).map(c => {
           let status;

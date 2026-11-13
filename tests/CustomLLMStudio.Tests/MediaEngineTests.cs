@@ -127,8 +127,10 @@ public class MediaEngineTests : IDisposable
             Assert.True(e.SizeBytes > 1_000_000);
         }
         Assert.Contains(MediaModelCatalog.All, e => e.Kind == MediaModelKind.SpeechToText);
-        Assert.Contains(MediaModelCatalog.All, e => e.Kind == MediaModelKind.TextToSpeech && e.Language == "hi");
-        Assert.Contains(MediaModelCatalog.All, e => e.Kind == MediaModelKind.Image);
+        Assert.Contains(MediaModelCatalog.All, e => e.Kind == MediaModelKind.TextToSpeech);
+        // restricted-licence models are not offered for download
+        Assert.DoesNotContain(MediaModelCatalog.All, e => e.Kind == MediaModelKind.Image);
+        Assert.DoesNotContain(MediaModelCatalog.All, e => e.Id.Contains("hi-in") || e.Id.Contains("lessac") || e.Id.Contains("amy"));
     }
 
     [Fact]
@@ -184,7 +186,7 @@ public class MediaEngineTests : IDisposable
 
     /// <summary>
     /// Real engines, run only when CLMS_TEST_MEDIA_MODELS points at a folder holding ggml-tiny.en.bin and
-    /// vits-piper-en_US-amy-low.tar.bz2 (CI without models skips the work and passes).
+    /// vits-piper-en_US-ljspeech-medium.tar.bz2 (CI without models skips the work and passes).
     /// </summary>
     [Fact]
     public async Task Piper_voice_round_trips_through_whisper_when_models_present()
@@ -195,8 +197,8 @@ public class MediaEngineTests : IDisposable
         var admin = Principal(AccountType.OrgAdmin);
         await using (var f = File.OpenRead(Path.Combine(src, "ggml-tiny.en.bin")))
             Assert.Equal("whisper-tiny-en", (await mm.ImportAsync(admin, MediaModelKind.SpeechToText, "ggml-tiny.en.bin", f, null)).Id);
-        await using (var f = File.OpenRead(Path.Combine(src, "vits-piper-en_US-amy-low.tar.bz2")))
-            Assert.Equal("piper-en-us-amy-low", (await mm.ImportAsync(admin, MediaModelKind.TextToSpeech, "vits-piper-en_US-amy-low.tar.bz2", f, null)).Id);
+        await using (var f = File.OpenRead(Path.Combine(src, "vits-piper-en_US-ljspeech-medium.tar.bz2")))
+            Assert.Equal("piper-en-us-ljspeech-medium", (await mm.ImportAsync(admin, MediaModelKind.TextToSpeech, "vits-piper-en_US-ljspeech-medium.tar.bz2", f, null)).Id);
 
         var tts = new SpeechSynthesisService(new MediaOptions(), mm);
         var (wav, engine) = await tts.SynthesizeAsync(new SpeechRequest("The quick brown fox jumps over the lazy dog."));

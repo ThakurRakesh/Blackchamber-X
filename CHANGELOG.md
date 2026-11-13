@@ -1,9 +1,19 @@
 # Changelog
 
-All notable changes to **Custom LLM Studio** by **ZARQEV TECHNOLOGIES** will be documented in this file.
+All notable changes to **Custom LLM Studio** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [1.6.1] - 2026-11-14
+
+### Changed (in-house and unrestricted only)
+- Model catalogue now offers only unrestricted models: Whisper (MIT) and the Piper LJSpeech voice (public-domain data). Removed Stable Diffusion 1.5, SD-Turbo and the Amy, Lessac and Hindi Piper voices because their licences restrict commercial or other use. They can still be imported by an administrator who accepts their terms.
+- Release scripts no longer need a paid code-signing certificate: `-SelfSign` creates a free self-signed Authenticode certificate, and the in-house ECDSA integrity manifest stays the main protection.
+- docker-compose cache switched from Redis (restrictive licence since 7.4) to Valkey (BSD-3), same protocol.
+- Removed company branding from the app, console, desktop UI, docs and screenshots. The product is now shown as "Custom LLM Studio".
 
 ---
 
@@ -51,7 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.4.0] - 2026-11-05
 
 ### Added
-- **Desktop Startup UI (`CustomLLMStudio.UI`)**: Native Windows desktop application targeting .NET 10 with Home/Back/Exit navigation, pointer cursor affordances, ZARQEV military branding, Agent Chat, MoE & Scratch GPT controls, Knowledge & Speech ingestion views, Code Graph explorer, Live Inbox, and Tamper-evident Audit verification.
+- **Desktop Startup UI (`CustomLLMStudio.UI`)**: Native Windows desktop application targeting .NET 10 with Home/Back/Exit navigation, pointer cursor affordances, Agent Chat, MoE & Scratch GPT controls, Knowledge & Speech ingestion views, Code Graph explorer, Live Inbox, and Tamper-evident Audit verification.
 - **Docker Containerization**: Multi-stage production `Dockerfile` on .NET 10 with non-root security hardening and health checks.
 - **Docker Compose Topology**: `docker-compose.yml` orchestrating Studio API, Redis distributed cache, and Ollama sidecar.
 - **Artifact Storage**: `IArtifactStorage` abstraction with `FileSystemArtifactStorage` (AES-256-GCM encryption at rest) and `AzureBlobArtifactStorage` with client-side encryption.
@@ -124,7 +134,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.0] - 2026-11-05
 
 ### Added
-- Proprietary commercial `LICENSE` for ZARQEV TECHNOLOGIES (Copyright (c) 2026 Rakesh Kumar).
+- Proprietary commercial `LICENSE` (Copyright (c) 2026 Rakesh Kumar).
 - `THIRD_PARTY_NOTICES.md` with complete attribution across all ported reference repositories and dependencies.
 - Visual documentation in `README.md` with ASCII screen wireframes, architecture diagrams, and security specifications.
 - UI enhancements: Home button (`#btn-home`), pointer cursor styling across all interactive elements.

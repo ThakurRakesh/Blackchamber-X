@@ -150,7 +150,7 @@ public class ApiIntegrationTests(StudioFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/api/tags")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client("clms_not_a_real_key_000000000000000000").GetAsync("/v1/models")).StatusCode);
         var about = await Ok(await Client().GetAsync("/studio/about"));
-        Assert.Contains("ZARQEV", (string)about["company"]!);
+        Assert.Equal("Custom LLM Studio", (string)about["company"]!);
     }
 
     [Fact]

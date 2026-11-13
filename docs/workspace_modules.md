@@ -1,6 +1,6 @@
 # Workspace Modules Reference (v1.6)
 
-**🛡 ZARQEV TECHNOLOGIES** · Intelligence Innovation Beyond Limits
+**Custom LLM Studio** · offline, scope-locked AI
 
 Six modules converted to .NET from the reference repos, plus bot protection and real speech-to-text. All of them live in `CustomLLMStudio.Infrastructure/Workspace` and `Api/Endpoints/WorkspaceEndpoints.cs`.
 
@@ -79,7 +79,9 @@ Agents that list `seo.audit` in `AllowedTools` get it through routing rule **R7*
 | POST | `/studio/media-models/import?kind=SpeechToText\|TextToSpeech\|Image&fileName=…&name=…` | Admin. Raw `application/octet-stream` body, streamed to disk (up to 16 GB) |
 | DELETE | `/studio/media-models/{id}` | Admin. Unloads the engine and deletes the folder |
 
-Catalogue: `whisper-tiny-en`, `whisper-base-en`, `whisper-base`, `whisper-small`, `piper-en-us-amy-low`, `piper-en-us-lessac-medium`, `piper-hi-in-pratham-medium`, `piper-hi-in-priyamvada-medium`, `sd15-q4`, `sd-turbo-q8`. Each entry pins the publisher's SHA-256; a mismatch deletes the download.
+Catalogue: `whisper-tiny-en`, `whisper-base-en`, `whisper-base`, `whisper-small` (MIT weights) and `piper-en-us-ljspeech-medium` (public-domain training data). Each entry pins the publisher's SHA-256; a mismatch deletes the download.
+
+Only models without usage restrictions are listed. Hindi and other Piper voices built on non-commercial datasets, and all Stable Diffusion releases (OpenRAIL-M, SD-Turbo licence), are not offered. Import them yourself if you accept their terms, or train an in-house model.
 
 Guards: admin-only and audited; HTTPS to `ModelDownloadHosts` only; downloads larger than the catalogue size are cut off; `.tar.bz2` extraction refuses `../` paths and links; imports check the file type (ggml/GGUF magic); the manifest HMAC uses the studio master key, so a model folder copied from elsewhere or edited on disk is ignored.
 
@@ -91,7 +93,7 @@ Engines are cached per model file. Whisper and Piper run up to half the cores in
 
 - `POST /studio/voice/tts` `{ text (≤5000 chars), voice?, speed (0.5-2) }` → `audio/wav`. Add `?save=true` to keep it in the media library (`X-CLMS-Media-Id` header).
 - `POST /v1/audio/speech` — OpenAI-compatible. OpenAI voice names (`alloy`, `nova`…) map to the default voice.
-- `voice` = an installed voice id (e.g. `piper-hi-in-pratham-medium`); empty uses the default voice. An uninstalled catalogue voice returns 409.
+- `voice` = an installed voice id (e.g. `piper-en-us-ljspeech-medium`); empty uses the default voice. An uninstalled catalogue voice returns 409.
 - Engine order: built-in Piper voice → external Piper/espeak-ng executables → HTTP 503 telling you to install a voice. The response header `X-CLMS-TTS-Engine` says which one ran (`piper:<id>`).
 
 ![Voice studio](images/console_voice_studio.png)
@@ -101,7 +103,7 @@ Engines are cached per model file. Whisper and Piper run up to half the cores in
 - `GET /studio/images/status` → `{ available, server }`
 - `POST /studio/images/generate` `{ prompt, negativePrompt?, width, height, steps, cfgScale, seed, model? }` — sizes snap to multiples of 64 (256-1536). Images are saved encrypted to the media library.
 - `POST /v1/images/generations` — OpenAI-compatible (`b64_json`).
-- Runs stable-diffusion.cpp in-process with the installed image model (`model` = its id). SD 1.5 is trained at 512 px; smaller images come out soft. SD-Turbo uses 1-4 steps and is the better choice on CPU.
+- Runs stable-diffusion.cpp in-process with an imported image model (`model` = its id). No image model is offered for download because the public ones carry usage restrictions. SD-class models are trained at 512 px; smaller images come out soft.
 - With no image model installed, an external AUTOMATIC1111 / Forge / SD.Next server at `Studio:Media:StableDiffusionUrl` is used if it's reachable (egress policy applies).
 
 ![Image studio](images/console_image_studio.png)

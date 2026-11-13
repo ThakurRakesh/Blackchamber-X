@@ -1,4 +1,4 @@
-// Custom LLM Studio (ZARQEV TECHNOLOGIES) - Embeddable Agent Chat Widget
+// Custom LLM Studio - Embeddable Agent Chat Widget
 // Re-implemented with attribution to Chatwoot widget architecture.
 (function () {
   const currentScript = document.currentScript || Array.from(document.querySelectorAll('script')).pop();
@@ -36,7 +36,7 @@
   container.innerHTML = `
     <div id="clms-widget-box">
       <div id="clms-widget-header">
-        <div class="title">🛡 <span>ZARQEV Studio Chat</span></div>
+        <div class="title">🛡 <span>Studio Chat</span></div>
         <div class="nav-btns">
           <button id="clms-nav-home" title="Home">Home</button>
           <button id="clms-nav-back" title="Back">Back</button>
@@ -49,7 +49,7 @@
         <button id="clms-widget-send">Send</button>
       </div>
     </div>
-    <button id="clms-widget-btn" title="Open ZARQEV Chat">🛡</button>
+    <button id="clms-widget-btn" title="Open Studio Chat">🛡</button>
   `;
   document.body.appendChild(container);
 
