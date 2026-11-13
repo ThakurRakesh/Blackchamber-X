@@ -16,5 +16,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CustomLLMStudio.Infrastructure\CustomLLMStudio.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\CustomLLMStudio.Api\CustomLLMStudio.Api.csproj" />
+    <ProjectReference Include="..\..\src\CustomLLMStudio.Client\CustomLLMStudio.Client.csproj" />
   </ItemGroup>
 </Project>

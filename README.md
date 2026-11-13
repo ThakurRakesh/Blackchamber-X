@@ -98,14 +98,17 @@ Custom LLM Studio provides universal governance across critical industries:
 
 Custom LLM Studio provides two dedicated UI experiences:
 1. **Desktop Native Application (`src/CustomLLMStudio.UI`)**:
-   - Native Windows desktop application built with .NET 10.
-   - Product branding: `Custom LLM Studio`.
-   - Every screen has `◀ Back` and `🏠 Home` buttons, and an `✕ Exit` button with confirmation.
-   - Screen navigation never auto-closes or exits accidentally.
+   - Native Windows (WPF, .NET 10) **thin client for the Studio API**. It holds no data or keys: it signs in to a running Studio server and every screen shows live data.
+   - **Sign-in window**: server address, email, password. The server and email are remembered in `%AppData%\CustomLLMStudio\desktop.json`; the password never is, and the session token stays in memory.
+   - **Screens** (all live): Dashboard counts and audit check, Agent Chat (real answers with sources and labels), Testing Ground (runs prompts through the real guardrails), Models (registered models, built-in media engines, runtimes, training jobs), Knowledge (collections, add documents, transcribe audio), Code Graph (symbol search), Inbox (widget sessions), Audit (event log and chain verification).
+   - Errors are shown as messages and never crash the app; an expired session returns you to sign-in. **Sign out** is in the header.
+   - Every screen has `◀ Back` and `🏠 Home`; `✕ Exit` asks for confirmation, and closing the window goes through the same confirmation.
    - Pointer hand cursor on all interactive elements.
-   - Run directly:
+   - Talks to the API through `src/CustomLLMStudio.Client` (typed client, covered by an integration test against the real API).
+   - Run (Windows), with the API running:
      ```bash
-     dotnet run --project src/CustomLLMStudio.UI
+     dotnet run --project src/CustomLLMStudio.Api      # terminal 1
+     dotnet run --project src/CustomLLMStudio.UI       # terminal 2, then sign in
      ```
 
 2. **Web API & Web Console (`src/CustomLLMStudio.Api`)**:

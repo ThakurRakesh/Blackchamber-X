@@ -3,65 +3,89 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
+using CustomLLMStudio.Client;
+
 namespace CustomLLMStudio.UI.Views;
 
 public partial class AgentChatView : UserControl
 {
     private readonly MainWindow _mainWindow;
 
+    private readonly List<ChatMessage> _history = new();
+    private string? _sessionId;
+
     public AgentChatView(MainWindow mainWindow)
     {
         InitializeComponent();
         _mainWindow = mainWindow;
+        Loaded += async (_, _) => await LoadAgentsAsync();
+    }
 
-        AddBotMessage("(U) Operational assistant ready. Bound by Bell-LaPadula clearance lattice and topic gate. What is your query?");
+    private async Task LoadAgentsAsync()
+    {
+        await _mainWindow.RunAsync(async () =>
+        {
+            var agents = (await _mainWindow.Client.AgentsAsync()).Where(a => !a.Disabled).OrderBy(a => a.Name).ToList();
+            CmbAgents.ItemsSource = agents;
+            if (agents.Count == 0)
+            {
+                AddBotMessage("No agents are available to you yet. Build one in the web console, or ask an administrator to publish one.");
+                BtnSend.IsEnabled = false;
+                return;
+            }
+            CmbAgents.SelectedIndex = 0;
+        });
+    }
+
+    private void CmbAgents_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (CmbAgents.SelectedItem is not AgentInfo a) return;
+        TxtScope.Text = $"SCOPE: {a.Scope}";
+        TxtCeiling.Text = $"CEILING: {a.Ceiling}";
+        ResetConversation($"Chatting with {a.Name}. {a.Description}");
+    }
+
+    private void ResetConversation(string greeting)
+    {
+        _history.Clear();
+        _sessionId = Guid.NewGuid().ToString("N");
+        ChatMessages.Children.Clear();
+        AddBotMessage(greeting);
     }
 
     private void BtnClear_Click(object sender, RoutedEventArgs e)
+        => ResetConversation(CmbAgents.SelectedItem is AgentInfo a ? $"New conversation with {a.Name}." : "New conversation.");
+
+    private async void TxtPrompt_KeyDown(object sender, KeyEventArgs e)
     {
-        ChatMessages.Children.Clear();
-        AddBotMessage("(U) Transcript cleared. Ready for next verified query.");
+        if (e.Key == Key.Enter && BtnSend.IsEnabled) await SendMessageAsync();
     }
 
-    private void TxtPrompt_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            SendMessage();
-        }
-    }
+    private async void BtnSend_Click(object sender, RoutedEventArgs e) => await SendMessageAsync();
 
-    private void BtnSend_Click(object sender, RoutedEventArgs e)
-    {
-        SendMessage();
-    }
-
-    private void SendMessage()
+    private async Task SendMessageAsync()
     {
         var text = TxtPrompt.Text.Trim();
-        if (string.IsNullOrEmpty(text)) return;
+        if (string.IsNullOrEmpty(text) || CmbAgents.SelectedItem is not AgentInfo agent) return;
         TxtPrompt.Text = string.Empty;
-
         AddUserMessage(text);
-
-        // Guardrail evaluation & simulated agent response for immediate UI responsiveness
-        var lower = text.ToLowerInvariant();
-        if (lower.Contains("sea") || lower.Contains("poem") || lower.Contains("joke"))
+        _history.Add(new ChatMessage("user", text));
+        BtnSend.IsEnabled = false;
+        var ok = await _mainWindow.RunAsync(async () =>
         {
-            AddBotMessage("(U) [REFUSED] Message is outside the agent's authorized mission topics. ScopeMode: EvidenceOnly.");
-        }
-        else if (lower.Contains("generator") || lower.Contains("fuel"))
-        {
-            AddBotMessage("(C) According to generator maintenance manual, the generator uses JP-8 fuel only. Service the generator every 250 operating hours.\n\n[Evidence: generator-manual.txt]");
-        }
-        else if (lower.Contains("radar"))
-        {
-            AddBotMessage("(U) The radar needs 90 seconds to warm up before use.\n\n[Evidence: generator-manual.txt]");
-        }
-        else
-        {
-            AddBotMessage($"(C) Information regarding '{text}' has been retrieved and verified under MAC clearance. Response generated within authorized scope.");
-        }
+            var reply = await _mainWindow.Client.ChatAsync(agent.Slug, _history.ToList(), _sessionId);
+            _history.Add(new ChatMessage("assistant", reply.Text));
+            var meta = reply.Meta;
+            var footer = meta.Refused
+                ? "\n\n[Refused: outside this agent's approved scope]"
+                : meta.Citations is { Count: > 0 } cites
+                    ? "\n\nSources: " + string.Join("; ", cites.Select(c => $"[{c.N}] {c.Source} ({c.Label})"))
+                    : string.Empty;
+            AddBotMessage($"({meta.Classification}) {reply.Text}{footer}");
+        });
+        if (!ok) _history.RemoveAt(_history.Count - 1);   // let the user retry the same question
+        BtnSend.IsEnabled = true;
+        TxtPrompt.Focus();
     }
 
     private void AddUserMessage(string text)

@@ -12,13 +12,28 @@ public partial class InboxView : UserControl
     {
         InitializeComponent();
         _mainWindow = mainWindow;
+        Loaded += async (_, _) => await LoadAsync();
+    }
 
-        ListSessions.ItemsSource = new List<SessionRow>
+    private static string Ago(DateTime utc)
+    {
+        var d = DateTime.UtcNow - utc;
+        return d.TotalMinutes < 1 ? "just now"
+            : d.TotalHours < 1 ? $"{(int)d.TotalMinutes} min ago"
+            : d.TotalDays < 1 ? $"{(int)d.TotalHours} h ago"
+            : utc.ToLocalTime().ToString("yyyy-MM-dd");
+    }
+
+    private async Task LoadAsync()
+    {
+        await _mainWindow.RunAsync(async () =>
         {
-            new("Incident Report #412", "secops-sentinel", "analyst@example.mil", "Open", "2 mins ago"),
-            new("Radar Pre-flight Check", "radar-ops", "pilot@example.mil", "Resolved", "15 mins ago"),
-            new("Generator Spec Verification", "generator-tech", "engineer@example.mil", "Open", "1 hour ago")
-        };
+            var agents = (await _mainWindow.Client.AgentsAsync()).ToDictionary(a => a.Id, a => a.Name);
+            ListSessions.ItemsSource = (await _mainWindow.Client.InboxSessionsAsync())
+                .Select(s => new SessionRow(s.Title, agents.GetValueOrDefault(s.AgentId, s.AgentId),
+                    s.CustomerEmail ?? s.CustomerName ?? "—", s.Status, Ago(s.UpdatedUtc)))
+                .ToList();
+        });
     }
 
     private void BtnPageTutorial_Click(object sender, System.Windows.RoutedEventArgs e) => _mainWindow.ShowTutorial("inbox");

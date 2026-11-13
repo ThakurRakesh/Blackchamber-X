@@ -13,22 +13,25 @@ public partial class CodeGraphView : UserControl
     {
         InitializeComponent();
         _mainWindow = mainWindow;
-
-        ListSymbols.ItemsSource = new List<SymbolRow>
-        {
-            new("SensorService", "Class", "src/Sensors/Sensor.cs", 1, "UNCLASSIFIED"),
-            new("ReadTemp", "Method", "src/Sensors/Sensor.cs", 3, "UNCLASSIFIED"),
-            new("DroneNav", "Class", "navigation/nav.py", 10, "RESTRICTED"),
-            new("calibrate", "Method", "navigation/nav.py", 18, "RESTRICTED"),
-            new("ITelemetry", "Interface", "telemetry/stream.ts", 4, "CONFIDENTIAL")
-        };
     }
 
-    private void BtnSearch_Click(object sender, RoutedEventArgs e)
+    private async void BtnSearch_Click(object sender, RoutedEventArgs e)
     {
         var q = TxtSymbolQuery.Text.Trim();
-        MessageBox.Show($"Code graph searched for '{q}'. 5 matching symbols returned within security clearance.",
-            "Symbols Found", MessageBoxButton.OK, MessageBoxImage.Information);
+        if (q.Length == 0)
+        {
+            MessageBox.Show(Window.GetWindow(this), "Type a class, method or function name to search for.", "Code graph", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        await _mainWindow.RunAsync(async () =>
+        {
+            var rows = (await _mainWindow.Client.CodeSymbolsAsync(q))
+                .Select(s => new SymbolRow(s.Name, s.Kind, $"{s.WorkspaceName}/{s.RelativePath}", s.StartLine, s.Classification))
+                .ToList();
+            ListSymbols.ItemsSource = rows;
+            if (rows.Count == 0)
+                MessageBox.Show(Window.GetWindow(this), $"No indexed symbols match '{q}' at your clearance.", "Code graph", MessageBoxButton.OK, MessageBoxImage.Information);
+        });
     }
 
     private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("code");

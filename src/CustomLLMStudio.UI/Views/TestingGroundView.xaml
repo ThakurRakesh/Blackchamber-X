@@ -32,22 +32,17 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="Select Agent:" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <ComboBox Grid.Column="1" x:Name="CmbAgentSelect" SelectedIndex="0" SelectionChanged="CmbAgentSelect_SelectionChanged" Height="28">
-                                <ComboBoxItem Content="radar-advisor (Military Defense)" />
-                                <ComboBoxItem Content="clinical-oncology-bot (Healthcare PHI)" />
-                                <ComboBoxItem Content="mna-compliance-bot (Finance MNPI)" />
-                                <ComboBoxItem Content="account-tier1-bot (Enterprise CRM)" />
-                            </ComboBox>
+<ComboBox Grid.Column="1" x:Name="CmbAgentSelect" DisplayMemberPath="Name" SelectionChanged="CmbAgentSelect_SelectionChanged" Height="28" Cursor="Hand" />
                         </Grid>
 
                         <Border Background="{StaticResource BgDark}" CornerRadius="6" Padding="12" BorderBrush="{StaticResource BorderColor}" BorderThickness="1">
                             <StackPanel x:Name="AgentDetailsPanel" TextElement.FontSize="11" TextElement.FontFamily="Consolas">
-                                <TextBlock x:Name="TxtAgentCeiling" Text="Ceiling: SECRET // OPS" Foreground="#60a5fa" Margin="0,2" />
-                                <TextBlock x:Name="TxtAgentScopeMode" Text="Scope Mode: EvidenceOnly (Deterministic)" Foreground="#34d399" Margin="0,2" />
-                                <TextBlock x:Name="TxtAgentFloor" Text="Evidence Confidence Floor: 0.25" Foreground="#f59e0b" Margin="0,2" />
-                                <TextBlock x:Name="TxtAgentCollections" Text="Collections: [defense_specs_2026, radar_manuals]" Foreground="{StaticResource TextLight}" Margin="0,2" />
-                                <TextBlock x:Name="TxtAgentTools" Text="Allowed Tools: [math.calculate, files.search]" Foreground="#c084fc" Margin="0,2" />
-                                <TextBlock x:Name="TxtAgentTokenClamp" Text="Max Output Tokens: 512 (Enforced Clamp)" Foreground="{StaticResource TextMuted}" Margin="0,2" />
+                                <TextBlock x:Name="TxtAgentCeiling" Text="" Foreground="#60a5fa" Margin="0,2" />
+                                <TextBlock x:Name="TxtAgentScopeMode" Text="" Foreground="#34d399" Margin="0,2" />
+                                <TextBlock x:Name="TxtAgentFloor" Text="" Foreground="#f59e0b" Margin="0,2" />
+                                <TextBlock x:Name="TxtAgentCollections" Text="" Foreground="{StaticResource TextLight}" Margin="0,2" />
+                                <TextBlock x:Name="TxtAgentTools" Text="" Foreground="#c084fc" Margin="0,2" />
+                                <TextBlock x:Name="TxtAgentTokenClamp" Text="" Foreground="{StaticResource TextMuted}" Margin="0,2" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -60,18 +55,17 @@
 
                         <Border Background="{StaticResource BgDark}" CornerRadius="6" Padding="12" BorderBrush="{StaticResource BorderColor}" BorderThickness="1">
                             <StackPanel x:Name="ModelDetailsPanel" TextElement.FontSize="11" TextElement.FontFamily="Consolas">
-                                <TextBlock x:Name="TxtModelName" Text="Bound Model: defense-gpt-v1 (Native C#)" Foreground="#c084fc" FontWeight="Bold" Margin="0,2" />
-                                <TextBlock x:Name="TxtModelParams" Text="Parameters: 149,632 (2 Layers, 2 Heads, Dim 32)" Foreground="{StaticResource TextLight}" Margin="0,2" />
-                                <TextBlock x:Name="TxtModelDataset" Text="Dataset Provenance: defense_specs.jsonl (SHA-384 OK)" Foreground="#60a5fa" Margin="0,2" />
-                                <TextBlock x:Name="TxtModelLoss" Text="Final Converged Loss: 0.0381 (Trained in 107.2s)" Foreground="#34d399" Margin="0,2" />
-                                <TextBlock x:Name="TxtModelEncryption" Text="Encryption: AES-256-GCM Streaming Envelope (CLMS)" Foreground="#f59e0b" Margin="0,2" />
-                                <TextBlock x:Name="TxtModelApproval" Text="Two-Person Rule: Dual Signed by Lead &amp; Officer" Foreground="#38bdf8" Margin="0,2" />
+                                <TextBlock x:Name="TxtModelName" Text="" Foreground="#c084fc" FontWeight="Bold" Margin="0,2" />
+                                <TextBlock x:Name="TxtModelParams" Text="" Foreground="{StaticResource TextLight}" Margin="0,2" />
+                                <TextBlock x:Name="TxtModelDataset" Text="" Foreground="#60a5fa" Margin="0,2" />
+                                <TextBlock x:Name="TxtModelLoss" Text="" Foreground="#34d399" Margin="0,2" />
+                                <TextBlock x:Name="TxtModelEncryption" Text="" Foreground="#f59e0b" Margin="0,2" />
+                                <TextBlock x:Name="TxtModelApproval" Text="" Foreground="#38bdf8" Margin="0,2" />
                             </StackPanel>
                         </Border>
 
                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <Button Content="Inspect Weights Hex" Style="{StaticResource NavButton}" Click="BtnInspectHex_Click" Margin="0,0,8,0" />
-                            <Button Content="Verify AES Tag" Style="{StaticResource NavButton}" Click="BtnVerifyTag_Click" />
+                            <Button Content="Open audit log" Style="{StaticResource NavButton}" Click="BtnAudit_Click" ToolTip="Every evaluation is written to the hash-chained audit log" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -98,7 +92,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtPromptInput" Text="What fuel does the turbine generator require and what is the maintenance interval?"
+                        <TextBox x:Name="TxtPromptInput" Text=""
                                  Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" Padding="8" FontSize="12" VerticalContentAlignment="Center" Margin="0,0,10,0" />
                         <Button Grid.Column="1" Content="⚡ Run Live Evaluation" Click="BtnEvaluate_Click" Padding="16,8" />
                     </Grid>
@@ -144,13 +138,13 @@
                                 </Border>
                             </Grid>
 
-                            <TextBlock x:Name="TxtEvaluationOutput" Text="According to [1] Technical Manual TM-55-102 (CONFIDENTIAL), the generator turbine runs strictly on JP-8 fuel. Service intervals must not exceed 250 operating hours."
+                            <TextBlock x:Name="TxtEvaluationOutput" Text="Pick an agent, type a prompt and run an evaluation."
                                        Foreground="{StaticResource TextLight}" FontSize="12" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,10" />
 
                             <Border Background="#111827" CornerRadius="4" Padding="8" BorderBrush="#1f2937" BorderThickness="1">
                                 <StackPanel>
                                     <TextBlock Text="🔖 VERIFIED CITATIONS &amp; EVIDENCE SOURCES:" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4" />
-                                    <TextBlock x:Name="TxtCitationText" Text="[1] manuals/generator-manual.txt (Score: 0.94 · Classification: CONFIDENTIAL)"
+                                    <TextBlock x:Name="TxtCitationText" Text=""
                                                Foreground="#38bdf8" FontFamily="Consolas" FontSize="11" />
                                 </StackPanel>
                             </Border>

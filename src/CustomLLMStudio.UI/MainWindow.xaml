@@ -36,7 +36,7 @@
                 <!-- Clearance Level Center Badge -->
                 <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
                         Background="#312e81" CornerRadius="4" Padding="10,4" BorderBrush="#4338ca" BorderThickness="1">
-                    <TextBlock x:Name="TxtClearance" Text="CLEARANCE: TOP SECRET // NOFORN" Foreground="#c7d2fe" FontSize="11" FontWeight="Bold" />
+                    <TextBlock x:Name="TxtClearance" Text="SIGNED OUT" Foreground="#c7d2fe" FontSize="11" FontWeight="Bold" />
                 </Border>
 
                 <!-- Navigation Controls: Tutorial, Back, Home, Exit -->
@@ -55,6 +55,9 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="🏠 Home" />
                         </StackPanel>
+                    </Button>
+                    <Button x:Name="BtnSignOut" Style="{StaticResource NavButton}" Click="BtnSignOut_Click" Margin="0,0,8,0" ToolTip="Sign out and return to the sign-in screen">
+                        <TextBlock Text="⎋ Sign out" />
                     </Button>
                     <Button x:Name="BtnExit" Background="{StaticResource AccentRed}" Click="BtnExit_Click">
                         <TextBlock Text="✕ Exit" />
@@ -118,9 +121,9 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Orientation="Horizontal">
                     <Ellipse Width="8" Height="8" Fill="{StaticResource AccentGreen}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <TextBlock Text="Studio Engine Active | Egress: Air-Gapped (Loopback Only) | MAC: Bell-LaPadula Star-Property" Foreground="{StaticResource TextMuted}" FontSize="11" />
+                    <TextBlock x:Name="TxtStatusLeft" Text="Not connected" Foreground="{StaticResource TextMuted}" FontSize="11" />
                 </StackPanel>
-                <TextBlock Grid.Column="1" Text="AES-256-GCM Encrypted at Rest | SHA-384 Integrity Verified" Foreground="{StaticResource TextMuted}" FontSize="11" />
+                <TextBlock x:Name="TxtStatusRight" Grid.Column="1" Text="" Foreground="{StaticResource TextMuted}" FontSize="11" />
             </Grid>
         </Border>
     </Grid>

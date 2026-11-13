@@ -24,8 +24,8 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="🔒 AUDIT CHAIN INTEGRITY: 100% VERIFIED" FontSize="14" FontWeight="Bold" Foreground="#a7f3d0" />
-                        <TextBlock Text="All 1,420 events verified. Genesis block linked. Zero signature breaks detected." FontSize="12" Foreground="#6ee7b7" Margin="0,4,0,0" />
+                        <TextBlock x:Name="TxtBannerTitle" Text="🔒 AUDIT CHAIN: NOT CHECKED YET" FontSize="14" FontWeight="Bold" Foreground="#a7f3d0" />
+                        <TextBlock x:Name="TxtBannerDetail" Text="Press Verify to re-walk the hash chain." FontSize="12" Foreground="#6ee7b7" Margin="0,4,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                     <Button Grid.Column="1" Content="Re-Verify Cryptographic Hashes" Click="BtnVerify_Click" VerticalAlignment="Center" />
                 </Grid>

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.7.0] - 2026-11-14
+
+### Changed
+- **Windows desktop app now runs on live data.** Every screen used built-in demo data before; it is now a thin client of the Studio API:
+  - New sign-in window (server, email, password); sign out in the header; expired sessions return to sign-in.
+  - Dashboard, Agent Chat, Testing Ground, Models, Knowledge, Code Graph, Inbox and Audit all load from the API.
+  - Removed fake controls that did nothing real (LoRA attach/detach, simulated training run, hex-inspector and tag pop-ups); the guide text matches the real screens.
+  - Global error handling: API and unexpected errors show a message instead of crashing; closing the window asks for confirmation like Exit.
+- The desktop app no longer references the server-side Domain, Application and Infrastructure projects.
+
+### Added
+- `src/CustomLLMStudio.Client`: typed, dependency-free API client (sign-in, agents, chat, knowledge, uploads, audio, models, training, media models, inbox, audit, code symbols).
+- `GET /studio/code/symbols?q=` structured code-symbol search (clearance-filtered), used by the desktop Code Graph screen.
+- Integration test running the client against the real API (120 tests total).
+
+---
+
 ## [1.6.1] - 2026-11-14
 
 ### Changed (in-house and unrestricted only)

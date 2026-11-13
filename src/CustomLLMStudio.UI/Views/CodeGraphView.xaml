@@ -23,7 +23,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="TxtSymbolQuery" Text="Sensor" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" Padding="8" VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox x:Name="TxtSymbolQuery" Text="" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" Padding="8" VerticalContentAlignment="Center" Margin="0,0,8,0" />
                     <Button Grid.Column="1" Content="Search Code Symbols" Click="BtnSearch_Click" />
                 </Grid>
             </Border>
@@ -37,7 +37,7 @@
                             <GridView>
                                 <GridViewColumn Header="Symbol Name" Width="180" DisplayMemberBinding="{Binding Name}" />
                                 <GridViewColumn Header="Kind" Width="100" DisplayMemberBinding="{Binding Kind}" />
-                                <GridViewColumn Header="File Path" Width="280" DisplayMemberBinding="{Binding FilePath}" />
+                                <GridViewColumn Header="File" Width="280" DisplayMemberBinding="{Binding FilePath}" />
                                 <GridViewColumn Header="Line" Width="60" DisplayMemberBinding="{Binding Line}" />
                                 <GridViewColumn Header="Clearance" Width="120" DisplayMemberBinding="{Binding Clearance}" />
                             </GridView>

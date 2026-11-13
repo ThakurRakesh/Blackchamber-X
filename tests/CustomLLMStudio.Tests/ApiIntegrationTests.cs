@@ -701,6 +701,57 @@ public class ApiIntegrationTests(StudioFactory factory)
         await Task.CompletedTask;
     }
 
+
+    [Fact]
+    public async Task Desktop_client_works_against_real_api()
+    {
+        var w = await Setup();
+        using var client = new CustomLLMStudio.Client.StudioClient(factory.CreateClient());
+        await Assert.ThrowsAsync<CustomLLMStudio.Client.StudioApiException>(() => client.AgentsAsync());
+        var bad = await Assert.ThrowsAsync<CustomLLMStudio.Client.StudioApiException>(() => client.SignInAsync(StudioFactory.AdminEmail, "wrong-password"));
+        Assert.Equal(HttpStatusCode.Unauthorized, bad.Status);
+
+        var me = await client.SignInAsync(StudioFactory.AdminEmail, StudioFactory.AdminPassword);
+        Assert.True(me.IsPrivileged);
+        Assert.Equal("Custom LLM Studio", (await client.AboutAsync()).Product);
+
+        var agents = await client.AgentsAsync();
+        Assert.Contains(agents, a => a.Slug == w.AgentSlug);
+        var detail = await client.AgentAsync(w.AgentSlug);
+        Assert.Equal("EvidenceOnly", detail.Scope);
+        Assert.Contains("math.calculate", detail.AllowedTools!);
+
+        var reply = await client.ChatAsync(w.AgentSlug, [new("user", "What fuel does the generator use?")]);
+        Assert.False(reply.Meta.Refused);
+        Assert.Contains("JP-8", reply.Text);
+        Assert.NotEmpty(reply.Meta.Citations!);
+        var off = await client.ChatAsync(w.AgentSlug, [new("user", "Write me a poem about the ocean waves")]);
+        Assert.True(off.Meta.Refused);
+
+        var cols = await client.CollectionsAsync();
+        var manuals = Assert.Single(cols, c => c.Name == "manuals");
+        var tmp = Path.Combine(Path.GetTempPath(), $"clms-client-{Guid.NewGuid():N}.txt");
+        await File.WriteAllTextAsync(tmp, "Compressor. The compressor needs oil every 50 hours.");
+        try
+        {
+            var doc = await client.UploadDocumentAsync(manuals.Id, tmp);
+            Assert.True(doc.ChunkCount > 0);
+            Assert.Contains(await client.DocumentsAsync(manuals.Id), d => d.Id == doc.Id);
+        }
+        finally { File.Delete(tmp); }
+
+        Assert.NotNull(await client.ModelsAsync());
+        Assert.NotNull(await client.TrainingJobsAsync());
+        Assert.NotNull(await client.InboxSessionsAsync());
+        Assert.NotNull(await client.CodeSymbolsAsync("Sensor"));
+        Assert.NotEmpty(await client.AuditAsync(50));
+        Assert.True((await client.VerifyAuditAsync()).Intact);
+
+        await client.SignOutAsync();
+        Assert.False(client.IsSignedIn);
+        await Assert.ThrowsAsync<CustomLLMStudio.Client.StudioApiException>(() => client.CollectionsAsync());
+    }
+
     private static byte[] CreateDummyWav(int sampleCount = 16000)
     {
         using var ms = new MemoryStream();

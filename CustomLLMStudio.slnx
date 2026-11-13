@@ -3,6 +3,7 @@
     <Project Path="src/CustomLLMStudio.Api/CustomLLMStudio.Api.csproj" />
     <Project Path="src/CustomLLMStudio.Application/CustomLLMStudio.Application.csproj" />
     <Project Path="src/CustomLLMStudio.Cli/CustomLLMStudio.Cli.csproj" />
+    <Project Path="src/CustomLLMStudio.Client/CustomLLMStudio.Client.csproj" />
     <Project Path="src/CustomLLMStudio.Domain/CustomLLMStudio.Domain.csproj" />
     <Project Path="src/CustomLLMStudio.Infrastructure/CustomLLMStudio.Infrastructure.csproj" />
     <Project Path="src/CustomLLMStudio.UI/CustomLLMStudio.UI.csproj" />

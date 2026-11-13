@@ -10,8 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\CustomLLMStudio.Domain\CustomLLMStudio.Domain.csproj" />
-    <ProjectReference Include="..\CustomLLMStudio.Application\CustomLLMStudio.Application.csproj" />
-    <ProjectReference Include="..\CustomLLMStudio.Infrastructure\CustomLLMStudio.Infrastructure.csproj" />
+    <!-- The desktop app is a thin client: it talks to the Studio API and holds no data or keys itself. -->
+    <ProjectReference Include="..\CustomLLMStudio.Client\CustomLLMStudio.Client.csproj" />
   </ItemGroup>
 </Project>

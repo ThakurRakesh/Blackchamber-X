@@ -36,20 +36,24 @@
             <!-- Audio Ingestion Panel (openwhispr) -->
             <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,20">
                 <StackPanel>
-                    <TextBlock Text="SPEECH-TO-TEXT AUDIO INGESTION (OpenWhispr)" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,6" />
-                    <TextBlock Text="Upload audio files (.wav, .mp3, .m4a) to transcribe speech into timestamped knowledge chunks." Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,12" />
+                    <TextBlock Text="ADD TO THE SELECTED COLLECTION" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,6" />
+                    <TextBlock Text="Documents (.txt, .md, .pdf, .docx, .csv, .html) are indexed as they are. Audio (.wav, .mp3) is transcribed by the built-in whisper.cpp engine first." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtAudioPath" Text="comm-intercept-01.wav" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" Padding="8" VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                        <Button Grid.Column="1" Content="Transcribe &amp; Index Audio" Click="BtnTranscribe_Click" />
+                        <TextBox x:Name="TxtAudioPath" Text="" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" Padding="8" VerticalContentAlignment="Center" Margin="0,0,8,0" ToolTip="File to add" />
+                        <Button Grid.Column="1" Style="{StaticResource NavButton}" Content="Browse…" Click="BtnBrowse_Click" Margin="0,0,8,0" />
+                        <Button Grid.Column="2" Content="Add document" Click="BtnUpload_Click" Margin="0,0,8,0" />
+                        <Button Grid.Column="3" Content="Transcribe &amp; index audio" Click="BtnTranscribe_Click" />
                     </Grid>
 
                     <Border Background="{StaticResource BgDark}" CornerRadius="6" Padding="10">
-                        <TextBlock x:Name="TxtAudioResult" Text="[00:00:00 - 00:00:15] Audio transcript ready. No audio file currently loaded." Foreground="{StaticResource TextMuted}" FontFamily="Consolas" FontSize="12" />
+                        <TextBlock x:Name="TxtAudioResult" TextWrapping="Wrap" Text="Select a collection, choose a file, then add it." Foreground="{StaticResource TextMuted}" FontFamily="Consolas" FontSize="12" />
                     </Border>
                 </StackPanel>
             </Border>

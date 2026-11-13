@@ -13,47 +13,45 @@ public partial class ModelsView : UserControl
     {
         InitializeComponent();
         _mainWindow = mainWindow;
+        Loaded += async (_, _) => await LoadAsync();
+    }
 
-        ListModels.ItemsSource = new List<ModelItem>
+    private static string Size(long bytes) => bytes switch
+    {
+        <= 0 => "—",
+        >= 1L << 30 => $"{bytes / (double)(1L << 30):0.0} GB",
+        >= 1L << 20 => $"{bytes / (double)(1L << 20):0} MB",
+        _ => $"{bytes / 1024.0:0} KB"
+    };
+
+    private async Task LoadAsync()
+    {
+        var c = _mainWindow.Client;
+        await _mainWindow.RunAsync(async () =>
         {
-            new("gpt-scratch-v1", "Native C#", "149,632", "RESTRICTED", "0.038", "Valid"),
-            new("gpt-moe-4x", "Native MoE", "284,160", "CONFIDENTIAL", "0.041", "Valid"),
-            new("llama3-soup-tuned", "Soup/GGUF", "8,030,261,248", "SECRET", "N/A", "Promoted"),
-            new("claude-3-5-sonnet", "Anthropic", "Cloud API", "UNCLASSIFIED", "N/A", "Active")
-        };
+            ListModels.ItemsSource = (await c.ModelsAsync())
+                .Select(m => new ModelItem(m.Name, m.Runtime, Size(m.FileSizeBytes), m.Label, m.Format, m.Promoted ? "Promoted" : m.Status))
+                .ToList();
+        });
+        await _mainWindow.RunAsync(async () =>
+        {
+            var media = await c.MediaModelsAsync();
+            TxtMedia.Text = media.Installed.Count == 0
+                ? "No speech, voice or image model installed yet. An administrator installs them on the web console's Media models screen."
+                : string.Join("\n", media.Installed.Select(m => $"• {m.Name} ({m.Kind}, {Size(m.SizeBytes)})"));
+        });
+        await _mainWindow.RunAsync(async () =>
+        {
+            var health = await c.HealthAsync();
+            TxtRuntimes.Text = string.Join("\n", health.Runtimes.Select(r => $"• {r.Runtime}: {(r.Available ? "available" : "not available")}"));
+        });
+        await LoadJobsAsync();
     }
 
-    private void BtnAttachLora_Click(object sender, RoutedEventArgs e)
-    {
-        MessageBox.Show("LoRA adapter 'secops-v1-lora' successfully attached to active model forward graph.",
-            "LoRA Attached", MessageBoxButton.OK, MessageBoxImage.Information);
-    }
+    private async Task LoadJobsAsync()
+        => await _mainWindow.RunAsync(async () => ListJobs.ItemsSource = await _mainWindow.Client.TrainingJobsAsync());
 
-    private void BtnDetachLora_Click(object sender, RoutedEventArgs e)
-    {
-        MessageBox.Show("LoRA adapter detached. Base model weights restored to original baseline.",
-            "LoRA Detached", MessageBoxButton.OK, MessageBoxImage.Information);
-    }
-
-    private async void BtnStartTrain_Click(object sender, RoutedEventArgs e)
-    {
-        TxtTrainStatus.Text = "Training started on CPU (AdamW, byte-level BPE, autograd graph)...";
-        TrainProgress.Value = 10;
-        await Task.Delay(300);
-
-        TrainProgress.Value = 45;
-        TxtTrainStatus.Text = "Step 150/400 | loss: 0.812 | learning rate: 0.003";
-        await Task.Delay(300);
-
-        TrainProgress.Value = 85;
-        TxtTrainStatus.Text = "Step 320/400 | loss: 0.124 | gradient clip: 1.0";
-        await Task.Delay(300);
-
-        TrainProgress.Value = 100;
-        TxtTrainStatus.Text = "Training Complete! 400 steps finished | final loss: 0.038 | Encrypted to disk.";
-        MessageBox.Show("Scratch GPT model successfully trained and saved with AES-256-GCM encryption envelope.",
-            "Training Succeeded", MessageBoxButton.OK, MessageBoxImage.Information);
-    }
+    private async void BtnRefresh_Click(object sender, RoutedEventArgs e) => await LoadJobsAsync();
 
     private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("models");
 }

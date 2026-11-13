@@ -25,9 +25,9 @@
                             <GridView>
                                 <GridViewColumn Header="Name" Width="180" DisplayMemberBinding="{Binding Name}" />
                                 <GridViewColumn Header="Runtime" Width="100" DisplayMemberBinding="{Binding Runtime}" />
-                                <GridViewColumn Header="Parameters" Width="110" DisplayMemberBinding="{Binding Parameters}" />
+                                <GridViewColumn Header="Size" Width="110" DisplayMemberBinding="{Binding Parameters}" />
                                 <GridViewColumn Header="Classification" Width="110" DisplayMemberBinding="{Binding Classification}" />
-                                <GridViewColumn Header="Loss" Width="80" DisplayMemberBinding="{Binding Loss}" />
+                                <GridViewColumn Header="Format" Width="80" DisplayMemberBinding="{Binding Loss}" />
                                 <GridViewColumn Header="Status" Width="100" DisplayMemberBinding="{Binding Status}" />
                             </GridView>
                         </ListView.View>
@@ -35,60 +35,44 @@
                 </StackPanel>
             </Border>
 
-            <!-- MoE & LoRA Section -->
+            <!-- Built-in media engines + training jobs (live) -->
             <UniformGrid Columns="2" Margin="0,0,0,20">
-                <!-- MoE Controls -->
                 <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,10,0">
                     <StackPanel>
-                        <TextBlock Text="MIXTURE-OF-EXPERTS (MoE) STATUS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,8" />
-                        <TextBlock Text="• Active Architecture: 4 Experts per MLP block" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
-                        <TextBlock Text="• Routing Strategy: Top-2 Softmax Gating" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
-                        <TextBlock Text="• Offload Engine: MemoryMappedExpertStore (Active)" Foreground="{StaticResource AccentGreen}" FontSize="12" Margin="0,2" />
-                        <TextBlock Text="• Disk Paging: Low-RAM edge deployment mode enabled" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="0,2" />
+                        <TextBlock Text="BUILT-IN MEDIA ENGINES" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,8" />
+                        <TextBlock x:Name="TxtMedia" Text="Loading…" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
-
-                <!-- LoRA Adapter Controls -->
                 <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="10,0,0,0">
                     <StackPanel>
-                        <TextBlock Text="LoRA ADAPTER STATUS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,8" />
-                        <TextBlock Text="• Active Adapter: secops-v1-lora (Rank: 4, Alpha: 16.0)" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
-                        <TextBlock Text="• Target Layers: block.0.wqkv, block.0.wo, head" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <Button Content="Attach Adapter" Margin="0,0,8,0" Click="BtnAttachLora_Click" />
-                            <Button Content="Detach Adapter" Style="{StaticResource NavButton}" Click="BtnDetachLora_Click" />
-                        </StackPanel>
+                        <TextBlock Text="RUNTIMES" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,8" />
+                        <TextBlock x:Name="TxtRuntimes" Text="Loading…" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </UniformGrid>
 
-            <!-- Pure C# Scratch GPT Trainer -->
             <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="START FROM-SCRATCH GPT TRAINING JOB" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,8" />
-                    <TextBlock Text="Pure C# autograd AdamW trainer. Models encrypted with AES-256-GCM streaming envelope at rest." Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,12" />
-
-                    <Grid Margin="0,0,0,12">
+                    <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="120" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-
-                        <TextBlock Grid.Column="0" Text="Steps:" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Margin="0,0,8,0" />
-                        <TextBox Grid.Column="1" x:Name="TxtSteps" Text="400" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" Padding="4" VerticalAlignment="Center" Margin="0,0,16,0" />
-
-                        <TextBlock Grid.Column="2" Text="Learn Rate:" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Margin="0,0,8,0" />
-                        <TextBox Grid.Column="3" x:Name="TxtLr" Text="0.003" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" Padding="4" VerticalAlignment="Center" Margin="0,0,16,0" />
-
-                        <Button Grid.Column="5" Content="Start Scratch Training" Click="BtnStartTrain_Click" />
+                        <TextBlock Text="TRAINING JOBS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="⟳ Refresh" Style="{StaticResource NavButton}" Click="BtnRefresh_Click" />
                     </Grid>
-
-                    <ProgressBar x:Name="TrainProgress" Height="6" Value="0" Maximum="100" Margin="0,0,0,8" />
-                    <TextBlock x:Name="TxtTrainStatus" Text="Ready to train on approved dataset." Foreground="{StaticResource TextMuted}" FontSize="12" />
+                    <TextBlock Text="Jobs need a reviewed dataset and two-person approval, so they are started and approved in the web console. Progress shows here." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <ListView x:Name="ListJobs" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextLight}">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Output model" Width="180" DisplayMemberBinding="{Binding OutputModelName}" />
+                                <GridViewColumn Header="Method" Width="100" DisplayMemberBinding="{Binding Method}" />
+                                <GridViewColumn Header="Status" Width="120" DisplayMemberBinding="{Binding Status}" />
+                                <GridViewColumn Header="Final loss" Width="90" DisplayMemberBinding="{Binding FinalLoss}" />
+                                <GridViewColumn Header="Started (UTC)" Width="140" DisplayMemberBinding="{Binding StartedUtc}" />
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
                 </StackPanel>
             </Border>
         </StackPanel>

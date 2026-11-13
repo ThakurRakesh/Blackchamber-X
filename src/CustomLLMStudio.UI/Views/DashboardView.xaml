@@ -23,8 +23,8 @@
                 <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,12,0">
                     <StackPanel>
                         <TextBlock Text="🤖 ACTIVE AGENTS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
-                        <TextBlock Text="8 Scope-Locked" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
-                        <TextBlock Text="100% Contained &amp; Labeled" FontSize="11" Foreground="{StaticResource AccentGreen}" Margin="0,4,0,0" />
+                        <TextBlock x:Name="TxtAgents" Text="…" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
+                        <TextBlock x:Name="TxtAgentsSub" Text="" FontSize="11" Foreground="{StaticResource AccentGreen}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>
 
@@ -32,8 +32,8 @@
                 <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,12,0">
                     <StackPanel>
                         <TextBlock Text="🧠 MODELS &amp; RUNTIMES" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
-                        <TextBlock Text="Pure C# GPT / MoE" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
-                        <TextBlock Text="AES-256-GCM Encrypted" FontSize="11" Foreground="{StaticResource PrimaryBlue}" Margin="0,4,0,0" />
+                        <TextBlock x:Name="TxtModels" Text="…" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
+                        <TextBlock x:Name="TxtModelsSub" Text="" FontSize="11" Foreground="{StaticResource PrimaryBlue}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>
 
@@ -41,8 +41,8 @@
                 <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,12,0">
                     <StackPanel>
                         <TextBlock Text="📚 KNOWLEDGE COLLECTIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
-                        <TextBlock Text="Hybrid BM25 + Vector" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
-                        <TextBlock Text="OpenWhispr Audio Ingested" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" />
+                        <TextBlock x:Name="TxtCollections" Text="…" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
+                        <TextBlock x:Name="TxtCollectionsSub" Text="" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>
 
@@ -50,8 +50,8 @@
                 <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16">
                     <StackPanel>
                         <TextBlock Text="🔒 AUDIT INTEGRITY" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
-                        <TextBlock Text="Chain Verified" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentGreen}" Margin="0,6,0,0" />
-                        <TextBlock Text="Tamper-Evident SHA-384" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" />
+                        <TextBlock x:Name="TxtAudit" Text="…" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
+                        <TextBlock x:Name="TxtAuditSub" Text="" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>
             </UniformGrid>

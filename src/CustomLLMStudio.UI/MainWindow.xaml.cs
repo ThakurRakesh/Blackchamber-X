@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using CustomLLMStudio.Client;
 using CustomLLMStudio.UI.Views;
 
 namespace CustomLLMStudio.UI;
@@ -7,11 +9,61 @@ namespace CustomLLMStudio.UI;
 public partial class MainWindow : Window
 {
     private readonly Stack<UserControl> _history = new();
+    private bool _signingOut;
 
-    public MainWindow()
+    /// <summary>The signed-in API session every screen uses.</summary>
+    public StudioClient Client { get; }
+
+    public MainWindow(StudioClient client)
     {
         InitializeComponent();
+        Client = client;
+        var a = client.Account!;
+        TxtClearance.Text = $"{a.Email} · CLEARANCE: {a.Clearance.ToUpperInvariant()}";
+        TxtStatusLeft.Text = $"Connected to {client.BaseAddress}";
+        TxtStatusRight.Text = a.IsPrivileged ? $"{a.Type} (administrator)" : a.Type;
+        Closing += (_, e) =>
+        {
+            // the window never closes by itself: closing it means Exit (with confirmation) unless signing out
+            if (_signingOut) return;
+            e.Cancel = true;
+            BtnExit_Click(this, new RoutedEventArgs());
+        };
         NavigateTo(new DashboardView(this), isBackNav: true);
+    }
+
+    /// <summary>Runs an API call for a screen; errors are shown, never thrown. Returns false when it failed.</summary>
+    public async Task<bool> RunAsync(Func<Task> work)
+    {
+        try
+        {
+            Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+            await work();
+            return true;
+        }
+        catch (StudioApiException ex) when (ex.Status == System.Net.HttpStatusCode.Unauthorized)
+        {
+            MessageBox.Show(this, "Your session has ended. Please sign in again.", "Custom LLM Studio", MessageBoxButton.OK, MessageBoxImage.Information);
+            await SignOutAsync();
+            return false;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, App.Describe(ex), "Custom LLM Studio", MessageBoxButton.OK, ex is StudioApiException ? MessageBoxImage.Warning : MessageBoxImage.Error);
+            return false;
+        }
+        finally { Mouse.OverrideCursor = null; }
+    }
+
+    private async void BtnSignOut_Click(object sender, RoutedEventArgs e) => await SignOutAsync();
+
+    private async Task SignOutAsync()
+    {
+        try { await Client.SignOutAsync(); } catch (StudioApiException) { /* already signed out on the server */ }
+        Client.Dispose();
+        _signingOut = true;
+        Close();
+        ((App)System.Windows.Application.Current).ShowSignIn();
     }
 
     public void NavigateTo(UserControl view, bool isBackNav = false)
@@ -77,6 +129,7 @@ public partial class MainWindow : Window
 
         if (result == MessageBoxResult.Yes)
         {
+            _ = Client.SignOutAsync();
             System.Windows.Application.Current.Shutdown();
         }
     }

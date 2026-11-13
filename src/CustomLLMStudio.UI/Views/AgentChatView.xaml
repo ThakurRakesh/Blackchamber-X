@@ -23,19 +23,14 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Grid.Column="0" Text="SELECT AGENT:" Foreground="{StaticResource TextMuted}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <ComboBox Grid.Column="1" x:Name="CmbAgents" SelectedIndex="0" VerticalAlignment="Center" Height="28">
-                    <ComboBoxItem Content="secops-sentinel" />
-                    <ComboBoxItem Content="radar-ops" />
-                    <ComboBoxItem Content="generator-tech" />
-                    <ComboBoxItem Content="intel-analyst" />
-                </ComboBox>
+                <ComboBox Grid.Column="1" x:Name="CmbAgents" DisplayMemberPath="Name" VerticalAlignment="Center" Height="28" Cursor="Hand" SelectionChanged="CmbAgents_SelectionChanged" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                     <Border Background="#065f46" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                        <TextBlock Text="SCOPE: EvidenceOnly" Foreground="#a7f3d0" FontSize="11" FontWeight="Bold" />
+                        <TextBlock x:Name="TxtScope" Text="SCOPE: —" Foreground="#a7f3d0" FontSize="11" FontWeight="Bold" />
                     </Border>
                     <Border Background="#1e3a8a" CornerRadius="4" Padding="6,2">
-                        <TextBlock Text="CEILING: CONFIDENTIAL" Foreground="#bfdbfe" FontSize="11" FontWeight="Bold" />
+                        <TextBlock x:Name="TxtCeiling" Text="CEILING: —" Foreground="#bfdbfe" FontSize="11" FontWeight="Bold" />
                     </Border>
                 </StackPanel>
 

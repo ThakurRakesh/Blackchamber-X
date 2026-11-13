@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Typed HTTP client for the Studio API. Used by the Windows desktop app and covered by tests. No third-party dependencies. -->
+</Project>

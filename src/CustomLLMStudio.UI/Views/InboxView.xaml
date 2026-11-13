@@ -40,7 +40,7 @@
                     <TextBlock Text="EMBEDDABLE CHAT WIDGET INTEGRATION" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,8" />
                     <TextBlock Text="Add this script to any intranet or customer portal to embed the scope-contained agent chat:" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,8" />
                     <TextBox IsReadOnly="True" Background="{StaticResource BgDark}" Foreground="#38bdf8" FontFamily="Consolas" FontSize="12" Padding="10"
-                             Text="&lt;script src=&quot;http://localhost:5000/widget.js&quot; data-agent=&quot;secops-sentinel&quot; data-api-key=&quot;clms_live_...&quot;&gt;&lt;/script&gt;" />
+                             Text="&lt;script src=&quot;http://127.0.0.1:11435/widget.js&quot; data-agent=&quot;your-agent-slug&quot; data-api-key=&quot;clms_live_...&quot;&gt;&lt;/script&gt;" />
                 </StackPanel>
             </Border>
         </StackPanel>

@@ -326,6 +326,18 @@ public static class StudioEndpoints
         });
 
         // ---------------------------------------------------------------- audit
+        // ---------------------------------------------------------------- code graph (structured search for desktop / scripts)
+        g.MapGet("/code/symbols", async (HttpContext ctx, string? q, string? workspace, int? take, CustomLLMStudio.Infrastructure.Knowledge.CodebaseMemoryService code) =>
+        {
+            var p = ctx.Principal();
+            var syms = await code.SearchSymbolsAsync(q ?? string.Empty, p.Clearance, workspace, ctx.RequestAborted);
+            return Results.Json(syms.Take(Math.Clamp(take ?? 200, 1, 1000)).Select(s => new
+            {
+                s.Name, kind = s.Kind.ToString(), s.Language, s.WorkspaceName, s.RelativePath, s.StartLine, s.Signature,
+                classification = s.Classification.ToString()
+            }));
+        });
+
         g.MapGet("/audit", async (HttpContext ctx, StudioDbContext db, int? take) =>
         {
             var p = ctx.Principal();
