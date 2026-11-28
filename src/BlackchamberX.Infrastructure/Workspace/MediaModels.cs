@@ -25,7 +25,7 @@ public sealed record MediaModelEntry(
     long SizeBytes,
     bool IsArchive = false);
 
-public sealed record InstalledMediaModel(string Id, MediaModelKind Kind, string Name, string Language, string Directory, string MainFile, long SizeBytes, string Sha256, string Source, DateTime InstalledUtc);
+public sealed record InstalledMediaModel(string Id, MediaModelKind Kind, string Name, string Language, string Directory, string MainFile, long SizeBytes, string Sha256, string Source, DateTime InstalledUtc, bool Encrypted = false);
 
 public sealed record InstallProgress(string Id, string State, long BytesDone, long BytesTotal, string? Error, DateTime StartedUtc)
 {
@@ -78,7 +78,11 @@ public sealed class MediaModelManager
     private readonly ConcurrentDictionary<string, InstallProgress> _jobs = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _cancels = new(StringComparer.OrdinalIgnoreCase);
 
-    public MediaModelManager(StudioPaths paths, MediaOptions options, IHttpClientFactory http, IAuditSink audit, StudioKeyRing keys)
+    private readonly byte[] _fileKey;
+    private readonly ICryptoProvider _crypto;
+    private readonly ConcurrentDictionary<string, Lazy<Task<string>>> _plain = new(StringComparer.OrdinalIgnoreCase);
+
+    public MediaModelManager(StudioPaths paths, MediaOptions options, IHttpClientFactory http, IAuditSink audit, StudioKeyRing keys, ICryptoProvider? crypto = null)
     {
         _root = Path.GetFullPath(string.IsNullOrWhiteSpace(options.ModelDirectory) ? Path.Combine(paths.DataDirectory, "models", "media") : options.ModelDirectory);
         Directory.CreateDirectory(_root);
@@ -86,6 +90,8 @@ public sealed class MediaModelManager
         _http = http;
         _audit = audit;
         _macKey = keys.DeriveKey("media-model-manifest");
+        _fileKey = keys.DeriveKey("media-model-files");
+        _crypto = crypto ?? new AesGcmStreamingCrypto();
     }
 
     public string Root => _root;
@@ -101,11 +107,12 @@ public sealed class MediaModelManager
         public string Sha256 { get; set; } = "";
         public string Source { get; set; } = "";
         public DateTime InstalledUtc { get; set; }
+        public bool Encrypted { get; set; }
         public string Mac { get; set; } = "";
     }
 
     private string Mac(Manifest m)
-        => Convert.ToHexString(HMACSHA256.HashData(_macKey, Encoding.UTF8.GetBytes($"{m.Id}|{m.Kind}|{m.MainFile}|{m.SizeBytes}|{m.Sha256}|{m.Source}")));
+        => Convert.ToHexString(HMACSHA256.HashData(_macKey, Encoding.UTF8.GetBytes($"{m.Id}|{m.Kind}|{m.MainFile}|{m.SizeBytes}|{m.Sha256}|{m.Source}" + (m.Encrypted ? "|enc" : ""))));
 
     public IReadOnlyList<InstalledMediaModel> Installed()
     {
@@ -119,9 +126,17 @@ public sealed class MediaModelManager
                 var m = JsonSerializer.Deserialize<Manifest>(File.ReadAllText(mf));
                 if (m is null || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Mac(m)), Encoding.ASCII.GetBytes(m.Mac))) continue;
                 var main = Path.GetFullPath(Path.Combine(dir, m.MainFile));
-                if (!main.StartsWith(dir, StringComparison.Ordinal) || !File.Exists(main)) continue;
-                if (m.SizeBytes > 0 && new FileInfo(main).Length != m.SizeBytes && !m.Source.StartsWith("archive")) continue;   // swapped or truncated file
-                list.Add(new InstalledMediaModel(m.Id, m.Kind, m.Name, m.Language, dir, main, m.SizeBytes, m.Sha256, m.Source, m.InstalledUtc));
+                if (!main.StartsWith(dir, StringComparison.Ordinal)) continue;
+                if (m.Encrypted)
+                {
+                    if (!File.Exists(main + ".enc")) continue;      // the AES-GCM tags catch any change when it is decrypted
+                }
+                else
+                {
+                    if (!File.Exists(main)) continue;
+                    if (m.SizeBytes > 0 && new FileInfo(main).Length != m.SizeBytes && !m.Source.StartsWith("archive")) continue;   // swapped or truncated file
+                }
+                list.Add(new InstalledMediaModel(m.Id, m.Kind, m.Name, m.Language, dir, main, m.SizeBytes, m.Sha256, m.Source, m.InstalledUtc, m.Encrypted));
             }
             catch (JsonException) { }
             catch (IOException) { }
@@ -286,7 +301,7 @@ public sealed class MediaModelManager
     {
         if (!p.IsPrivileged) throw StudioException.Forbidden("only an administrator can remove models");
         var m = Installed().FirstOrDefault(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw StudioException.NotFound("model not installed");
-        MediaEngines.Evict(m.MainFile);
+        await ReleasePlainAsync(m);
         Directory.Delete(m.Directory, true);
         _jobs.TryRemove(id, out _);
         await _audit.WriteAsync("MediaModels", "Removed", "Success", $"model={id}", p.AccountId, organizationId: p.OrganizationId, ct: ct);
@@ -317,12 +332,82 @@ public sealed class MediaModelManager
             mainRel = Path.GetFileName(dest);
             size = new FileInfo(dest).Length;
         }
-        var manifest = new Manifest { Id = id, Kind = kind, Name = name, Language = language, MainFile = mainRel, SizeBytes = size, Sha256 = sha256, Source = source, InstalledUtc = DateTime.UtcNow };
+        // every model file is stored AES-256-GCM encrypted; engines get a private plain copy while loaded
+        if (_jobs.ContainsKey(id)) _jobs[id] = _jobs[id] with { State = "encrypting" };
+        foreach (var f in Directory.EnumerateFiles(work, "*", SearchOption.AllDirectories).ToList())
+        {
+            await using (var src = File.OpenRead(f))
+            await using (var dst = File.Create(f + ".enc"))
+                await _crypto.EncryptAsync(src, dst, _fileKey, ct);
+            Training.DatasetVault.Shred(f);
+        }
+        var manifest = new Manifest { Id = id, Kind = kind, Name = name, Language = language, MainFile = mainRel, SizeBytes = size, Sha256 = sha256, Source = source, InstalledUtc = DateTime.UtcNow, Encrypted = true };
         manifest.Mac = Mac(manifest);
         await File.WriteAllTextAsync(Path.Combine(work, ManifestName), JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }), ct);
-        if (Directory.Exists(target)) { MediaEngines.Evict(Path.Combine(target, mainRel)); Directory.Delete(target, true); }
+        if (Directory.Exists(target))
+        {
+            if (Installed().FirstOrDefault(x => x.Id == id) is { } old) await ReleasePlainAsync(old);
+            Directory.Delete(target, true);
+        }
         Directory.Move(work, target);
-        return new InstalledMediaModel(id, kind, name, language, target, Path.Combine(target, mainRel), size, sha256, source, manifest.InstalledUtc);
+        return new InstalledMediaModel(id, kind, name, language, target, Path.Combine(target, mainRel), size, sha256, source, manifest.InstalledUtc, true);
+    }
+
+    /// <summary>
+    /// Path of a usable (plain) main file for the engines. Encrypted models are decrypted once into a
+    /// private temp folder (owner-only on Unix) and reused while loaded; removing the model or
+    /// <see cref="ReleaseAllPlain"/> at shutdown wipes it.
+    /// </summary>
+    public Task<string> PlainMainFileAsync(InstalledMediaModel m, CancellationToken ct = default)
+    {
+        if (!m.Encrypted) return Task.FromResult(m.MainFile);
+        var lazy = _plain.GetOrAdd(m.Id, _ => new Lazy<Task<string>>(async () =>
+        {
+            var dir = Training.DatasetVault.PrivateTempDirectory();
+            foreach (var enc in Directory.EnumerateFiles(m.Directory, "*.enc", SearchOption.AllDirectories))
+            {
+                var rel = Path.GetRelativePath(m.Directory, enc)[..^4];
+                var dest = Path.Combine(dir, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                await using var src = File.OpenRead(enc);
+                await using var dst = File.Create(dest);
+                await _crypto.DecryptAsync(src, dst, _fileKey, CancellationToken.None);
+            }
+            return Path.Combine(dir, Path.GetRelativePath(m.Directory, m.MainFile));
+        }));
+        try { return lazy.Value.WaitAsync(ct); }
+        catch { _plain.TryRemove(m.Id, out _); throw; }
+    }
+
+    private async Task ReleasePlainAsync(InstalledMediaModel m)
+    {
+        if (!_plain.TryRemove(m.Id, out var lazy) || !lazy.IsValueCreated) { MediaEngines.Evict(m.MainFile); return; }
+        string plainMain;
+        try { plainMain = await lazy.Value; }
+        catch (Exception) { return; }
+        MediaEngines.Evict(plainMain);
+        WipeTempTree(plainMain);
+    }
+
+    /// <summary>Wipes every decrypted model copy (call on shutdown).</summary>
+    public void ReleaseAllPlain()
+    {
+        foreach (var id in _plain.Keys.ToList())
+            if (_plain.TryRemove(id, out var lazy) && lazy.IsValueCreated && lazy.Value.IsCompletedSuccessfully)
+            {
+                MediaEngines.Evict(lazy.Value.Result);
+                WipeTempTree(lazy.Value.Result);
+            }
+    }
+
+    private static void WipeTempTree(string fileInside)
+    {
+        var tmpRoot = Path.GetFullPath(Path.GetTempPath());
+        var dir = Path.GetDirectoryName(fileInside)!;
+        while (Path.GetDirectoryName(dir) is { } parent && Path.GetFullPath(parent).TrimEnd(Path.DirectorySeparatorChar) != tmpRoot.TrimEnd(Path.DirectorySeparatorChar)) dir = parent;
+        if (!Path.GetFileName(dir).StartsWith("bcx-")) return;
+        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)) Training.DatasetVault.Shred(f);
+        try { Directory.Delete(dir, true); } catch (IOException) { }
     }
 
     /// <summary>Extracts a .tar.bz2 with path-traversal, link and size guards.</summary>

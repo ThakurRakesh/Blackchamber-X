@@ -7,9 +7,11 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
-    <PackageReference Include="Microsoft.Data.Sqlite" />
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" />
+    <!-- SQLCipher: every SQLite database is AES-256 encrypted (BSD-3 SQLCipher via SQLitePCLRaw, Apache-2.0) -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlcipher" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
     <PackageReference Include="YamlDotNet" />
     <!-- in-process media engines: whisper.cpp, Piper (sherpa-onnx), stable-diffusion.cpp -->
     <PackageReference Include="Whisper.net" />

@@ -52,12 +52,15 @@ public sealed class TrainingService
     private readonly StudioPaths _paths;
     private readonly TrainingQueue _queue;
 
-    public TrainingService(StudioDbContext db, IAuditSink audit, StudioPaths paths, TrainingQueue queue)
+    private readonly DatasetVault? _vault;
+
+    public TrainingService(StudioDbContext db, IAuditSink audit, StudioPaths paths, TrainingQueue queue, DatasetVault? vault = null)
     {
         _db = db;
         _audit = audit;
         _paths = paths;
         _queue = queue;
+        _vault = vault;
     }
 
     public async Task<TrainingDataset> UploadDatasetAsync(StudioPrincipal caller, string name, string fileName, Stream content,
@@ -78,16 +81,31 @@ public sealed class TrainingService
             Classification = label.Level,
             Compartments = label.Compartments.ToList()
         };
-        ds.FilePath = Path.GetFullPath(Path.Combine(_paths.Datasets, ds.Id + ext));
-        await using (var fs = File.Create(ds.FilePath)) await content.CopyToAsync(fs, ct);
-
-        try { ds.RecordCount = DatasetReader.Count(ds.FilePath); }
-        catch (InvalidDataException ex)
+        // validated in a private temp folder, then stored AES-256-GCM encrypted (never left plain on disk)
+        var workDir = DatasetVault.PrivateTempDirectory();
+        var plain = Path.Combine(workDir, "upload" + ext);
+        try
         {
-            File.Delete(ds.FilePath);
-            throw StudioException.BadRequest(ex.Message);
+            await using (var fs = File.Create(plain)) await content.CopyToAsync(fs, ct);
+            try { ds.RecordCount = DatasetReader.Count(plain); }
+            catch (InvalidDataException ex) { throw StudioException.BadRequest(ex.Message); }
+            ds.ContentSha384 = await FileHash.Sha384Async(plain, ct);
+            if (_vault is not null)
+            {
+                ds.FilePath = Path.GetFullPath(Path.Combine(_paths.Datasets, ds.Id + ext + ".enc"));
+                await _vault.SealAsync(plain, ds.FilePath, ct);
+            }
+            else
+            {
+                ds.FilePath = Path.GetFullPath(Path.Combine(_paths.Datasets, ds.Id + ext));
+                File.Copy(plain, ds.FilePath);
+            }
         }
-        ds.ContentSha384 = await FileHash.Sha384Async(ds.FilePath, ct);
+        finally
+        {
+            DatasetVault.Shred(plain);
+            try { Directory.Delete(workDir, true); } catch (IOException) { }
+        }
         _db.Datasets.Add(ds);
         _db.Approvals.Add(new Approval { OrganizationId = caller.OrganizationId, SubjectType = "DatasetUpload", SubjectId = ds.Id, RequestedByAccountId = caller.AccountId });
         await _db.SaveChangesAsync(ct);
@@ -260,9 +278,13 @@ public sealed class TrainingWorker : BackgroundService
         var job = await db.TrainingJobs.FirstOrDefaultAsync(j => j.Id == jobId, ct);
         if (job is null || job.Status is not (TrainingStatus.Pending or TrainingStatus.Running)) return;
         var ds = await db.Datasets.FirstAsync(d => d.Id == job.DatasetId, ct);
+        var vault = sp.GetService<DatasetVault>();
+        var storedPath = ds.FilePath;
+        var ext = Path.GetExtension(storedPath.EndsWith(".enc") ? storedPath[..^4] : storedPath);
+        await using var plainCopy = vault is not null ? await vault.OpenPlainAsync(storedPath, ext, ct) : new DatasetVault.PlainCopy(storedPath, false);
 
         // integrity: the dataset file must still be exactly what the reviewer approved
-        if (await FileHash.Sha384Async(ds.FilePath, ct) != ds.ContentSha384)
+        if (await FileHash.Sha384Async(plainCopy.Path, ct) != ds.ContentSha384)
         {
             job.Status = TrainingStatus.Failed;
             job.Log = "dataset file changed after review (hash mismatch)";
@@ -290,7 +312,10 @@ public sealed class TrainingWorker : BackgroundService
         try
         {
             if (backend is null) throw new InvalidOperationException($"no training backend supports {job.Method}");
-            var output = await backend.RunAsync(job, ds, baseRef, Path.Combine(paths.Training, job.Id), progress, ct);
+            TrainingOutput output;
+            ds.FilePath = plainCopy.Path;        // trainers read the short-lived plain copy
+            try { output = await backend.RunAsync(job, ds, baseRef, Path.Combine(paths.Training, job.Id), progress, ct); }
+            finally { ds.FilePath = storedPath; }
 
             var artifact = new ModelArtifact
             {

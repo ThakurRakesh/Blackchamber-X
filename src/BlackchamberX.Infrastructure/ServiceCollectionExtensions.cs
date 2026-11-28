@@ -73,14 +73,21 @@ public static class ServiceCollectionExtensions
         Bind<BotProtectionOptions>("BotProtection");
         _ = egress; _ = ollama;
 
-        var dbPath = builderOptions.DatabasePath ?? Path.Combine(paths.DataDirectory, "studio.db");
-        services.AddDbContext<StudioDbContext>(o => o.UseSqlite($"Data Source={dbPath}"));
-        var workspaceDbPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath))!, "workspace.db");
-        services.AddDbContext<WorkspaceDbContext>(o => o.UseSqlite($"Data Source={workspaceDbPath}"));
-
-        // security primitives
+        // security primitives: the master key comes first because every database is encrypted with it
         var keyRing = builderOptions.KeyRing ?? StudioKeyRing.LoadOrCreate(Path.Combine(paths.DataDirectory, "keys", "master.key"));
         services.AddSingleton(keyRing);
+        services.AddSingleton<CryptoSettingsStore>();
+        services.AddSingleton<DatasetVault>();
+
+        // SQLCipher (AES-256) databases; plain databases from older versions are converted on start
+        var dbPath = builderOptions.DatabasePath ?? Path.Combine(paths.DataDirectory, "studio.db");
+        var workspaceDbPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath))!, "workspace.db");
+        var studioKey = EncryptedSqlite.KeyHex(keyRing, "studio");
+        var workspaceKey = EncryptedSqlite.KeyHex(keyRing, "workspace");
+        EncryptedSqlite.EnsureEncrypted(dbPath, studioKey);
+        EncryptedSqlite.EnsureEncrypted(workspaceDbPath, workspaceKey);
+        services.AddDbContext<StudioDbContext>(o => o.UseSqlite(EncryptedSqlite.ConnectionString(dbPath)).AddInterceptors(new SqlCipherKeyInterceptor(studioKey)));
+        services.AddDbContext<WorkspaceDbContext>(o => o.UseSqlite(EncryptedSqlite.ConnectionString(workspaceDbPath)).AddInterceptors(new SqlCipherKeyInterceptor(workspaceKey)));
         services.AddSingleton<ICryptoProvider, AesGcmStreamingCrypto>();
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
