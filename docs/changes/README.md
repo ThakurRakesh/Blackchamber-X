@@ -5,6 +5,7 @@ The user-facing summary stays in [CHANGELOG.md](../../CHANGELOG.md).
 
 | Date | Entry | Commit |
 | :--- | :--- | :--- |
+| 2026-11-28 | [Hand-off: work in progress and next steps](HANDOFF-blackchamber-x.md) | branch `blackchamber-x` |
 | 2026-11-28 | [Rename to Blackchamber-X](2026-11-28-01-rename-blackchamber-x.md) | see entry |
 
 Earlier history (before this folder existed) is in `git log` and CHANGELOG.md, versions 1.0 to 1.7.0.
