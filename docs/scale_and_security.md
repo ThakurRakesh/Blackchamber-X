@@ -1,13 +1,13 @@
 # Scale and Security Architecture
 
-**Custom LLM Studio** — *offline, scope-locked AI*  
+**Blackchamber-X** — *offline, scope-locked AI*  
 Copyright (c) 2026 Rakesh Kumar <rakkarajput@gmail.com>. All rights reserved.
 
 ---
 
 ## Part 1: Design for Scale (Target: 10M+ Users)
 
-Custom LLM Studio is architected as a cloud-native, horizontally scalable system capable of serving large enterprise and defense user bases while maintaining air-gapped isolation when required.
+Blackchamber-X is architected as a cloud-native, horizontally scalable system capable of serving large enterprise and defense user bases while maintaining air-gapped isolation when required.
 
 ### 1.1 Scalable Topology Overview
 
@@ -102,7 +102,7 @@ To maintain rigorous transparency, the table below documents what is actively ve
 
 ## Part 2: Military Software Security Specification
 
-Custom LLM Studio is designed for defense, intelligence, and high-security enterprise deployments where compromise of classified data or unauthorized escalation cannot be tolerated.
+Blackchamber-X is designed for defense, intelligence, and high-security enterprise deployments where compromise of classified data or unauthorized escalation cannot be tolerated.
 
 ### 2.1 Cryptographic Standards
 

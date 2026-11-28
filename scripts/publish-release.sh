@@ -8,12 +8,12 @@
 set -euo pipefail
 KEY="${1:?usage: publish-release.sh <private-key.pem> [output-dir]}"
 OUT="${2:-publish/api}"
-dotnet publish src/CustomLLMStudio.Api -c Release -o "$OUT" -p:DebugType=none -p:DebugSymbols=false
+dotnet publish src/BlackchamberX.Api -c Release -o "$OUT" -p:DebugType=none -p:DebugSymbols=false
 if command -v obfuscar.console >/dev/null 2>&1 && [ -f scripts/obfuscar.xml ]; then
-  echo "obfuscating CustomLLMStudio.* assemblies"
+  echo "obfuscating BlackchamberX.* assemblies"
   (cd "$OUT" && obfuscar.console ../../scripts/obfuscar.xml && cp -f Obfuscated/*.dll . && rm -rf Obfuscated)
 else
   echo "Obfuscar not installed (dotnet tool install -g Obfuscar.GlobalTool); skipping obfuscation"
 fi
-dotnet run --project src/CustomLLMStudio.Cli -c Release -- integrity sign "$OUT" "$KEY"
+dotnet run --project src/BlackchamberX.Cli -c Release -- integrity sign "$OUT" "$KEY"
 echo "signed release in $OUT"

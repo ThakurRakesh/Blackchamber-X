@@ -1,6 +1,6 @@
 # Claude Desktop & Claude Code Integration
 
-Custom LLM Studio integrates with Anthropic Claude Desktop and Claude Code using the **Model Context Protocol (MCP)** and the Anthropic Messages API.
+Blackchamber-X integrates with Anthropic Claude Desktop and Claude Code using the **Model Context Protocol (MCP)** and the Anthropic Messages API.
 
 ---
 
@@ -50,17 +50,17 @@ Edit your Claude Desktop configuration file:
 - **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`
 - **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
 
-Add the `custom-llm-studio` server entry:
+Add the `blackchamber-x` server entry:
 
 ```json
 {
   "mcpServers": {
-    "custom-llm-studio": {
+    "blackchamber-x": {
       "command": "dotnet",
       "args": [
         "run",
         "--project",
-        "D:\\Official\\CustomAIAgentPlateform\\src\\CustomLLMStudio.Cli",
+        "D:\\Official\\CustomAIAgentPlateform\\src\\BlackchamberX.Cli",
         "--",
         "mcp",
         "--url",
@@ -79,11 +79,11 @@ Restart Claude Desktop. You will see the hammer/tools icon indicating that `list
 
 ## 4. Claude Code Configuration
 
-To use Custom LLM Studio tools with Claude Code in your terminal:
+To use Blackchamber-X tools with Claude Code in your terminal:
 
 ```bash
 # Add the MCP server to Claude Code
-claude mcp add custom-llm-studio dotnet -- run --project D:\Official\CustomAIAgentPlateform\src\CustomLLMStudio.Cli -- mcp --key clms_YOUR_API_KEY_HERE
+claude mcp add blackchamber-x dotnet -- run --project D:\Official\CustomAIAgentPlateform\src\BlackchamberX.Cli -- mcp --key clms_YOUR_API_KEY_HERE
 
 # Verify connected MCP servers
 claude mcp list

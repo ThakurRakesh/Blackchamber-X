@@ -1,5 +1,5 @@
-# Custom LLM Studio
-> **Custom LLM Studio** — *offline, scope-locked AI*
+# Blackchamber-X
+> **Blackchamber-X** — *offline, scope-locked AI*
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-purple.svg)](https://dotnet.microsoft.com/)
 [![Security](https://img.shields.io/badge/Security-Mandatory%20Access%20Control%20%28Bell--LaPadula%29-green.svg)]()
 [![Air-Gapped](https://img.shields.io/badge/Mode-Air--Gapped%20Offline-blue.svg)]()
@@ -32,21 +32,21 @@ An offline-first, high-assurance LLM studio and governed AI agent platform engin
 
 ## Interactive Video Presentations & Visual Demos
 
-Custom LLM Studio includes two full interactive video presentation applications featuring **video playback controls, synchronized closed captions, browser voice narration (Web Speech API), scrubber timelines, chapter navigation, and live execution simulators**:
+Blackchamber-X includes two full interactive video presentation applications featuring **video playback controls, synchronized closed captions, browser voice narration (Web Speech API), scrubber timelines, chapter navigation, and live execution simulators**:
 
 ### Video 1: Master Architecture & Multi-Domain Governance Walkthrough
 *Covers the 7-project Clean Architecture, Mandatory Access Control (Bell-LaPadula), the 7-stage guardrail pipeline, live in-scope queries, and adversarial attack containment.*
 
-[![Custom LLM Studio Architecture Video](docs/images/video_preview_overview.svg)](docs/videos/custom_llm_studio_overview.html)
-> 🎬 **Watch the Interactive Video:** Open [`docs/videos/custom_llm_studio_overview.html`](docs/videos/custom_llm_studio_overview.html) in your browser.
+[![Blackchamber-X Architecture Video](docs/images/video_preview_overview.svg)](docs/videos/blackchamber_x_overview.html)
+> 🎬 **Watch the Interactive Video:** Open [`docs/videos/blackchamber_x_overview.html`](docs/videos/blackchamber_x_overview.html) in your browser.
 
 ---
 
 ### Video 2: From-Scratch Training & Scope-Locked Agent Factory Masterclass
 *Deep-dive into pure C# .NET 10 GPT model training, autograd backpropagation, empirical loss convergence ($4.812 \to 0.0381$), parameter counting (149,632 params), AES-256-GCM encryption at rest, and the 18-case red-team agent suite.*
 
-[![From Scratch Training & Agent Factory Video](docs/images/video_preview_training.svg)](docs/videos/custom_llm_studio_training_and_agent.html)
-> 🎬 **Watch the Interactive Video:** Open [`docs/videos/custom_llm_studio_training_and_agent.html`](docs/videos/custom_llm_studio_training_and_agent.html) in your browser.
+[![From Scratch Training & Agent Factory Video](docs/images/video_preview_training.svg)](docs/videos/blackchamber_x_training_and_agent.html)
+> 🎬 **Watch the Interactive Video:** Open [`docs/videos/blackchamber_x_training_and_agent.html`](docs/videos/blackchamber_x_training_and_agent.html) in your browser.
 
 ---
 
@@ -66,7 +66,7 @@ Demonstrating real mathematical convergence on CPU with random weight initializa
 
 ## Multi-Domain Enterprise Governance Matrix
 
-Custom LLM Studio provides universal governance across critical industries:
+Blackchamber-X provides universal governance across critical industries:
 
 | Sector | Regulatory Standard | Security Label | Scope & Refusal Rule | Catastrophe Prevented |
 | :--- | :--- | :--- | :--- | :--- |
@@ -96,27 +96,27 @@ Custom LLM Studio provides universal governance across critical industries:
 
 ## Startup UI Projects & Running the Studio
 
-Custom LLM Studio provides two dedicated UI experiences:
-1. **Desktop Native Application (`src/CustomLLMStudio.UI`)**:
+Blackchamber-X provides two dedicated UI experiences:
+1. **Desktop Native Application (`src/BlackchamberX.UI`)**:
    - Native Windows (WPF, .NET 10) **thin client for the Studio API**. It holds no data or keys: it signs in to a running Studio server and every screen shows live data.
-   - **Sign-in window**: server address, email, password. The server and email are remembered in `%AppData%\CustomLLMStudio\desktop.json`; the password never is, and the session token stays in memory.
+   - **Sign-in window**: server address, email, password. The server and email are remembered in `%AppData%\BlackchamberX\desktop.json`; the password never is, and the session token stays in memory.
    - **Screens** (all live): Dashboard counts and audit check, Agent Chat (real answers with sources and labels), Testing Ground (runs prompts through the real guardrails), Models (registered models, built-in media engines, runtimes, training jobs), Knowledge (collections, add documents, transcribe audio), Code Graph (symbol search), Inbox (widget sessions), Audit (event log and chain verification).
    - Errors are shown as messages and never crash the app; an expired session returns you to sign-in. **Sign out** is in the header.
    - Every screen has `◀ Back` and `🏠 Home`; `✕ Exit` asks for confirmation, and closing the window goes through the same confirmation.
    - Pointer hand cursor on all interactive elements.
-   - Talks to the API through `src/CustomLLMStudio.Client` (typed client, covered by an integration test against the real API).
+   - Talks to the API through `src/BlackchamberX.Client` (typed client, covered by an integration test against the real API).
    - Run (Windows), with the API running:
      ```bash
-     dotnet run --project src/CustomLLMStudio.Api      # terminal 1
-     dotnet run --project src/CustomLLMStudio.UI       # terminal 2, then sign in
+     dotnet run --project src/BlackchamberX.Api      # terminal 1
+     dotnet run --project src/BlackchamberX.UI       # terminal 2, then sign in
      ```
 
-2. **Web API & Web Console (`src/CustomLLMStudio.Api`)**:
-   - High-throughput ASP.NET Core API server hosting the static SPA Web Console (`src/CustomLLMStudio.Api/wwwroot/`).
+2. **Web API & Web Console (`src/BlackchamberX.Api`)**:
+   - High-throughput ASP.NET Core API server hosting the static SPA Web Console (`src/BlackchamberX.Api/wwwroot/`).
    - Embeddable multi-session chat widget (`wwwroot/widget.js`).
    - Run directly:
      ```bash
-     dotnet run --project src/CustomLLMStudio.Api
+     dotnet run --project src/BlackchamberX.Api
      ```
      Access at `http://127.0.0.1:11435`.
 
@@ -129,7 +129,7 @@ The studio features a responsive web console with persistent navigation (`← Ba
 ### 1. Sign In Screen (`/studio/auth/login`)
 ```text
 +-----------------------------------------------------------------------------------+
-| 🛡 Custom LLM Studio   offline, scope-locked AI                                      |
+| 🛡 Blackchamber-X   offline, scope-locked AI                                      |
 |                                                     [← Back] [🏠 Home] [Exit]     |
 +-----------------------------------------------------------------------------------+
 |                                                                                   |
@@ -146,14 +146,14 @@ The studio features a responsive web console with persistent navigation (`← Ba
 |                   +---------------------------------------+                       |
 |                                                                                   |
 +-----------------------------------------------------------------------------------+
-| Custom LLM Studio · offline, scope-locked agents · © 2026 Rakesh Kumar            |
+| Blackchamber-X · offline, scope-locked agents · © 2026 Rakesh Kumar            |
 +-----------------------------------------------------------------------------------+
 ```
 
 ### 2. Main Studio Dashboard
 ```text
 +-----------------------------------------------------------------------------------+
-| 🛡 Custom LLM Studio   offline, scope-locked AI                                      |
+| 🛡 Blackchamber-X   offline, scope-locked AI                                      |
 |  rakkarajput@gmail.com (TOP SECRET//ALPHA)          [← Back] [🏠 Home] [Exit]     |
 +-----------------------------------------------------------------------------------+
 | *** SESSION CLEARANCE: TOP SECRET//ALPHA ***                                      |
@@ -178,7 +178,7 @@ The studio features a responsive web console with persistent navigation (`← Ba
 ### 3. Governed Chat Screen (`/studio/chat`)
 ```text
 +-----------------------------------------------------------------------------------+
-| 🛡 Custom LLM Studio                                 [← Back] [🏠 Home] [Exit]     |
+| 🛡 Blackchamber-X                                 [← Back] [🏠 Home] [Exit]     |
 +-----------------------------------------------------------------------------------+
 | [Maintenance Bot]  Ceiling: SECRET · Mode: EvidenceOnly · Runtime: native-gpt     |
 +-----------------------------------------------------------------------------------+
@@ -313,16 +313,16 @@ export CLMS_CONFIG_KEY="0123456789abcdef0123456789abcdef0123456789abcdef01234567
 ```bash
 # Clone the repository
 git clone https://github.com/ThakurRakesh/customLLMStudio.git
-cd customLLMStudio
+cd customLLMStudio   # folder keeps the repo name
 
 # Build the solution
-dotnet build CustomLLMStudio.slnx -m:1 /nr:false
+dotnet build BlackchamberX.slnx -m:1 /nr:false
 
 # Run all unit, security, and integration tests
-dotnet test tests/CustomLLMStudio.Tests/CustomLLMStudio.Tests.csproj
+dotnet test tests/BlackchamberX.Tests/BlackchamberX.Tests.csproj
 
 # Start the Studio API & Web Console
-dotnet run --project src/CustomLLMStudio.Api
+dotnet run --project src/BlackchamberX.Api
 ```
 
 Open your browser at `http://localhost:5000` to access the console. Default superadmin: `rakkarajput@gmail.com`.
@@ -330,10 +330,10 @@ Open your browser at `http://localhost:5000` to access the console. Default supe
 ### 3. Command Line Interface (`clms`)
 ```bash
 # Check studio integrity and status
-dotnet run --project src/CustomLLMStudio.Cli -- status
+dotnet run --project src/BlackchamberX.Cli -- status
 
 # Run MCP server over stdio for Claude Desktop / Claude Code
-dotnet run --project src/CustomLLMStudio.Cli -- mcp --api-key <YOUR_STUDIO_API_KEY>
+dotnet run --project src/BlackchamberX.Cli -- mcp --api-key <YOUR_STUDIO_API_KEY>
 ```
 
 ---
@@ -383,7 +383,7 @@ At startup, `IntegrityGuard` verifies SHA-256 hashes against a signed `manifest.
 - **Scanner blocking**: known attack-tool user agents (sqlmap, nikto, nuclei, masscan…) get HTTP 403.
 - **Honeypots**: probing paths such as `/wp-login.php` or `/.env` put the IP in a 15-minute penalty box.
 - **Per-IP rate limits** in three tiers: everything (1200/min), sign-in and account routes (20/min), public booking and share links (30/min). Over the limit returns HTTP 429 with `Retry-After`.
-- **Proof-of-work** (optional, `RequireProofOfWork: true`): sign-in and bookings need an `X-CLMS-PoW` header solving an HMAC-signed, single-use SHA-256 challenge from `GET /studio/bot/challenge`. The web console solves it automatically, so people never see it. Bots pay CPU for every attempt.
+- **Proof-of-work** (optional, `RequireProofOfWork: true`): sign-in and bookings need an `X-BCX-PoW` header solving an HMAC-signed, single-use SHA-256 challenge from `GET /studio/bot/challenge`. The web console solves it automatically, so people never see it. Bots pay CPU for every attempt.
 
 ### 5. Media Encryption & Signed Share Links
 Recordings, speech and generated images are stored AES-256-GCM encrypted through `IArtifactStorage` (local disk or Azure Blob Storage). Share links are `assetId.expiry.HMAC-SHA384` tokens derived from the studio master key: they can't be forged or extended, and they stop working when they expire.
@@ -453,18 +453,18 @@ curl -X POST http://localhost:5000/v1/messages \
 
 ### 4. Model Context Protocol (MCP) Server
 
-Custom LLM Studio exposes an official MCP server at `/mcp` (Streamable HTTP) and via CLI stdio mode (`clms mcp`).
+Blackchamber-X exposes an official MCP server at `/mcp` (Streamable HTTP) and via CLI stdio mode (`clms mcp`).
 
 #### Claude Desktop Configuration (`claude_desktop_config.json`)
 ```json
 {
   "mcpServers": {
-    "custom-llm-studio": {
+    "blackchamber-x": {
       "command": "dotnet",
       "args": [
         "run",
         "--project",
-        "D:\\Official\\CustomAIAgentPlateform\\src\\CustomLLMStudio.Cli",
+        "D:\\Official\\CustomAIAgentPlateform\\src\\BlackchamberX.Cli",
         "--",
         "mcp",
         "--api-key",
@@ -514,7 +514,7 @@ For detailed architectural analysis, code walk-throughs, CLI manuals, and multi-
 
 ## Reference Architecture & Attribution
 
-Custom LLM Studio re-implements concepts from leading open-source projects in .NET 10. Complete notices and licenses are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Blackchamber-X re-implements concepts from leading open-source projects in .NET 10. Complete notices and licenses are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 

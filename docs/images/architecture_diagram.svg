@@ -13,7 +13,7 @@
   <rect width="1000" height="520" rx="16" fill="#090d16" />
 
   <!-- Title -->
-  <text x="40" y="45" font-family="system-ui, sans-serif" font-size="20" font-weight="bold" fill="#f8fafc">Custom LLM Studio: Multi-Stage Guardrail Pipeline Architecture</text>
+  <text x="40" y="45" font-family="system-ui, sans-serif" font-size="20" font-weight="bold" fill="#f8fafc">Blackchamber-X: Multi-Stage Guardrail Pipeline Architecture</text>
   <text x="40" y="70" font-family="ui-monospace, monospace" font-size="12" fill="#10b981">MANDATORY ACCESS CONTROL (BELL-LAPADULA) + OUTSIDE-THE-MODEL VERIFICATION</text>
 
   <!-- Step 1: User Request -->
@@ -114,6 +114,6 @@
 
   <!-- Bottom Legend -->
   <g transform="translate(40, 470)">
-    <text x="0" y="20" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">🛡️ Custom LLM Studio — Clean Architecture: Domain · Application · Infrastructure · Api · Cli · UI · Tests</text>
+    <text x="0" y="20" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">🛡️ Blackchamber-X — Clean Architecture: Domain · Application · Infrastructure · Api · Cli · UI · Tests</text>
   </g>
 </svg>

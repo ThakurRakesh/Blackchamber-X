@@ -1,0 +1,50 @@
+<UserControl x:Class="BlackchamberX.UI.Views.CodeGraphView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgDark}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24">
+        <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
+            <Grid Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Code Knowledge Graph (Codebase-Memory)" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+                    <TextBlock Text="C# / Python / TypeScript AST Symbol Extraction | Caller Graph | ReAct Code Tools" FontSize="13" Foreground="{StaticResource TextMuted}" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="📖 Page Tutorial" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" VerticalAlignment="Center" Click="BtnPageTutorial_Click" />
+            </Grid>
+
+            <!-- Search Bar -->
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,20">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TxtSymbolQuery" Text="" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" Padding="8" VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                    <Button Grid.Column="1" Content="Search Code Symbols" Click="BtnSearch_Click" />
+                </Grid>
+            </Border>
+
+            <!-- Results Table -->
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="INDEXED AST SYMBOLS &amp; CALLERS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,12" />
+                    <ListView x:Name="ListSymbols" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextLight}">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Symbol Name" Width="180" DisplayMemberBinding="{Binding Name}" />
+                                <GridViewColumn Header="Kind" Width="100" DisplayMemberBinding="{Binding Kind}" />
+                                <GridViewColumn Header="File" Width="280" DisplayMemberBinding="{Binding FilePath}" />
+                                <GridViewColumn Header="Line" Width="60" DisplayMemberBinding="{Binding Line}" />
+                                <GridViewColumn Header="Clearance" Width="120" DisplayMemberBinding="{Binding Clearance}" />
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

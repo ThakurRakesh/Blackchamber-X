@@ -1,8 +1,8 @@
 # Workspace Modules Reference (v1.6)
 
-**Custom LLM Studio** · offline, scope-locked AI
+**Blackchamber-X** · offline, scope-locked AI
 
-Six modules converted to .NET from the reference repos, plus bot protection and real speech-to-text. All of them live in `CustomLLMStudio.Infrastructure/Workspace` and `Api/Endpoints/WorkspaceEndpoints.cs`.
+Six modules converted to .NET from the reference repos, plus bot protection and real speech-to-text. All of them live in `BlackchamberX.Infrastructure/Workspace` and `Api/Endpoints/WorkspaceEndpoints.cs`.
 
 ![Studio home](images/console_home_workspace.png)
 
@@ -91,10 +91,10 @@ Engines are cached per model file. Whisper and Piper run up to half the cores in
 
 ## Voice studio (VoiceStudio)
 
-- `POST /studio/voice/tts` `{ text (≤5000 chars), voice?, speed (0.5-2) }` → `audio/wav`. Add `?save=true` to keep it in the media library (`X-CLMS-Media-Id` header).
+- `POST /studio/voice/tts` `{ text (≤5000 chars), voice?, speed (0.5-2) }` → `audio/wav`. Add `?save=true` to keep it in the media library (`X-BCX-Media-Id` header).
 - `POST /v1/audio/speech` — OpenAI-compatible. OpenAI voice names (`alloy`, `nova`…) map to the default voice.
 - `voice` = an installed voice id (e.g. `piper-en-us-ljspeech-medium`); empty uses the default voice. An uninstalled catalogue voice returns 409.
-- Engine order: built-in Piper voice → external Piper/espeak-ng executables → HTTP 503 telling you to install a voice. The response header `X-CLMS-TTS-Engine` says which one ran (`piper:<id>`).
+- Engine order: built-in Piper voice → external Piper/espeak-ng executables → HTTP 503 telling you to install a voice. The response header `X-BCX-TTS-Engine` says which one ran (`piper:<id>`).
 
 ![Voice studio](images/console_voice_studio.png)
 
@@ -129,7 +129,7 @@ Transcripts come from the built-in whisper.cpp model. WAV and MP3 decode in .NET
 | `PublicRequestsPerMinutePerIp` | `30` | `/book/*`, `/share/*` |
 | `BlockedUserAgents` | sqlmap, nikto, nuclei, … | HTTP 403 |
 | `HoneypotPaths` | `/wp-login.php`, `/.env`, … | HTTP 404 and the IP is blocked for `PenaltyMinutes` (15) |
-| `RequireProofOfWork` | `false` | Sign-in and bookings need `X-CLMS-PoW: {challenge}:{nonce}` where `SHA-256` has `ProofOfWorkDifficulty` (18) leading zero bits |
+| `RequireProofOfWork` | `false` | Sign-in and bookings need `X-BCX-PoW: {challenge}:{nonce}` where `SHA-256` has `ProofOfWorkDifficulty` (18) leading zero bits |
 
 Challenges come from `GET /studio/bot/challenge`, are HMAC-signed (nothing stored to issue them), expire in two minutes and can be used once. The web console solves them in the browser with WebCrypto. For multi-node deployments put the same limits on the load balancer as well, because the counters here are per node.
 

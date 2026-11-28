@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\BlackchamberX.Domain\BlackchamberX.Domain.csproj" />
+  </ItemGroup>
+</Project>

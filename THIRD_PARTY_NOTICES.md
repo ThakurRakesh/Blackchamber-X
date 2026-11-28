@@ -1,6 +1,6 @@
 # Third-Party Notices & Attribution
 
-Custom LLM Studio re-implements selected design patterns, algorithms, and architectural concepts from several open-source projects in idiomatic C# / .NET 10 with Clean Architecture. No proprietary code is copied where prohibited, and original author copyrights and licenses are acknowledged below.
+Blackchamber-X re-implements selected design patterns, algorithms, and architectural concepts from several open-source projects in idiomatic C# / .NET 10 with Clean Architecture. No proprietary code is copied where prohibited, and original author copyrights and licenses are acknowledged below.
 
 ---
 

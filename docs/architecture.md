@@ -1,13 +1,13 @@
-# Custom LLM Studio — System Architecture
+# Blackchamber-X — System Architecture
 
-**Custom LLM Studio** — *offline, scope-locked AI*  
+**Blackchamber-X** — *offline, scope-locked AI*  
 Copyright (c) 2026 Rakesh Kumar <rakkarajput@gmail.com>. All rights reserved.
 
 ---
 
 ## 1. Architectural Overview
 
-Custom LLM Studio is an offline-first, high-assurance AI platform built on .NET 10 using Clean Architecture principles. It enables defense, intelligence, and enterprise organizations to train models from scratch, fine-tune existing models, author scope-contained AI agents, and serve them over industry-standard APIs (Ollama, OpenAI, Anthropic, and Model Context Protocol).
+Blackchamber-X is an offline-first, high-assurance AI platform built on .NET 10 using Clean Architecture principles. It enables defense, intelligence, and enterprise organizations to train models from scratch, fine-tune existing models, author scope-contained AI agents, and serve them over industry-standard APIs (Ollama, OpenAI, Anthropic, and Model Context Protocol).
 
 ```mermaid
 flowchart TD
@@ -65,16 +65,16 @@ flowchart TD
 
 The solution is divided into modular assemblies:
 
-1. **`CustomLLMStudio.Domain`**:
+1. **`BlackchamberX.Domain`**:
    - Fundamental domain entities: `Agent`, `AgentVersion`, `Account`, `ApiKey`, `ModelArtifact`, `ModelVersion`, `Document`, `KnowledgeChunk`, `ConversationSession`, `ConversationMessage`, `PersonaTemplate`, `TrainingJob`.
    - Security primitives: `ClassificationLevel`, `SecurityLabel` lattice, `MandatoryAccess`, `AgentScopePolicy`.
    - No external framework dependencies.
 
-2. **`CustomLLMStudio.Application`**:
+2. **`BlackchamberX.Application`**:
    - Core interfaces and use cases: `AgentChatService`, `PromptInjectionDetector`, `OutputGuard`, `SkillRouter`, `CodeGraph`, `EvaluationMetrics`.
    - Contract definitions: `IModelRuntime`, `IEmbeddingProvider`, `IVectorStore`, `IIngestionPipeline`, `IAuditSink`.
 
-3. **`CustomLLMStudio.Infrastructure`**:
+3. **`BlackchamberX.Infrastructure`**:
    - **Native Engine**: Pure C# `GptModel`, `Autograd` (reverse-mode tape), `BpeTokenizer`, `AdamW`, `MoeLayer` (Mixture-of-Experts top-K routing), `MemoryMappedExpertStore` (expert weight offloading), `LoraAdapter` (low-rank parameter adaptation).
    - **Knowledge & Code Graph**: `CodebaseMemoryService` (C#, Python, TypeScript AST parser and symbol/caller indexer), `AudioTranscriptionService` (openwhispr speech-to-text pipeline).
    - **Storage & Security**: `AesGcmStreamingCrypto`, `AesGcmSecretProtector`, `Argon2PasswordHasher`, `FileSystemArtifactStorage`, `AzureBlobArtifactStorage`.
@@ -82,20 +82,20 @@ The solution is divided into modular assemblies:
    - **Sidecars**: `SoupTrainer` (soup.yaml fine-tuning runner).
    - **Diagnostics**: `StudioDiagnostics` (OpenTelemetry metrics & activity tracing).
 
-4. **`CustomLLMStudio.Api`**:
+4. **`BlackchamberX.Api`**:
    - ASP.NET Core minimal APIs.
    - Compatibility endpoints: Ollama (`/api/chat`, `/api/generate`, `/api/tags`), OpenAI (`/v1/chat/completions`, `/v1/models`), Anthropic (`/v1/messages`), MCP (`/mcp`).
    - Management endpoints: `/studio/*` (agents, personas, collections, databases, training, audit, inbox).
    - Web Console static assets (`wwwroot/`) with Home, Back, and Exit navigation; embeddable `widget.js`.
 
-5. **`CustomLLMStudio.Cli` (`clms`)**:
+5. **`BlackchamberX.Cli` (`clms`)**:
    - Command-line interface for terminal operations, administrative commands, and stdio MCP server for Claude Desktop / Claude Code.
 
 ---
 
 ## 3. High-Assurance Military Security (Bell-LaPadula MAC)
 
-Every operation in Custom LLM Studio is governed by Mandatory Access Control:
+Every operation in Blackchamber-X is governed by Mandatory Access Control:
 
 * **Clearance Lattices**:
   $$\text{Unclassified} < \text{Restricted} < \text{Confidential} < \text{Secret} < \text{TopSecret}$$
