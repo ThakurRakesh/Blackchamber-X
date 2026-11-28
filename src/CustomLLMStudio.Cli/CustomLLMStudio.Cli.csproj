@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <AssemblyName>clms</AssemblyName>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\CustomLLMStudio.Infrastructure\CustomLLMStudio.Infrastructure.csproj" />
-  </ItemGroup>
-</Project>

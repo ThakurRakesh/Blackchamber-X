@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BlackchamberX.Api/BlackchamberX.Api.csproj" />
+    <Project Path="src/BlackchamberX.Application/BlackchamberX.Application.csproj" />
+    <Project Path="src/BlackchamberX.Cli/BlackchamberX.Cli.csproj" />
+    <Project Path="src/BlackchamberX.Client/BlackchamberX.Client.csproj" />
+    <Project Path="src/BlackchamberX.Domain/BlackchamberX.Domain.csproj" />
+    <Project Path="src/BlackchamberX.Infrastructure/BlackchamberX.Infrastructure.csproj" />
+    <Project Path="src/BlackchamberX.UI/BlackchamberX.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BlackchamberX.Tests/BlackchamberX.Tests.csproj" />
+  </Folder>
+</Solution>

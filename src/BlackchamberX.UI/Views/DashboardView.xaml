@@ -1,0 +1,81 @@
+<UserControl x:Class="BlackchamberX.UI.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgDark}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24">
+        <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
+            <!-- Welcome Header -->
+            <Grid Margin="0,0,0,24">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Security Operations &amp; Intelligence Studio" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+                    <TextBlock Text="Mandatory Access Control (MAC) | Bell-LaPadula Enforced | Isolated Air-Gapped Egress" FontSize="13" Foreground="{StaticResource TextMuted}" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="📖 Page Tutorial" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" VerticalAlignment="Center" Click="BtnPageTutorial_Click" />
+            </Grid>
+
+            <!-- Stat Cards Row -->
+            <UniformGrid Columns="4" Margin="0,0,0,24">
+                <!-- Card 1 -->
+                <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="🤖 ACTIVE AGENTS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock x:Name="TxtAgents" Text="…" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
+                        <TextBlock x:Name="TxtAgentsSub" Text="" FontSize="11" Foreground="{StaticResource AccentGreen}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 2 -->
+                <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="🧠 MODELS &amp; RUNTIMES" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock x:Name="TxtModels" Text="…" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
+                        <TextBlock x:Name="TxtModelsSub" Text="" FontSize="11" Foreground="{StaticResource PrimaryBlue}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 3 -->
+                <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="📚 KNOWLEDGE COLLECTIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock x:Name="TxtCollections" Text="…" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
+                        <TextBlock x:Name="TxtCollectionsSub" Text="" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 4 -->
+                <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="🔒 AUDIT INTEGRITY" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock x:Name="TxtAudit" Text="…" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,6,0,0" />
+                        <TextBlock x:Name="TxtAuditSub" Text="" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Quick Action Shortcuts -->
+            <TextBlock Text="OPERATIONAL CONTROLS" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,12" />
+            <WrapPanel Margin="0,0,0,24">
+                <Button x:Name="BtnQuickChat" Content="Start Agent Chat" Margin="0,0,12,12" Click="BtnQuickChat_Click" />
+                <Button x:Name="BtnQuickTrain" Content="Train Scratch GPT" Style="{StaticResource NavButton}" Margin="0,0,12,12" Click="BtnQuickTrain_Click" />
+                <Button x:Name="BtnQuickIngest" Content="Ingest Documents &amp; Audio" Style="{StaticResource NavButton}" Margin="0,0,12,12" Click="BtnQuickIngest_Click" />
+                <Button x:Name="BtnQuickAudit" Content="Verify Audit Chain" Style="{StaticResource NavButton}" Margin="0,0,12,12" Click="BtnQuickAudit_Click" />
+            </WrapPanel>
+
+            <!-- Architecture & API Endpoint Box -->
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="COMPATIBILITY &amp; ENDPOINTS" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,8" />
+                    <TextBlock Text="• Ollama Compatible: /api/chat, /api/generate, /api/tags, /api/show, /api/embed" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
+                    <TextBlock Text="• OpenAI / LM Studio Compatible: /v1/chat/completions, /v1/models, /v1/embeddings" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
+                    <TextBlock Text="• Anthropic Messages Compatible: /v1/messages" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
+                    <TextBlock Text="• Model Context Protocol (MCP): Streamable HTTP at /mcp | CLI stdio mode: clms mcp" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
+                    <TextBlock Text="• Client Chat Widget: /widget.js" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

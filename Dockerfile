@@ -1,5 +1,5 @@
 # ==============================================================================
-# Custom LLM Studio - Containerfile
+# Blackchamber-X - Containerfile
 # Multi-stage production build targeting .NET 10.0 runtime
 # ==============================================================================
 
@@ -7,19 +7,19 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Copy project files for caching package restore
-COPY ["CustomLLMStudio.slnx", "./"]
-COPY ["src/CustomLLMStudio.Domain/CustomLLMStudio.Domain.csproj", "src/CustomLLMStudio.Domain/"]
-COPY ["src/CustomLLMStudio.Application/CustomLLMStudio.Application.csproj", "src/CustomLLMStudio.Application/"]
-COPY ["src/CustomLLMStudio.Infrastructure/CustomLLMStudio.Infrastructure.csproj", "src/CustomLLMStudio.Infrastructure/"]
-COPY ["src/CustomLLMStudio.Api/CustomLLMStudio.Api.csproj", "src/CustomLLMStudio.Api/"]
-COPY ["src/CustomLLMStudio.Cli/CustomLLMStudio.Cli.csproj", "src/CustomLLMStudio.Cli/"]
-COPY ["tests/CustomLLMStudio.Tests/CustomLLMStudio.Tests.csproj", "tests/CustomLLMStudio.Tests/"]
+COPY ["BlackchamberX.slnx", "./"]
+COPY ["src/BlackchamberX.Domain/BlackchamberX.Domain.csproj", "src/BlackchamberX.Domain/"]
+COPY ["src/BlackchamberX.Application/BlackchamberX.Application.csproj", "src/BlackchamberX.Application/"]
+COPY ["src/BlackchamberX.Infrastructure/BlackchamberX.Infrastructure.csproj", "src/BlackchamberX.Infrastructure/"]
+COPY ["src/BlackchamberX.Api/BlackchamberX.Api.csproj", "src/BlackchamberX.Api/"]
+COPY ["src/BlackchamberX.Cli/BlackchamberX.Cli.csproj", "src/BlackchamberX.Cli/"]
+COPY ["tests/BlackchamberX.Tests/BlackchamberX.Tests.csproj", "tests/BlackchamberX.Tests/"]
 
-RUN dotnet restore src/CustomLLMStudio.Api/CustomLLMStudio.Api.csproj
+RUN dotnet restore src/BlackchamberX.Api/BlackchamberX.Api.csproj
 
 # Copy source code and build
 COPY . .
-RUN dotnet publish src/CustomLLMStudio.Api/CustomLLMStudio.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish src/BlackchamberX.Api/BlackchamberX.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 # ==============================================================================
 # Production Runtime
@@ -51,4 +51,4 @@ EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD curl -f http://localhost:5000/studio/about || exit 1
 
-ENTRYPOINT ["dotnet", "CustomLLMStudio.Api.dll"]
+ENTRYPOINT ["dotnet", "BlackchamberX.Api.dll"]

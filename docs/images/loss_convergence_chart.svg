@@ -97,5 +97,5 @@
   </g>
 
   <!-- Bottom Caption -->
-  <text x="40" y="480" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">Verified by tests/CustomLLMStudio.Tests/EngineTests.cs · Pure C# Autograd Reverse-Mode Backprop</text>
+  <text x="40" y="480" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">Verified by tests/BlackchamberX.Tests/EngineTests.cs · Pure C# Autograd Reverse-Mode Backprop</text>
 </svg>

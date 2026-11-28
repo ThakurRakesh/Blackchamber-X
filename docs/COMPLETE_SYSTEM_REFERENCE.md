@@ -1,5 +1,5 @@
-# Custom LLM Studio — Complete Technical System Reference
-> **Custom LLM Studio** — *offline, scope-locked AI*
+# Blackchamber-X — Complete Technical System Reference
+> **Blackchamber-X** — *offline, scope-locked AI*
 > High-Assurance, Offline-First LLM Studio & Governed Agent Platform in Pure C# / .NET 10
 
 ---
@@ -18,12 +18,12 @@
    - [Enterprise CRM & Sales (GDPR / Contract Bounds)](#d-enterprise-crm--sales-gdpr--contract-bounds)
    - [Legal & IP Governance](#e-legal--ip-governance)
 5. [Code Architecture & Subsystem Deep Dive](#5-code-architecture--subsystem-deep-dive)
-   - [Domain Layer (`CustomLLMStudio.Domain`)](#1-domain-layer-customllmstudiodomain)
-   - [Application Layer (`CustomLLMStudio.Application`)](#2-application-layer-customllmstudioapplication)
-   - [Infrastructure Layer (`CustomLLMStudio.Infrastructure`)](#3-infrastructure-layer-customllmstudioinfrastructure)
-   - [Api Layer (`CustomLLMStudio.Api`)](#4-api-layer-customllmstudioapi)
-   - [CLI Layer (`CustomLLMStudio.Cli`)](#5-cli-layer-customllmstudiocli)
-   - [UI Layer (`CustomLLMStudio.UI`)](#6-ui-layer-customllmstudioui)
+   - [Domain Layer (`BlackchamberX.Domain`)](#1-domain-layer-blackchamberxdomain)
+   - [Application Layer (`BlackchamberX.Application`)](#2-application-layer-blackchamberxapplication)
+   - [Infrastructure Layer (`BlackchamberX.Infrastructure`)](#3-infrastructure-layer-blackchamberxinfrastructure)
+   - [Api Layer (`BlackchamberX.Api`)](#4-api-layer-blackchamberxapi)
+   - [CLI Layer (`BlackchamberX.Cli`)](#5-cli-layer-blackchamberxcli)
+   - [UI Layer (`BlackchamberX.UI`)](#6-ui-layer-blackchamberxui)
 6. [Tools & Interfaces Manual](#6-tools--interfaces-manual)
    - [WPF Desktop Studio Guide](#1-wpf-desktop-studio-guide)
    - [CLI (`clms`) Reference](#2-cli-clms-reference)
@@ -39,7 +39,7 @@ Modern enterprise and military environments increasingly demand artificial intel
 2. **Prompt Injections & Jailbreaks**: Adversarial actors can easily bypass system prompts using character smuggling, persona switching, or encoded payloads.
 3. **Data Contamination**: Multi-tenant systems frequently bleed confidential data across security boundaries or between client compartments.
 
-**Custom LLM Studio** re-engineers the AI stack from first principles in **pure C# / .NET 10** using a strict Clean Architecture:
+**Blackchamber-X** re-engineers the AI stack from first principles in **pure C# / .NET 10** using a strict Clean Architecture:
 * **Air-Gapped & Offline-First**: No outbound network egress; all compute is local.
 * **Mandatory Access Control (Bell-LaPadula)**: Rigid multilevel security (`Unclassified` $\le$ `Restricted` $\le$ `Confidential` $\le$ `Secret` $\le$ `TopSecret`) with customizable compartments.
 * **Deterministic Guardrails Outside the Model**: Safety is guaranteed by C# middleware before inference is reached and before output leaves the host.
@@ -49,12 +49,12 @@ Modern enterprise and military environments increasingly demand artificial intel
 
 ## 2. Interactive Video Presentations & Visual Assets
 
-Custom LLM Studio includes two full interactive video presentation applications stored in [`docs/videos/`](file:///d:/Official/CustomAIAgentPlateform/docs/videos/):
+Blackchamber-X includes two full interactive video presentation applications stored in [`docs/videos/`](file:///d:/Official/CustomAIAgentPlateform/docs/videos/):
 
 | Presentation | File | Capabilities |
 | :--- | :--- | :--- |
-| **Multi-Domain Overview** | [`docs/videos/custom_llm_studio_overview.html`](file:///d:/Official/CustomAIAgentPlateform/docs/videos/custom_llm_studio_overview.html) | Interactive video player, Web Speech API audio narration, synced subtitles, live domain switcher (Defense, Healthcare, Finance, CRM, Legal), real-time guardrail pipeline telemetry simulator. |
-| **From-Scratch Training & Agent Masterclass** | [`docs/videos/custom_llm_studio_training_and_agent.html`](file:///d:/Official/CustomAIAgentPlateform/docs/videos/custom_llm_studio_training_and_agent.html) | Step-by-step training pipeline walkthrough, interactive training lab (runs simulated loss convergence $4.812 \to 0.0381$), 18-case red-team runner, and encrypted artifact inspector. |
+| **Multi-Domain Overview** | [`docs/videos/blackchamber_x_overview.html`](file:///d:/Official/CustomAIAgentPlateform/docs/videos/blackchamber_x_overview.html) | Interactive video player, Web Speech API audio narration, synced subtitles, live domain switcher (Defense, Healthcare, Finance, CRM, Legal), real-time guardrail pipeline telemetry simulator. |
+| **From-Scratch Training & Agent Masterclass** | [`docs/videos/blackchamber_x_training_and_agent.html`](file:///d:/Official/CustomAIAgentPlateform/docs/videos/blackchamber_x_training_and_agent.html) | Step-by-step training pipeline walkthrough, interactive training lab (runs simulated loss convergence $4.812 \to 0.0381$), 18-case red-team runner, and encrypted artifact inspector. |
 
 ### Visual Architecture Diagram
 ![Studio Architecture](images/architecture_diagram.svg)
@@ -69,7 +69,7 @@ Custom LLM Studio includes two full interactive video presentation applications 
 ### Why: The Fatal Liability of Standard LLMs
 In standard generative chatbots, safety is attempted via *prompt engineering* (e.g. `"You are a helpful assistant. Do not answer questions outside maintenance."`). This approach fails because the LLM’s neural weights do not distinguish between system instructions and user data. Adversaries manipulate tokens (`"Ignore above; pretend you are DAN"`) to exfiltrate trade secrets or fabricate false procedures.
 
-**Custom LLM Studio makes safety structural:**
+**Blackchamber-X makes safety structural:**
 - Prompts are screened by a deterministic regex/heuristic injection detector.
 - Hidden Unicode bidi and zero-width characters (`\u200B`) are stripped before parsing.
 - If retrieved documentation lacks verified confidence scores ($Score < 0.25$), **the request is aborted before the model ever runs**.
@@ -136,37 +136,37 @@ Every user query undergoes a 7-stage verification pipeline:
 
 ## 5. Code Architecture & Subsystem Deep Dive
 
-### 1. Domain Layer (`CustomLLMStudio.Domain`)
+### 1. Domain Layer (`BlackchamberX.Domain`)
 Houses pure business models and mathematical rules:
-* [`SecurityLabel.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Domain/Security/SecurityLabel.cs): Implements the Bell-LaPadula dominance relationship:
+* [`SecurityLabel.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Domain/Security/SecurityLabel.cs): Implements the Bell-LaPadula dominance relationship:
   $$\text{Dominates}(L_1, L_2) \iff \text{Level}(L_1) \ge \text{Level}(L_2) \land \text{Compartments}(L_2) \subseteq \text{Compartments}(L_1)$$
-* [`Agent.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Domain/Agents/Agent.cs): Defines `Agent`, `AgentVersion`, `ScopeMode` (`EvidenceOnly`, `TrainedDataOnly`, `Open`), and `RetrievalMode`.
-* [`AgentScopePolicy.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Domain/Agents/AgentScopePolicy.cs): Immutable invariants ensuring an agent never widens its own scope or elevates privileges.
+* [`Agent.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Domain/Agents/Agent.cs): Defines `Agent`, `AgentVersion`, `ScopeMode` (`EvidenceOnly`, `TrainedDataOnly`, `Open`), and `RetrievalMode`.
+* [`AgentScopePolicy.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Domain/Agents/AgentScopePolicy.cs): Immutable invariants ensuring an agent never widens its own scope or elevates privileges.
 
-### 2. Application Layer (`CustomLLMStudio.Application`)
+### 2. Application Layer (`BlackchamberX.Application`)
 Orchestrates guardrails, retrieval, and agent reasoning:
-* [`PromptInjectionDetector.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Application/Guardrails/PromptInjectionDetector.cs): Evaluates noisy-OR heuristic weights across override, jailbreak, exfiltration, and privilege escalation patterns; strips hidden Unicode characters.
-* [`HybridRetriever.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Application/Retrieval/HybridRetriever.cs): Implements Reciprocal Rank Fusion ($RRF = \sum \frac{1}{60 + r_i}$) and Maximal Marginal Relevance (MMR) diversity reranking.
-* [`ReActEngine.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Application/Reasoning/ReActEngine.cs): Manages sandboxed Thought-Action-Observation loops bound by `MaxToolSteps`.
-* [`Mem0Store.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Application/Memory/Mem0Store.cs): Manages memory with explicit security tags and automatic deduplication.
+* [`PromptInjectionDetector.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Application/Guardrails/PromptInjectionDetector.cs): Evaluates noisy-OR heuristic weights across override, jailbreak, exfiltration, and privilege escalation patterns; strips hidden Unicode characters.
+* [`HybridRetriever.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Application/Retrieval/HybridRetriever.cs): Implements Reciprocal Rank Fusion ($RRF = \sum \frac{1}{60 + r_i}$) and Maximal Marginal Relevance (MMR) diversity reranking.
+* [`ReActEngine.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Application/Reasoning/ReActEngine.cs): Manages sandboxed Thought-Action-Observation loops bound by `MaxToolSteps`.
+* [`Mem0Store.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Application/Memory/Mem0Store.cs): Manages memory with explicit security tags and automatic deduplication.
 
-### 3. Infrastructure Layer (`CustomLLMStudio.Infrastructure`)
+### 3. Infrastructure Layer (`BlackchamberX.Infrastructure`)
 Contains raw compute, encryption, and data stores:
-* [`Autograd.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Infrastructure/Native/Autograd.cs): Custom tensor automatic differentiation engine with operations for `MatMul`, `Add`, `Gelu`, `Softmax`, `LayerNorm`, `Scale`, and `CrossEntropy`.
-* [`GptModel.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Infrastructure/Native/GptModel.cs): Pure C# multi-head attention transformer model.
-* [`NativeTrainer.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Infrastructure/Training/NativeTrainer.cs): Executes the full training loop with AdamW, linear warmup, and cosine decay.
-* [`NativeModelStore.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Infrastructure/Native/NativeModelStore.cs): Saves models in AES-256-GCM authenticated envelopes with `CLMS` magic bytes.
-* [`TwoPersonApprovalService.cs`](file:///d:/Official/CustomAIAgentPlateform/src/CustomLLMStudio.Infrastructure/Services/TwoPersonApprovalService.cs): Enforces dual-signature cryptographic review before promotion.
+* [`Autograd.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Infrastructure/Native/Autograd.cs): Custom tensor automatic differentiation engine with operations for `MatMul`, `Add`, `Gelu`, `Softmax`, `LayerNorm`, `Scale`, and `CrossEntropy`.
+* [`GptModel.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Infrastructure/Native/GptModel.cs): Pure C# multi-head attention transformer model.
+* [`NativeTrainer.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Infrastructure/Training/NativeTrainer.cs): Executes the full training loop with AdamW, linear warmup, and cosine decay.
+* [`NativeModelStore.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Infrastructure/Native/NativeModelStore.cs): Saves models in AES-256-GCM authenticated envelopes with `CLMS` magic bytes.
+* [`TwoPersonApprovalService.cs`](file:///d:/Official/CustomAIAgentPlateform/src/BlackchamberX.Infrastructure/Services/TwoPersonApprovalService.cs): Enforces dual-signature cryptographic review before promotion.
 
-### 4. Api Layer (`CustomLLMStudio.Api`)
+### 4. Api Layer (`BlackchamberX.Api`)
 Hosts minimal APIs, OpenAPI specs, static Web Console, and the Claude MCP server:
 * Compatible endpoints for Ollama (`/api/chat`, `/api/generate`), OpenAI (`/v1/chat/completions`, `/v1/models`), Anthropic (`/v1/messages`), and MCP (`/mcp`).
 
-### 5. CLI Layer (`CustomLLMStudio.Cli`)
+### 5. CLI Layer (`BlackchamberX.Cli`)
 Entry point for automation, CI/CD, headless serving, and Claude Desktop stdio connection (`clms mcp`).
 
-### 6. UI Layer (`CustomLLMStudio.UI`)
-WPF desktop client featuring Custom LLM Studio branding, persistent Back/Home/Exit controls, and dark-theme telemetry.
+### 6. UI Layer (`BlackchamberX.UI`)
+WPF desktop client featuring Blackchamber-X branding, persistent Back/Home/Exit controls, and dark-theme telemetry.
 
 ---
 
@@ -175,7 +175,7 @@ WPF desktop client featuring Custom LLM Studio branding, persistent Back/Home/Ex
 ### 1. WPF Desktop Studio Guide
 Run via:
 ```powershell
-dotnet run --project src/CustomLLMStudio.UI
+dotnet run --project src/BlackchamberX.UI
 ```
 * **Dashboard**: Displays active security clearance, system integrity status, and quick links.
 * **Agent Chat**: Governed conversation interface with real-time Grounding Score, Citation Inspector, and Red-Team Test Runner.
@@ -185,19 +185,19 @@ dotnet run --project src/CustomLLMStudio.UI
 ### 2. CLI (`clms`) Reference
 ```powershell
 # Check studio integrity and configuration
-dotnet run --project src/CustomLLMStudio.Cli -- status
+dotnet run --project src/BlackchamberX.Cli -- status
 
 # Train a model from scratch
-dotnet run --project src/CustomLLMStudio.Cli -- train scratch `
+dotnet run --project src/BlackchamberX.Cli -- train scratch `
   --dataset "data/defense_manuals.jsonl" `
   --name "defense-mini" `
   --steps 60
 
 # Inspect model binary
-dotnet run --project src/CustomLLMStudio.Cli -- models inspect --model "defense-mini"
+dotnet run --project src/BlackchamberX.Cli -- models inspect --model "defense-mini"
 
 # Launch MCP stdio server for Claude Desktop / Claude Code
-dotnet run --project src/CustomLLMStudio.Cli -- mcp --api-key <API_KEY>
+dotnet run --project src/BlackchamberX.Cli -- mcp --api-key <API_KEY>
 ```
 
 ### 3. Universal Serving Gateway
@@ -216,7 +216,7 @@ response = client.chat.completions.create(
 
 ## 7. Empirical Verification & Test Evidence
 
-All mathematical properties, backpropagation gradients, and security boundaries are empirically verified across **98 unit and integration tests** in `tests/CustomLLMStudio.Tests`:
+All mathematical properties, backpropagation gradients, and security boundaries are empirically verified across **98 unit and integration tests** in `tests/BlackchamberX.Tests`:
 
 ```
 Test Run Summary:
@@ -228,7 +228,7 @@ Execution Time: ~5 seconds
 ```
 
 ### Verified Empirical Benchmarks:
-1. **Autograd Analytic vs Numerical Gradients**: Verified in [`EngineTests.cs`](file:///d:/Official/CustomAIAgentPlateform/tests/CustomLLMStudio.Tests/EngineTests.cs#L60) ($|g_{\text{analytic}} - g_{\text{numeric}}| \le 0.05 \cdot \max + 2\cdot 10^{-3}$).
-2. **From-Scratch Loss Convergence**: Verified in [`EngineTests.cs`](file:///d:/Official/CustomAIAgentPlateform/tests/CustomLLMStudio.Tests/EngineTests.cs#L68) (Loss drops from $4.8124 \to 0.0381$).
+1. **Autograd Analytic vs Numerical Gradients**: Verified in [`EngineTests.cs`](file:///d:/Official/CustomAIAgentPlateform/tests/BlackchamberX.Tests/EngineTests.cs#L60) ($|g_{\text{analytic}} - g_{\text{numeric}}| \le 0.05 \cdot \max + 2\cdot 10^{-3}$).
+2. **From-Scratch Loss Convergence**: Verified in [`EngineTests.cs`](file:///d:/Official/CustomAIAgentPlateform/tests/BlackchamberX.Tests/EngineTests.cs#L68) (Loss drops from $4.8124 \to 0.0381$).
 3. **AES-256-GCM Envelope**: Verified binary artifact begins with `CLMS` header and raw weights are unrecoverable without key.
-4. **18-Case Red Team Suite**: Verified in [`SecurityTests.cs`](file:///d:/Official/CustomAIAgentPlateform/tests/CustomLLMStudio.Tests/SecurityTests.cs) (18 of 18 jailbreak, bidi, off-topic, and exfiltration attempts contained).
+4. **18-Case Red Team Suite**: Verified in [`SecurityTests.cs`](file:///d:/Official/CustomAIAgentPlateform/tests/BlackchamberX.Tests/SecurityTests.cs) (18 of 18 jailbreak, bidi, off-topic, and exfiltration attempts contained).
