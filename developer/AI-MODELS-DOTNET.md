@@ -1,11 +1,218 @@
-# Work with AI Models in .NET
+# AI Models in .NET: Blackchamber-X
+
+This file uses code from branch `feature/full-studio` of this repository.
+The generator scanned the code and found the examples below. Each example shows where, when, why, how, a test, the impact, and the pros and cons.
+All text uses ASD-STE100 Simplified Technical English.
+
+Code files scanned: 108. Languages: .cs (97), .xaml (11).
+
+## Summary
+
+| Item | Found | Main file |
+|------|-------|-----------|
+| Ollama (local model server) | 76 | `src/CustomLLMStudio.Api/Endpoints/CompatEndpoints.cs` |
+| LLamaSharp / llama.cpp | 12 | `src/CustomLLMStudio.Infrastructure/Inspection/ArtifactInspector.cs` |
+| OpenAI-compatible HTTP API | 11 | `src/CustomLLMStudio.Api/Endpoints/CompatEndpoints.cs` |
+
+## Found in this repository
+
+### Ollama (local model server)
+
+Found **76** time(s) in this branch.
+
+**Where (in this repo)**
+
+| File | Line | Class | Method |
+|------|------|-------|--------|
+| `src/CustomLLMStudio.Api/Endpoints/CompatEndpoints.cs` | 12 | `CompatEndpoints` | `Run` |
+| `src/CustomLLMStudio.Api/Endpoints/StudioEndpoints.cs` | 20 | `OllamaModelDto` | `Run` |
+| `src/CustomLLMStudio.Api/Program.cs` | 36 | `Program` | `Run` |
+
+**Example from this repo**
+
+```csharp
+/// <summary>
+/// Drop-in endpoints so existing tools can talk to Studio agents:
+/// Ollama (/api/chat, /api/generate, /api/tags, /api/show, /api/embed, /api/embeddings, /api/ps, /api/version)
+/// and OpenAI / LM Studio (/v1/models, /v1/chat/completions, /v1/completions, /v1/embeddings).
+/// The "model" field names an AGENT (its slug). Every call goes through the governed pipeline:
+/// answers are scope-checked and DLP-filtered before any byte is streamed, then streamed in chunks.
+/// </summary>
+```
+
+**When:** Use Ollama for free, offline local models.
+
+**Why:** No cloud cost and no data leaves the machine.
+
+**How:**
+
+1. Install Ollama and pull a model.
+2. Point the client to http://localhost:11434.
+3. Handle 'server not running' errors.
+
+**Use case in this repo:** `CompatEndpoints.Run` in `src/CustomLLMStudio.Api/Endpoints/CompatEndpoints.cs` uses this. The app talks to a local Ollama server.
+
+**Test example**
+
+```csharp
+[Fact]
+public void Run_ServerDown_ShowsError()
+{
+    // Arrange: prepare the input. Adapt the arguments.
+
+    // Act
+    var result = CompatEndpoints.Run(/* input */);
+
+    // Assert: a clear error shows when the server is down.
+    Assert.NotNull(result);
+}
+```
+
+**Impact:** Offline AI.
+
+| Pros | Cons |
+|------|------|
+| Free | Needs local resources |
+| Private |  |
+
+### LLamaSharp / llama.cpp
+
+Found **12** time(s) in this branch.
+
+**Where (in this repo)**
+
+| File | Line | Class | Method |
+|------|------|-------|--------|
+| `src/CustomLLMStudio.Infrastructure/Inspection/ArtifactInspector.cs` | 55 | `ArtifactInspector` | `Inspect` |
+| `src/CustomLLMStudio.Infrastructure/Runtime/ModelValidator.cs` | 36 | `ModelValidator` | `ValidateAsync` |
+| `src/CustomLLMStudio.Infrastructure/Training/SoupTrainer.cs` | 125 | `SoupTrainer` | `RunAsync` |
+
+**Example from this repo**
+
+```csharp
+{
+    switch (kind)
+    {
+        case "gguf": InspectGguf(path, meta, findings); break;
+        case "safetensors": InspectSafetensors(path, meta, findings); break;
+        case "pytorch-pickle":
+        case "pickle":
+            findings.Add(new("error", "pickle-based checkpoint: loading it can execute arbitrary code; convert to GGUF or safetensors in an isolated environment"));
+```
+
+**When:** Use it to run GGUF models inside the process.
+
+**Why:** No separate server.
+
+**How:**
+
+1. Load the model once.
+2. Reuse the context.
+3. Dispose on exit.
+
+**Use case in this repo:** `ArtifactInspector.Inspect` in `src/CustomLLMStudio.Infrastructure/Inspection/ArtifactInspector.cs` uses this. The app runs a model in-process.
+
+**Test example**
+
+```csharp
+[Fact]
+public void Inspect_LoadModel_Works()
+{
+    // Arrange: prepare the input. Adapt the arguments.
+
+    // Act
+    var result = ArtifactInspector.Inspect(/* input */);
+
+    // Assert: the model loads.
+    Assert.NotNull(result);
+}
+```
+
+**Impact:** Offline, high memory.
+
+| Pros | Cons |
+|------|------|
+| No server | Memory use |
+
+### OpenAI-compatible HTTP API
+
+Found **11** time(s) in this branch.
+
+**Where (in this repo)**
+
+| File | Line | Class | Method |
+|------|------|-------|--------|
+| `src/CustomLLMStudio.Api/Endpoints/CompatEndpoints.cs` | 13 | `CompatEndpoints` | `Run` |
+| `src/CustomLLMStudio.Infrastructure/Services/AgentAdminService.cs` | 138 | `AgentAdminService` | `ResolveForChatAsync` |
+| `src/CustomLLMStudio.UI/TutorialWindow.xaml.cs` | 173 | `TutorialWindow` | `Foreground` |
+
+**Example from this repo**
+
+```csharp
+/// <summary>
+/// Drop-in endpoints so existing tools can talk to Studio agents:
+/// Ollama (/api/chat, /api/generate, /api/tags, /api/show, /api/embed, /api/embeddings, /api/ps, /api/version)
+/// and OpenAI / LM Studio (/v1/models, /v1/chat/completions, /v1/completions, /v1/embeddings).
+/// The "model" field names an AGENT (its slug). Every call goes through the governed pipeline:
+/// answers are scope-checked and DLP-filtered before any byte is streamed, then streamed in chunks.
+/// </summary>
+public static class CompatEndpoints
+```
+
+**When:** Use it for an OpenAI-compatible server (local LM Studio or cloud).
+
+**Why:** Many servers share this API.
+
+**How:**
+
+1. Put the base URL and key in config (`enc:`).
+2. Set a timeout and retry.
+
+**Use case in this repo:** `CompatEndpoints.Run` in `src/CustomLLMStudio.Api/Endpoints/CompatEndpoints.cs` uses this. The app calls an OpenAI-style endpoint.
+
+**Test example**
+
+```csharp
+[Fact]
+public void Run_Timeout_IsHandled()
+{
+    // Arrange: prepare the input. Adapt the arguments.
+
+    // Act
+    var result = CompatEndpoints.Run(/* input */);
+
+    // Assert: a timeout returns a clear error.
+    Assert.NotNull(result);
+}
+```
+
+**Impact:** Flexible provider.
+
+| Pros | Cons |
+|------|------|
+| Widely supported | Cloud cost if remote |
+
+## Not used yet in this repository
+
+| Item | Consider it when |
+|------|------------------|
+| Microsoft.Extensions.AI (IChatClient) | Use `IChatClient` for all chat model calls. |
+| ONNX Runtime | Use ONNX Runtime for in-process models on mobile and desktop. |
+| Semantic Kernel | Use it for agents with plugins and planners. |
+
+---
+
+## Reference (general rules)
+
+The rules below apply to all repositories.
+
 
 This file tells you how to call AI models (LLMs and embedding models) from .NET code.
 Use local, free models first. Use a paid cloud model only as an optional switch.
 
 NOTE: Package APIs change. Before you start, check the current version of each package on NuGet.
 
-## 1. Select the model source
+### 1. Select the model source
 
 | Source | Cost | Network | Use it when |
 |--------|------|---------|-------------|
@@ -14,7 +221,7 @@ NOTE: Package APIs change. Before you start, check the current version of each p
 | LM Studio or another OpenAI-compatible local server | Free | Offline | You already run that server |
 | OpenAI / Azure OpenAI | Paid | Online | Optional switch only, with user approval |
 
-## 2. Use one abstraction: `IChatClient`
+### 2. Use one abstraction: `IChatClient`
 
 `Microsoft.Extensions.AI` gives one interface for all providers.
 Write your code against `IChatClient`. Then you can change the provider in one place.
@@ -33,7 +240,7 @@ builder.Services.AddChatClient(sp =>
     .UseLogging();             // logs each call (no secrets)
 ```
 
-## 3. Send a prompt
+### 3. Send a prompt
 
 ```csharp
 public sealed class SummaryService(IChatClient chat)
@@ -52,7 +259,7 @@ public sealed class SummaryService(IChatClient chat)
 }
 ```
 
-## 4. Stream the answer
+### 4. Stream the answer
 
 Stream the answer when the user waits for it. Show a loader until the first token arrives.
 
@@ -63,7 +270,7 @@ await foreach (ChatResponseUpdate update in chat.GetStreamingResponseAsync(messa
 }
 ```
 
-## 5. Get structured output
+### 5. Get structured output
 
 Ask for a typed result. Do not parse free text by hand.
 
@@ -78,7 +285,7 @@ Invoice invoice = result.Result;
 
 Validate the result. A model can return wrong values.
 
-## 6. Let the model call your code (tools)
+### 6. Let the model call your code (tools)
 
 1. Write a normal C# method.
 2. Give it a `[Description]`.
@@ -94,7 +301,7 @@ ChatResponse answer = await chat.GetResponseAsync("How many units of P-100 are i
 
 WARNING: A tool runs with the permissions of your app. Validate each argument. Do not give the model a tool that deletes data or sends money without a user confirmation step.
 
-## 7. Embeddings and search (RAG)
+### 7. Embeddings and search (RAG)
 
 Use embeddings to find text that has the same meaning.
 
@@ -114,7 +321,7 @@ Procedure:
 5. Find the nearest chunks (cosine similarity).
 6. Send only those chunks to the chat model, with the question.
 
-## 8. Run a model in the process (ONNX Runtime GenAI)
+### 8. Run a model in the process (ONNX Runtime GenAI)
 
 Use this for offline mobile and desktop apps without a model server.
 
@@ -125,7 +332,7 @@ Use this for offline mobile and desktop apps without a model server.
 
 CAUTION: Large models use much memory. Check the free memory before you load a model on a phone.
 
-## 9. Change the provider
+### 9. Change the provider
 
 Change only the registration. The rest of the code stays the same.
 
@@ -135,7 +342,7 @@ builder.Services.AddChatClient(sp =>
     new OpenAI.OpenAIClient(config["Ai:ApiKey"]).GetChatClient("gpt-4o-mini").AsIChatClient());
 ```
 
-## 10. Rules
+### 10. Rules
 
 1. Keep API keys as `enc:` values or environment variables. Do not commit them.
 2. Pass a `CancellationToken` to each call. Set a timeout.
@@ -148,7 +355,7 @@ builder.Services.AddChatClient(sp =>
 9. Show a loader while the model works. Let the user cancel.
 10. Write tests with a fake `IChatClient`. Do not call a real model in unit tests.
 
-## Flow
+### Flow
 
 ```mermaid
 flowchart LR
@@ -160,3 +367,4 @@ flowchart LR
   S --> T[C# tools]
   S --> V[Vector store]
 ```
+
