@@ -1,9 +1,103 @@
-# Architecture
+# Architecture: Blackchamber-X
+
+This file uses code from branch `blackchamber-x` of this repository.
+The generator scanned the code and found the examples below. Each example shows where, when, why, how, a test, the impact, and the pros and cons.
+All text uses ASD-STE100 Simplified Technical English.
+
+Code files scanned: 127. Languages: .cs (115), .xaml (12).
+
+## Projects in this repository
+
+| Project | Type | Target |
+|---------|------|--------|
+| `src/BlackchamberX.Api/BlackchamberX.Api.csproj` | Web/API | - |
+| `src/BlackchamberX.Application/BlackchamberX.Application.csproj` | Library/App | - |
+| `src/BlackchamberX.Cli/BlackchamberX.Cli.csproj` | Library/App | - |
+| `src/BlackchamberX.Client/BlackchamberX.Client.csproj` | Library/App | - |
+| `src/BlackchamberX.Domain/BlackchamberX.Domain.csproj` | Library/App | - |
+| `src/BlackchamberX.Infrastructure/BlackchamberX.Infrastructure.csproj` | Library/App | - |
+| `src/BlackchamberX.UI/BlackchamberX.UI.csproj` | Library/App | net10.0-windows |
+| `tests/BlackchamberX.Tests/BlackchamberX.Tests.csproj` | Test | - |
+
+## Project dependency graph
+
+```mermaid
+flowchart LR
+  BlackchamberX_Api[BlackchamberX.Api] --> BlackchamberX_Infrastructure[BlackchamberX.Infrastructure]
+  BlackchamberX_Application[BlackchamberX.Application] --> BlackchamberX_Domain[BlackchamberX.Domain]
+  BlackchamberX_Cli[BlackchamberX.Cli] --> BlackchamberX_Infrastructure[BlackchamberX.Infrastructure]
+  BlackchamberX_Infrastructure[BlackchamberX.Infrastructure] --> BlackchamberX_Application[BlackchamberX.Application]
+  BlackchamberX_UI[BlackchamberX.UI] --> BlackchamberX_Client[BlackchamberX.Client]
+  BlackchamberX_Tests[BlackchamberX.Tests] --> BlackchamberX_Infrastructure[BlackchamberX.Infrastructure]
+  BlackchamberX_Tests[BlackchamberX.Tests] --> BlackchamberX_Api[BlackchamberX.Api]
+  BlackchamberX_Tests[BlackchamberX.Tests] --> BlackchamberX_Client[BlackchamberX.Client]
+```
+
+## Top folders (code files)
+
+| Folder | Files |
+|--------|-------|
+| `src` | 122 |
+| `tests` | 5 |
+
+## Layers found
+
+`Domain` (18 files), `Application` (12 files), `Infrastructure` (59 files), `Api` (7 files), `UI` (24 files), `Services` (7 files), `Data` (1 files)
+
+## Entry points
+
+| File | Line |
+|------|------|
+| `src/BlackchamberX.Api/Program.cs` | 19 |
+
+**Example from this repo**
+
+```csharp
+    Environment.Exit(3);
+}
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ---- decrypt enc: config values (key from CLMS_CONFIG_KEY; never committed)
+ConfigProtector.DecryptInPlace(builder.Configuration);
+```
+
+## Request / data flow in this repo
+
+```mermaid
+flowchart LR
+  U[User] --> P[Presentation]
+  P --> S[Services 15 files]
+  S --> D[Data 5 files]
+  D --> DB[(Storage)]
+```
+
+DI registrations: 68. Docker files: `docker-compose.yml`, `Dockerfile`.
+
+## Architecture checks for this repo
+
+| Check | Status |
+|-------|--------|
+| Layers separated | Yes |
+| Dependency injection used | Yes |
+| Docker support | Yes |
+| Test project | Yes |
+
+**When:** Read this file before you add a project or move code between layers.
+**Why:** Each layer has one job. Wrong references make the code hard to change.
+**How:** Keep references pointing inward (UI -> Services -> Domain). Do not reference UI from Domain.
+
+---
+
+## Reference (general rules)
+
+The rules below apply to all repositories.
+
 
 This file gives the standard architecture for apps in this account.
 Each repository can change details. The repository README gives those details.
 
-## Layers (Clean Architecture)
+### Layers (Clean Architecture)
 
 ```mermaid
 flowchart TB
@@ -18,13 +112,13 @@ flowchart TB
 3. The Infrastructure layer implements the interfaces of the Application layer.
 4. The Presentation layer calls the Application layer only.
 
-## Modular monolith
+### Modular monolith
 
 1. Start as a modular monolith. Split into services only when you must.
 2. Give each module its own folder, data, and public interface.
 3. A module must not read the tables of another module.
 
-## Request flow (API)
+### Request flow (API)
 
 ```mermaid
 sequenceDiagram
@@ -45,7 +139,7 @@ sequenceDiagram
   E-->>C: JSON or ProblemDetails
 ```
 
-## Scale (target: 10 million+ concurrent users)
+### Scale (target: 10 million+ concurrent users)
 
 | Concern | Solution |
 |---------|----------|
@@ -60,18 +154,19 @@ sequenceDiagram
 
 NOTE: Use the CAP trade-off for each data store. Select consistency or availability for each feature.
 
-## Storage
+### Storage
 
 1. Use local encrypted storage by default.
 2. Use Azure Blob Storage only as an optional switch.
 
-## Deployment
+### Deployment
 
 1. Add a `Dockerfile` and a `compose.yaml`.
 2. Use health checks.
 3. Keep config in environment variables and encrypted settings.
 
-## Decisions
+### Decisions
 
 Write an Architecture Decision Record (ADR) for each large decision.
 Put ADRs in `docs/adr/`.
+
