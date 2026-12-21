@@ -3,7 +3,7 @@
 ## Change
 
 Added the `developer/` folder. It has workflow, coding standards, OOP, SOLID, DSA,
-memory management, security, design patterns, and architecture files.
+memory management, security, design patterns, architecture, and AI-model (.NET) files.
 It also has 23 feature workflow files in `developer/features/`.
 
 ```mermaid
