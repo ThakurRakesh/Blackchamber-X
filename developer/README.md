@@ -24,6 +24,7 @@ Generated: 2026-12-21
 | [DSA.md](DSA.md) | Data structures, algorithms, Big-O |
 | [MEMORY-MANAGEMENT.md](MEMORY-MANAGEMENT.md) | GC, dispose, leaks, allocations |
 | [DESIGN-PATTERNS.md](DESIGN-PATTERNS.md) | Creational, structural, behavioral patterns |
+| [AI-MODELS-DOTNET.md](AI-MODELS-DOTNET.md) | Call AI models from .NET: chat, streaming, tools, embeddings, local models |
 | [WRITING-RULES-STE100.md](WRITING-RULES-STE100.md) | How to write these documents |
 
 ## Features on this branch
