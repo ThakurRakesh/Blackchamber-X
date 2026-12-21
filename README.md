@@ -523,3 +523,8 @@ Blackchamber-X re-implements concepts from leading open-source projects in .NET 
 Copyright (c) 2026 Rakesh Kumar <rakkarajput@gmail.com>. All rights reserved.
 
 This software and associated documentation files are proprietary and confidential. No rights are granted without written permission from the copyright holder.
+
+
+## Developer Docs
+
+Read [developer/README.md](developer/README.md) for the workflow, coding standards, OOP, SOLID, DSA, memory management, security, design patterns, architecture, and the workflow for each feature. All files use ASD-STE100 Simplified Technical English.
