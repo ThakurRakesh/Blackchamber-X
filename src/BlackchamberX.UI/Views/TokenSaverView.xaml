@@ -1,0 +1,23 @@
+<UserControl x:Class="BlackchamberX.UI.Views.TokenSaverView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgDark}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24">
+        <StackPanel MaxWidth="1600" HorizontalAlignment="Stretch">
+            <TextBlock Text="Token saver &amp; search" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+            <TextBlock Text="Keep only the sentences that answer your question inside a token budget, and search text with highlighted results." FontSize="13" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,16" />
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="INPUT" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<TextBlock Text="Question / search" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><TextBox x:Name="TxtQuery" Padding="6" /><TextBlock Text="Context (blank lines split documents for search)" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><TextBox x:Name="TxtContext" Padding="6" AcceptsReturn="True" MinHeight="200" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/><TextBlock Text="Token budget" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><TextBox x:Name="TxtBudget" Padding="6" Width="100" HorizontalAlignment="Left" Text="256"/><WrapPanel><Button x:Name="BtnCompress" Content="Compress" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" Margin="0,8,8,0" Click="BtnCompress_Click" /><Button x:Name="BtnSearch" Content="Search" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnSearch_Click" /></WrapPanel>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="RESULT" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<TextBlock x:Name="TxtStats" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6" /><TextBox x:Name="TxtOut" IsReadOnly="True" TextWrapping="Wrap" MinHeight="120" Padding="8" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" /><ItemsControl x:Name="ListHits" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

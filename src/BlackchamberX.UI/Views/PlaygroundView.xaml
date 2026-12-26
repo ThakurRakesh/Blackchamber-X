@@ -1,0 +1,23 @@
+<UserControl x:Class="BlackchamberX.UI.Views.PlaygroundView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgDark}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24">
+        <StackPanel MaxWidth="1600" HorizontalAlignment="Stretch">
+            <TextBlock Text="Chat playground" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+            <TextBlock Text="Stream answers from a local GGUF model with live speed stats. The token saver condenses older turns to save context." FontSize="13" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,16" />
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="SETTINGS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<WrapPanel><StackPanel Margin="0,0,12,0"><TextBlock Text="Model" Foreground="{StaticResource TextMuted}" FontSize="12" /><ComboBox x:Name="CmbModel" Width="260" /></StackPanel><StackPanel Margin="0,0,12,0"><TextBlock Text="Temperature" Foreground="{StaticResource TextMuted}" FontSize="12" /><TextBox x:Name="TxtTemp" Width="80" Text="0.7" Padding="4" /></StackPanel><StackPanel Margin="0,0,12,0"><TextBlock Text="Max tokens" Foreground="{StaticResource TextMuted}" FontSize="12" /><TextBox x:Name="TxtMax" Width="80" Text="256" Padding="4" /></StackPanel><CheckBox x:Name="ChkSave" Content="Token saver" IsChecked="True" Foreground="{StaticResource TextLight}" VerticalAlignment="Bottom" Margin="0,0,0,4" /></WrapPanel><TextBlock Text="System prompt (optional)" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><TextBox x:Name="TxtSystem" Padding="6" AcceptsReturn="True" MinHeight="50" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="CHAT" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<TextBox x:Name="TxtChat" IsReadOnly="True" TextWrapping="Wrap" MinHeight="300" MaxHeight="900" VerticalScrollBarVisibility="Auto" Padding="8" Background="{StaticResource BgDark}" Foreground="{StaticResource TextLight}" /><TextBlock x:Name="TxtStats" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" /><TextBlock Text="Message" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><TextBox x:Name="TxtMessage" Padding="6" AcceptsReturn="True" MinHeight="60" TextWrapping="Wrap"/><WrapPanel><Button x:Name="BtnSend" Content="Send" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" Margin="0,8,8,0" Click="BtnSend_Click" /><Button x:Name="BtnStop" Content="Stop" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnStop_Click" /><Button x:Name="BtnNew" Content="New chat" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnNew_Click" /></WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

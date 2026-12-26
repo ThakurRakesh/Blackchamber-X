@@ -75,6 +75,7 @@
 
             <!-- Navigation Sidebar -->
             <Border Grid.Column="0" Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="0,0,1,0" Padding="12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <TextBlock Text="STUDIO NAVIGATION" Foreground="{StaticResource TextMuted}" FontSize="10" FontWeight="Bold" Margin="4,0,0,8" />
 
@@ -102,13 +103,45 @@
                     <Button x:Name="NavAudit" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="NavAudit_Click" Margin="0,2">
                         <TextBlock Text="🔒 Audit &amp; Tamper Log" />
                     </Button>
+
+                    <TextBlock Text="LOCAL ENGINE (C++)" Foreground="{StaticResource TextMuted}" FontSize="10" FontWeight="Bold" Margin="4,14,0,8" />
+                    <Button x:Name="NavLocalModels" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="NavLocalModels_Click" Margin="0,2">
+                        <TextBlock Text="📦 Local Models" />
+                    </Button>
+                    <Button x:Name="NavPlayground" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="NavPlayground_Click" Margin="0,2">
+                        <TextBlock Text="💡 Chat Playground" />
+                    </Button>
+                    <Button x:Name="NavBrowser" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="NavBrowser_Click" Margin="0,2">
+                        <TextBlock Text="🌐 Browser Agent" />
+                    </Button>
+                    <Button x:Name="NavTokens" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="NavTokens_Click" Margin="0,2">
+                        <TextBlock Text="✂ Token Saver &amp; Search" />
+                    </Button>
+
+                    <TextBlock Text="SECURITY" Foreground="{StaticResource TextMuted}" FontSize="10" FontWeight="Bold" Margin="4,14,0,8" />
+                    <Button x:Name="NavLab" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="NavLab_Click" Margin="0,2">
+                        <TextBlock Text="🛡 Security Testing Lab" />
+                    </Button>
+                    <Button x:Name="NavCrypto" Style="{StaticResource NavButton}" HorizontalContentAlignment="Left" Click="NavCrypto_Click" Margin="0,2">
+                        <TextBlock Text="🔐 Encryption" />
+                    </Button>
                 </StackPanel>
+                </ScrollViewer>
             </Border>
 
             <!-- Content Area -->
             <Grid Grid.Column="1" Background="{StaticResource BgDark}">
                 <!-- Dynamic View Panel -->
                 <ContentControl x:Name="MainContent" />
+                <!-- loader: visible while any request runs -->
+                <Border x:Name="BusyOverlay" Visibility="Collapsed" Background="#99000000">
+                    <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel>
+                            <ProgressBar IsIndeterminate="True" Width="220" Height="6" Foreground="{StaticResource PrimaryBlue}" />
+                            <TextBlock Text="Working…" Foreground="{StaticResource TextLight}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Border>
             </Grid>
         </Grid>
 

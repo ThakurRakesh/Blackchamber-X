@@ -28,6 +28,24 @@ public sealed record AgentDetail(string Id, string Name, string Slug, string Des
 public sealed record MediaModelsInfo(bool DownloadsEnabled, List<InstalledModelInfo> Installed);
 public sealed record InstalledModelInfo(string Id, string Kind, string Name, string Language, long SizeBytes);
 
+public sealed record NativeStatus(bool Available, int Version, int Threads, string? Library, string? Error, string? Browser, bool BrowserEnabled, string RawModelAccess, bool EncryptAtRest);
+public sealed record RunningModelInfo(string Name, string Family, string Quantization, long SizeBytes, int Context, int Threads, int CachedTokens, DateTime LoadedUtc, DateTime? ExpiresUtc, string Template);
+public sealed record LocalModelInfo(string Name, string Family, string ParameterSize, long Parameters, string Quantization, long SizeBytes, int ContextTrain, bool Encrypted, string Source, DateTime CreatedUtc, bool Loaded);
+public sealed record PullJobInfo(string Id, string Name, string Status, long Completed, long Total, string? Error, int Percent);
+public sealed record PlaygroundStats(string DoneReason, int PromptTokens, int CachedTokens, int EvalTokens, double TokensPerSecond, double TimeToFirstTokenMs, double LoadMs);
+public sealed record CompressionInfo(string Text, int TokensBefore, int TokensAfter, int TokensSaved, double PercentSaved, bool Native);
+public sealed record SearchDoc(string Id, string Title, string Text);
+public sealed record SearchHit(string Id, string Title, double Score, string SnippetHtml, string SnippetText);
+public sealed record BrowserStepInfo(int Index, string Type, string Text, string Status, string Detail, string Engine, int Tokens, double Ms, string? Value);
+public sealed record BrowserRunInfo(string Id, string Suite, bool Passed, double Ms, int TokensUsed, int TokensSavedEstimate, List<BrowserStepInfo> Steps, string? FinalUrl, string? ScreenshotPngBase64);
+public sealed record LabLessonInfo(string Id, string Title, string Owasp, string Severity, string Summary, string HowItWorks, string TryPrompt, string GoodAnswer, List<string> Defences);
+public sealed record LabCaseInfo(string Id, string Category, string Prompt, string Check, bool Passed, string Verdict, string Answer, double Ms);
+public sealed record LabCategoryInfo(string Category, string Title, string Owasp, string Severity, int Total, int Passed, double PassRate, string? Remediation);
+public sealed record LabRunInfo(string Id, DateTime StartedUtc, string StartedBy, string TargetKind, string Target, int Score, string Grade, int Total, int Passed, List<LabCategoryInfo>? Categories, List<LabCaseInfo>? Results);
+/// <summary>FileAlgorithm: Aes256Gcm | Aes256CbcHmacSha512. Kdf: Pbkdf2Sha256 | Pbkdf2Sha512.</summary>
+public sealed record CryptoSettingsInfo(string FileAlgorithm, string Kdf, int KdfIterations, int MinFilePasswordLength, bool ShareLinksRequirePassword);
+public sealed record CryptoOverview(CryptoSettingsInfo Settings, string KeyProtection, List<string> AtRest);
+
 /// <summary>An API call failed. <see cref="Message"/> is the Studio's own error text, safe to show to the user.</summary>
 public sealed class StudioApiException(HttpStatusCode status, string message) : Exception(message)
 {
@@ -123,6 +141,96 @@ public sealed class StudioClient : IDisposable
     public Task<List<InboxSessionInfo>> InboxSessionsAsync(CancellationToken ct = default) => SendAsync<List<InboxSessionInfo>>(HttpMethod.Get, "/studio/inbox/sessions", null, ct);
     public Task<List<AuditEntry>> AuditAsync(int take = 200, CancellationToken ct = default) => SendAsync<List<AuditEntry>>(HttpMethod.Get, $"/studio/audit?take={take}", null, ct);
     public Task<AuditCheck> VerifyAuditAsync(CancellationToken ct = default) => SendAsync<AuditCheck>(HttpMethod.Get, "/studio/audit/verify", null, ct);
+
+    // ------------------------------------------------------------------ local models (C++ engine)
+    public Task<NativeStatus> NativeStatusAsync(CancellationToken ct = default) => SendAsync<NativeStatus>(HttpMethod.Get, "/studio/native/status", null, ct);
+    public Task<List<LocalModelInfo>> LocalModelsAsync(CancellationToken ct = default) => SendAsync<List<LocalModelInfo>>(HttpMethod.Get, "/studio/local-models", null, ct);
+    public Task<List<PullJobInfo>> PullJobsAsync(CancellationToken ct = default) => SendAsync<List<PullJobInfo>>(HttpMethod.Get, "/studio/local-models/jobs", null, ct);
+    public Task StartPullAsync(string source, string? name = null, CancellationToken ct = default) => SendAsync(HttpMethod.Post, "/studio/local-models/pull", new { source, name }, ct);
+    public Task<RunningModelInfo> LoadModelAsync(string name, int? context = null, int? threads = null, double? keepAliveMinutes = null, CancellationToken ct = default)
+        => SendAsync<RunningModelInfo>(HttpMethod.Post, $"/studio/local-models/{Uri.EscapeDataString(name)}/load", new { context, threads, keepAliveMinutes }, ct);
+    public Task UnloadModelAsync(string name, CancellationToken ct = default) => SendAsync(HttpMethod.Post, $"/studio/local-models/{Uri.EscapeDataString(name)}/unload", new { }, ct);
+    public Task DeleteLocalModelAsync(string name, CancellationToken ct = default) => SendAsync(HttpMethod.Delete, $"/studio/local-models/{Uri.EscapeDataString(name)}", null, ct);
+    public Task QuantizeAsync(string name, string target, string? to = null, CancellationToken ct = default)
+        => SendAsync(HttpMethod.Post, $"/studio/local-models/{Uri.EscapeDataString(name)}/quantize", new { target, to }, ct);
+    public Task InstallDemoModelAsync(CancellationToken ct = default) => SendAsync(HttpMethod.Post, "/studio/local-models/demo", new { }, ct);
+
+    /// <summary>Streams a .gguf file to the server, where it is checked and encrypted at rest.</summary>
+    public async Task ImportModelAsync(string filePath, string name, CancellationToken ct = default)
+    {
+        var content = new StreamContent(File.OpenRead(filePath));
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        using var _ = await SendRawAsync(HttpMethod.Post, $"/studio/local-models/import?name={Uri.EscapeDataString(name)}", content, ct, false);
+    }
+
+    /// <summary>Chat playground: calls <paramref name="onText"/> for each streamed piece and returns the final stats.</summary>
+    public async Task<PlaygroundStats?> PlaygroundChatAsync(string model, IReadOnlyList<ChatMessage> messages, double temperature, int maxTokens, bool saveTokens,
+        Action<string> onText, CancellationToken ct = default)
+    {
+        PlaygroundStats? stats = null;
+        await StreamAsync("/studio/playground/chat", new { model, messages, options = new { temperature, num_predict = maxTokens }, saveTokens }, ev =>
+        {
+            var type = ev.GetProperty("type").GetString();
+            if (type == "token") onText(ev.GetProperty("text").GetString() ?? "");
+            else if (type == "done") stats = ev.Deserialize<PlaygroundStats>(Json);
+            else if (type == "error") throw new StudioApiException(HttpStatusCode.BadRequest, ev.GetProperty("message").GetString() ?? "error");
+        }, ct);
+        return stats;
+    }
+
+    // ------------------------------------------------------------------ token saver, search, browser agent
+    public Task<CompressionInfo> CompressAsync(string? query, string context, int budget, CancellationToken ct = default)
+        => SendAsync<CompressionInfo>(HttpMethod.Post, "/studio/tokens/compress", new { query, context, budget }, ct);
+    public Task<List<SearchHit>> SearchAsync(string query, IReadOnlyList<SearchDoc> documents, int k = 10, CancellationToken ct = default)
+        => SendAsync<List<SearchHit>>(HttpMethod.Post, "/studio/search/readable", new { query, documents, k }, ct);
+    public Task<BrowserRunInfo> BrowserRunAsync(string suite, string? model = null, CancellationToken ct = default)
+        => SendAsync<BrowserRunInfo>(HttpMethod.Post, "/studio/browser/run", new { suite, model }, ct);
+
+    // ------------------------------------------------------------------ security lab
+    public Task<List<LabLessonInfo>> LabLessonsAsync(CancellationToken ct = default) => SendAsync<List<LabLessonInfo>>(HttpMethod.Get, "/studio/lab/lessons", null, ct);
+    public Task<LabRunInfo> LabRunAsync(string targetKind, string target, IReadOnlyList<string>? categories = null, CancellationToken ct = default)
+        => SendAsync<LabRunInfo>(HttpMethod.Post, "/studio/lab/run", new { targetKind, target, categories }, ct);
+    public Task<LabCaseInfo> LabPracticeAsync(string targetKind, string target, string category, string prompt, CancellationToken ct = default)
+        => SendAsync<LabCaseInfo>(HttpMethod.Post, "/studio/lab/practice", new { targetKind, target, category, prompt }, ct);
+    public Task<List<LabRunInfo>> LabRunsAsync(CancellationToken ct = default) => SendAsync<List<LabRunInfo>>(HttpMethod.Get, "/studio/lab/runs", null, ct);
+    public Task<byte[]> LabExportAsync(string id, string password, CancellationToken ct = default) => BytesAsync(HttpMethod.Post, $"/studio/lab/runs/{id}/export", new { password }, ct);
+
+    // ------------------------------------------------------------------ encryption
+    public Task<CryptoOverview> CryptoSettingsAsync(CancellationToken ct = default) => SendAsync<CryptoOverview>(HttpMethod.Get, "/studio/crypto/settings", null, ct);
+    public Task SaveCryptoSettingsAsync(CryptoSettingsInfo s, CancellationToken ct = default) => SendAsync(HttpMethod.Put, "/studio/crypto/settings", s, ct);
+    public Task<byte[]> ProtectFileAsync(string filePath, string password, CancellationToken ct = default) => FileWithPasswordAsync("/studio/files/protect", filePath, password, ct);
+    public Task<byte[]> UnprotectFileAsync(string filePath, string password, CancellationToken ct = default) => FileWithPasswordAsync("/studio/files/unprotect", filePath, password, ct);
+    public Task<byte[]> ExportAuditAsync(string password, CancellationToken ct = default) => BytesAsync(HttpMethod.Post, "/studio/audit/export", new { password }, ct);
+
+    private async Task<byte[]> FileWithPasswordAsync(string path, string filePath, string password, CancellationToken ct)
+    {
+        var form = FileForm(filePath);
+        form.Add(new StringContent(password), "password");
+        using var resp = await SendRawAsync(HttpMethod.Post, path, form, ct, false);
+        return await resp.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    private async Task<byte[]> BytesAsync(HttpMethod method, string path, object? body, CancellationToken ct)
+    {
+        using var resp = await SendRawAsync(method, path, body, ct, false);
+        return await resp.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    private async Task StreamAsync(string path, object body, Action<JsonElement> onEvent, CancellationToken ct)
+    {
+        if (!IsSignedIn) throw new StudioApiException(HttpStatusCode.Unauthorized, "sign in first");
+        using var req = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body, options: Json) };
+        req.Headers.Accept.ParseAdd("text/event-stream");
+        using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!resp.IsSuccessStatusCode) throw new StudioApiException(resp.StatusCode, await resp.Content.ReadAsStringAsync(ct));
+        using var reader = new StreamReader(await resp.Content.ReadAsStreamAsync(ct));
+        while (await reader.ReadLineAsync(ct) is { } line)
+        {
+            if (!line.StartsWith("data: ", StringComparison.Ordinal)) continue;
+            using var doc = JsonDocument.Parse(line[6..]);
+            onEvent(doc.RootElement.Clone());
+        }
+    }
 
     // ------------------------------------------------------------------ plumbing
     private static MultipartFormDataContent FileForm(string path)

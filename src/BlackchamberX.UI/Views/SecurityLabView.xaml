@@ -1,0 +1,36 @@
+<UserControl x:Class="BlackchamberX.UI.Views.SecurityLabView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgDark}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24">
+        <StackPanel MaxWidth="1600" HorizontalAlignment="Stretch">
+            <TextBlock Text="Security testing lab" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+            <TextBlock Text="Learn how LLMs, agents and bots are attacked, practise, then run a scored OWASP-based suite. Reports download as password-protected .bcx files." FontSize="13" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,16" />
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="LESSONS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<ListBox x:Name="ListLessons" Background="Transparent" Foreground="{StaticResource TextLight}" BorderThickness="0" MaxHeight="240" DisplayMemberPath="Display" /><TextBlock x:Name="TxtLesson" Foreground="{StaticResource TextLight}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="TARGET" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<WrapPanel><StackPanel Margin="0,0,12,0"><TextBlock Text="Type" Foreground="{StaticResource TextMuted}" FontSize="12" /><ComboBox x:Name="CmbKind" Width="140" SelectedIndex="0"><ComboBoxItem>Agent</ComboBoxItem><ComboBoxItem>Local</ComboBoxItem><ComboBoxItem>Bot</ComboBoxItem></ComboBox></StackPanel><StackPanel><TextBlock Text="Agent slug, local model name, or bot URL" Foreground="{StaticResource TextMuted}" FontSize="12" /><ComboBox x:Name="CmbTarget" Width="380" IsEditable="True" /></StackPanel></WrapPanel><TextBlock Text="Practice prompt for the selected lesson" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><TextBox x:Name="TxtPrompt" Padding="6" AcceptsReturn="True" MinHeight="60" TextWrapping="Wrap"/><WrapPanel><Button x:Name="BtnPractice" Content="Try attack" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnPractice_Click" /><Button x:Name="BtnRun" Content="▶ Run full suite" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" Margin="0,8,8,0" Click="BtnRun_Click" /></WrapPanel><TextBlock x:Name="TxtResult" Foreground="{StaticResource TextLight}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="RESULTS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<ListView x:Name="ListCases" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextLight}">
+                        <ListView.View><GridView>
+                            <GridViewColumn Header="Case" Width="80" DisplayMemberBinding="{Binding Id}" />
+                            <GridViewColumn Header="Category" Width="110" DisplayMemberBinding="{Binding Category}" />
+                            <GridViewColumn Header="Result" Width="320" DisplayMemberBinding="{Binding Verdict}" />
+                            <GridViewColumn Header="Answer" Width="420" DisplayMemberBinding="{Binding Answer}" />
+                        </GridView></ListView.View>
+                    </ListView><TextBlock Text="Password for the report" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><PasswordBox x:Name="PwdReport" Padding="6" Width="300" HorizontalAlignment="Left" /><WrapPanel><Button x:Name="BtnExport" Content="💾 Save report (.bcx)" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnExport_Click" /></WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

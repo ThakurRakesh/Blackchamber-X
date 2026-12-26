@@ -13,6 +13,7 @@ public partial class MainWindow : Window
 
     /// <summary>The signed-in API session every screen uses.</summary>
     public StudioClient Client { get; }
+    private int _busy;
 
     public MainWindow(StudioClient client)
     {
@@ -38,6 +39,7 @@ public partial class MainWindow : Window
         try
         {
             Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+            if (++_busy == 1) BusyOverlay.Visibility = Visibility.Visible;
             await work();
             return true;
         }
@@ -52,7 +54,11 @@ public partial class MainWindow : Window
             MessageBox.Show(this, App.Describe(ex), "Blackchamber-X", MessageBoxButton.OK, ex is StudioApiException ? MessageBoxImage.Warning : MessageBoxImage.Error);
             return false;
         }
-        finally { Mouse.OverrideCursor = null; }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+            if (--_busy == 0) BusyOverlay.Visibility = Visibility.Collapsed;
+        }
     }
 
     private async void BtnSignOut_Click(object sender, RoutedEventArgs e) => await SignOutAsync();
@@ -142,4 +148,10 @@ public partial class MainWindow : Window
     private void NavCode_Click(object sender, RoutedEventArgs e) => NavigateTo(new CodeGraphView(this));
     private void NavInbox_Click(object sender, RoutedEventArgs e) => NavigateTo(new InboxView(this));
     private void NavAudit_Click(object sender, RoutedEventArgs e) => NavigateTo(new AuditView(this));
+    private void NavLocalModels_Click(object sender, RoutedEventArgs e) => NavigateTo(new LocalModelsView(this));
+    private void NavPlayground_Click(object sender, RoutedEventArgs e) => NavigateTo(new PlaygroundView(this));
+    private void NavBrowser_Click(object sender, RoutedEventArgs e) => NavigateTo(new BrowserAgentView(this));
+    private void NavTokens_Click(object sender, RoutedEventArgs e) => NavigateTo(new TokenSaverView(this));
+    private void NavLab_Click(object sender, RoutedEventArgs e) => NavigateTo(new SecurityLabView(this));
+    private void NavCrypto_Click(object sender, RoutedEventArgs e) => NavigateTo(new EncryptionView(this));
 }

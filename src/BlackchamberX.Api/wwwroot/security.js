@@ -52,13 +52,13 @@ Object.assign(screens, {
     const save = el("button", { type: "button" }, "Save settings");
     save.addEventListener("click", () => guarded(save, async () => {
       await api("PUT", "/studio/crypto/settings", {
-        fileAlgorithm: Number(val("cs-alg")), kdf: Number(val("cs-kdf")), kdfIterations: Number(val("cs-iter")),
+        fileAlgorithm: val("cs-alg"), kdf: val("cs-kdf"), kdfIterations: Number(val("cs-iter")),
         minFilePasswordLength: Number(val("cs-min")), shareLinksRequirePassword: val("cs-share") === "yes"
       });
       showError("Saved.");
     }));
-    const algSel = el("select", { id: "cs-alg" }, el("option", { value: "1", selected: cfg.fileAlgorithm === 1 }, "AES-256-GCM (recommended)"), el("option", { value: "2", selected: cfg.fileAlgorithm === 2 }, "AES-256-CBC + HMAC-SHA-512"));
-    const kdfSel = el("select", { id: "cs-kdf" }, el("option", { value: "2", selected: cfg.kdf === 2 }, "PBKDF2-SHA-512"), el("option", { value: "1", selected: cfg.kdf === 1 }, "PBKDF2-SHA-256"));
+    const algSel = el("select", { id: "cs-alg" }, el("option", { value: "Aes256Gcm", selected: cfg.fileAlgorithm !== "Aes256CbcHmacSha512" }, "AES-256-GCM (recommended)"), el("option", { value: "Aes256CbcHmacSha512", selected: cfg.fileAlgorithm === "Aes256CbcHmacSha512" }, "AES-256-CBC + HMAC-SHA-512"));
+    const kdfSel = el("select", { id: "cs-kdf" }, el("option", { value: "Pbkdf2Sha512", selected: cfg.kdf !== "Pbkdf2Sha256" }, "PBKDF2-SHA-512"), el("option", { value: "Pbkdf2Sha256", selected: cfg.kdf === "Pbkdf2Sha256" }, "PBKDF2-SHA-256"));
     card.append(el("h2", null, "Settings for protected files"),
       el("p", null, el("span", { class: "tag ok" }, "Master key: " + s.keyProtection), " ", ...s.atRest.map(t => el("span", { class: "tag" }, t))),
       el("div", { class: "row" }, field("Cipher", algSel), field("Key derivation", kdfSel),

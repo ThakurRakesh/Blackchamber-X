@@ -1,0 +1,23 @@
+<UserControl x:Class="BlackchamberX.UI.Views.EncryptionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgDark}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24">
+        <StackPanel MaxWidth="1600" HorizontalAlignment="Stretch">
+            <TextBlock Text="Encryption" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+            <TextBlock Text="Protect any file with a password (AES-256 .bcx), open protected files, and tune the settings for protected files." FontSize="13" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,16" />
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="PROTECT OR OPEN A FILE" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<TextBlock Text="Password (10+ characters)" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><PasswordBox x:Name="PwdFile" Padding="6" Width="320" HorizontalAlignment="Left" /><WrapPanel><Button x:Name="BtnProtect" Content="🔒 Protect a file…" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" Margin="0,8,8,0" Click="BtnProtect_Click" /><Button x:Name="BtnOpen" Content="🔓 Open a .bcx file…" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnOpen_Click" /></WrapPanel><TextBlock x:Name="TxtFileResult" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="SETTINGS (ADMIN)" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<TextBlock x:Name="TxtKey" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,8" /><WrapPanel><StackPanel Margin="0,0,12,0"><TextBlock Text="Cipher" Foreground="{StaticResource TextMuted}" FontSize="12" /><ComboBox x:Name="CmbAlg" Width="240"><ComboBoxItem>AES-256-GCM (recommended)</ComboBoxItem><ComboBoxItem>AES-256-CBC + HMAC-SHA-512</ComboBoxItem></ComboBox></StackPanel><StackPanel Margin="0,0,12,0"><TextBlock Text="Key derivation" Foreground="{StaticResource TextMuted}" FontSize="12" /><ComboBox x:Name="CmbKdf" Width="180"><ComboBoxItem>PBKDF2-SHA-256</ComboBoxItem><ComboBoxItem>PBKDF2-SHA-512</ComboBoxItem></ComboBox></StackPanel><StackPanel Margin="0,0,12,0"><TextBlock Text="Iterations" Foreground="{StaticResource TextMuted}" FontSize="12" /><TextBox x:Name="TxtIter" Width="120" Padding="4" /></StackPanel><StackPanel Margin="0,0,12,0"><TextBlock Text="Min password length" Foreground="{StaticResource TextMuted}" FontSize="12" /><TextBox x:Name="TxtMin" Width="80" Padding="4" /></StackPanel><CheckBox x:Name="ChkShare" Content="Share links need a password" Foreground="{StaticResource TextLight}" VerticalAlignment="Bottom" /></WrapPanel><WrapPanel><Button x:Name="BtnSave" Content="Save settings" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" Margin="0,8,8,0" Click="BtnSave_Click" /><Button x:Name="BtnAudit" Content="Export audit log (.bcx)…" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnAudit_Click" /></WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
