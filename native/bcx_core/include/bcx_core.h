@@ -68,6 +68,8 @@ BCX_API void bcx_gguf_close(void* gguf);
 BCX_API int32_t bcx_gguf_quantize(const char* in_path, const char* out_path, int32_t target, int32_t threads, char* err, int32_t err_cap);
 /* Writes a tiny random Llama-architecture GGUF (test fixture / demo). */
 BCX_API int32_t bcx_gguf_write_tiny_llama(const char* path, uint32_t seed);
+/* arch: llama, qwen2, phi3 (fused qkv / gate-up), gemma3 (post norms, sliding window). Same seed = same weights. */
+BCX_API int32_t bcx_gguf_write_tiny_model(const char* path, uint32_t seed, const char* arch);
 
 /* ---------- local LLM runner (Llama / Mistral / Qwen2 / Qwen3 families) ---------- */
 BCX_API void* bcx_llm_load(const char* path, int32_t n_ctx, int32_t threads, char* err, int32_t err_cap);

@@ -129,7 +129,7 @@ Object.assign(screens, {
     const pv = k => (p.parameters && p.parameters[k] !== undefined ? String(p.parameters[k]) : "");
     card.append(el("h2", null, "Preset"),
       field("System prompt", el("textarea", { id: "pp-system" }, p.system || "")),
-      el("div", { class: "row" }, field("Chat template", select("pp-template", ["auto", "chatml", "llama3", "mistral", "phi3", "gemma", "plain"], p.template || "auto")),
+      el("div", { class: "row" }, field("Chat template", select("pp-template", ["auto", "jinja", "chatml", "llama3", "mistral", "phi3", "gemma", "plain"], p.template || "auto")),
         ...["temperature", "top_k", "top_p", "min_p", "repeat_penalty", "num_predict", "num_ctx"].map(k => field(k, input("pp-" + k, { type: "number", step: "any", value: pv(k) })))),
       field("Stop sequences (comma separated)", input("pp-stop", { value: (p.stop || []).join(", ") })), saveBtn);
 

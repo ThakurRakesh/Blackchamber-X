@@ -410,3 +410,63 @@ public class LocalModelApiTests(StudioFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.PostAsJsonAsync("/studio/browser/run", new { suite = "nav: http://localhost/" })).StatusCode);
     }
 }
+
+/// <summary>In-house Jinja subset for GGUF chat templates.</summary>
+public class MiniJinjaTests
+{
+    private static string R(string t, Dictionary<string, object?>? vars = null) => MiniJinja.Render(t, vars ?? new());
+
+    private static List<object?> Msgs(params (string role, string content)[] m)
+        => m.Select(x => (object?)new Dictionary<string, object?> { ["role"] = x.role, ["content"] = x.content }).ToList();
+
+    [Fact]
+    public void Renders_a_chatml_loop_with_whitespace_control()
+    {
+        const string t = "{%- for m in messages -%}<|im_start|>{{ m.role }}\n{{ m['content'] | trim }}<|im_end|>\n{%- if not loop.last %}\n{% endif -%}{%- endfor %}{% if add_generation_prompt %}\n<|im_start|>assistant\n{% endif %}";
+        var s = R(t, new() { ["messages"] = Msgs(("user", " hi "), ("assistant", "yo")), ["add_generation_prompt"] = true });
+        Assert.Equal("<|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant\nyo<|im_end|>\n<|im_start|>assistant\n", s);
+    }
+
+    [Theory]
+    [InlineData("{{ 1 + 2 * 3 }}", "7")]
+    [InlineData("{{ 'a' ~ 1 ~ true }}", "a1True")]
+    [InlineData("{{ [1,2,3] | length }}", "3")]
+    [InlineData("{{ 'Hello'[1:3] }}", "el")]
+    [InlineData("{{ 'x' if false else 'y' }}", "y")]
+    [InlineData("{{ undefined_thing is defined }}", "False")]
+    [InlineData("{{ 'abc'.startswith('ab') and 'c' in 'abc' }}", "True")]
+    [InlineData("{% set ns = namespace(n=0) %}{% for i in range(4) %}{% set ns.n = ns.n + i %}{% endfor %}{{ ns.n }}", "6")]
+    [InlineData("{{ {'a': 1}.get('b', 'none') }}", "none")]
+    [InlineData("{{ ['a','b'] | join('-') }}{# comment #}", "a-b")]
+    [InlineData("{% for x in [3,1] if x > 2 %}{{ x }}{% else %}none{% endfor %}", "3")]
+    [InlineData("{{ {'k': 'v'} | tojson }}", "{\"k\":\"v\"}")]
+    public void Evaluates_expressions(string template, string expected) => Assert.Equal(expected, R(template));
+
+    [Fact]
+    public void Unsupported_features_throw_so_the_caller_can_fall_back()
+    {
+        Assert.Throws<MiniJinja.TemplateException>(() => R("{% macro x() %}{% endmacro %}"));
+        Assert.Throws<MiniJinja.TemplateException>(() => R("{{ raise_exception('no system role') }}"));
+        Assert.Null(ChatTemplates.TryCompile("{% macro x() %}{% endmacro %}", "<s>", "</s>"));
+    }
+
+    /// <summary>Real templates of downloaded models (BCX_TEST_GGUF_DIR); skipped when absent.</summary>
+    [Fact]
+    public void Renders_real_model_templates_when_present()
+    {
+        var dir = BlackchamberX.Domain.Common.Env.Get("TEST_GGUF_DIR");
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir) || !BcxNative.IsAvailable) return;
+        foreach (var f in Directory.GetFiles(dir, "*.gguf"))
+        {
+            var meta = JsonNode.Parse(BcxNative.GgufInfoJson(f))!["metadata"]!;
+            var t = (string?)meta["tokenizer.chat_template"];
+            if (t is null) continue;
+            MiniJinja j;
+            try { j = new MiniJinja(t); }
+            catch (MiniJinja.TemplateException e) { throw new Xunit.Sdk.XunitException(Path.GetFileName(f) + ": " + e.Message); }
+            var text = ChatTemplates.RenderJinja(j, new[] { new LocalChatMessage("system", "Be brief."), new LocalChatMessage("user", "What is 2+2?") }, "<bos>", "<eos>");
+            Assert.Contains("What is 2+2?", text);
+            Assert.Contains("Be brief.", text);
+        }
+    }
+}

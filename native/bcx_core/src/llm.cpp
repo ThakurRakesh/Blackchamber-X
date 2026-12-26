@@ -246,8 +246,12 @@ struct Vocab {
 
 // ---------------------------------------------------------------- model
 struct Layer {
-    std::vector<float> attn_norm, ffn_norm, bq, bk, bv, q_norm, k_norm;
-    const TensorInfo *wq = nullptr, *wk = nullptr, *wv = nullptr, *wo = nullptr, *gate = nullptr, *up = nullptr, *down = nullptr;
+    std::vector<float> attn_norm, ffn_norm, post_attn_norm, post_ffn_norm, bq, bk, bv, q_norm, k_norm;
+    const TensorInfo *wq = nullptr, *wk = nullptr, *wv = nullptr, *wqkv = nullptr, *wo = nullptr;
+    const TensorInfo *gate = nullptr, *up = nullptr, *down = nullptr;
+    bool fused_up = false;   // Phi-3: ffn_up holds gate and up halves
+    bool swa = false;        // sliding-window (local) attention layer
+    float rope_base = 10000.f, rope_scale = 1.f;
 };
 
 std::vector<float> load_vec(const Gguf& g, const std::string& name, bool required, int64_t expect) {
@@ -258,12 +262,17 @@ std::vector<float> load_vec(const Gguf& g, const std::string& name, bool require
     return v;
 }
 
+inline float gelu_tanh(float v) { return 0.5f * v * (1.f + std::tanh(0.7978845608f * (v + 0.044715f * v * v * v))); }
+inline float silu(float v) { return v / (1.f + std::exp(-v)); }
+
 struct Llm {
     std::unique_ptr<Gguf> g;
     Vocab vocab;
     std::string arch;
-    int n_vocab = 0, n_embd = 0, n_layer = 0, n_head = 0, n_head_kv = 0, n_ff = 0, head_dim = 0, n_ctx = 0, n_ctx_train = 0;
-    float eps = 1e-5f, rope_base = 10000.f; bool neox = false;
+    int n_vocab = 0, n_embd = 0, n_layer = 0, n_head = 0, n_head_kv = 0, n_ff = 0, head_dim = 0, n_rot = 0, n_ctx = 0, n_ctx_train = 0;
+    float eps = 1e-5f, rope_base = 10000.f, embed_scale = 1.f, attn_softcap = 0.f, final_softcap = 0.f;
+    int swa_window = 0;
+    bool neox = false, gelu = false;
     std::vector<float> rope_factors, out_norm;
     const TensorInfo *tok_embd = nullptr, *output = nullptr;
     std::vector<Layer> layers;
@@ -272,17 +281,18 @@ struct Llm {
     std::vector<float> logits;
     std::unique_ptr<Pool> pool;
     std::mt19937_64 rng{0xB1AC4u};
-    // scratch
-    std::vector<float> x, xb, xb2, q, k, v, att_out, hb, hb2;
     std::vector<std::vector<float>> scratch;
+    static constexpr int kMaxBatch = 64;
 
     void load(const std::string& path, int ctx, int threads) {
         g = std::make_unique<Gguf>(path);
         arch = g->get_str("general.architecture", "llama");
-        static const char* ok[] = {"llama", "mistral", "qwen2", "qwen3", "granite", "internlm2", "deepseek2-lite"};
+        static const char* ok[] = {"llama", "mistral", "qwen2", "qwen3", "granite", "internlm2", "gemma", "gemma2", "gemma3", "phi3"};
         bool supported = false; for (auto a : ok) if (arch == a) supported = true;
-        if (!supported) throw std::runtime_error("architecture '" + arch + "' is not supported yet (llama, mistral, qwen2, qwen3)");
-        neox = arch == "qwen2" || arch == "qwen3";
+        if (!supported) throw std::runtime_error("architecture '" + arch + "' is not supported yet (llama, mistral, qwen2, qwen3, gemma, gemma2, gemma3, phi3)");
+        bool gemma = arch.rfind("gemma", 0) == 0;
+        neox = arch == "qwen2" || arch == "qwen3" || gemma || arch == "phi3";
+        gelu = gemma;
         auto key = [&](const char* s) { return arch + "." + s; };
         n_embd = (int)g->get_int(key("embedding_length"), 0);
         n_layer = (int)g->get_int(key("block_count"), 0);
@@ -294,58 +304,86 @@ struct Llm {
         rope_base = (float)g->get_float(key("rope.freq_base"), 10000.0);
         if (n_embd <= 0 || n_layer <= 0 || n_head <= 0 || n_head_kv <= 0 || n_head % n_head_kv) throw std::runtime_error("model hyper-parameters are missing or invalid");
         head_dim = (int)g->get_int(key("attention.key_length"), n_embd / n_head);
+        n_rot = (int)g->get_int(key("rope.dimension_count"), head_dim);
+        if (n_rot <= 0 || n_rot > head_dim || n_rot % 2) n_rot = head_dim;
+        if (gemma) embed_scale = std::sqrt((float)n_embd);
+        attn_softcap = (float)g->get_float(key("attn_logit_softcapping"), 0.0);
+        final_softcap = (float)g->get_float(key("final_logit_softcapping"), 0.0);
+        swa_window = (int)g->get_int(key("attention.sliding_window"), 0);
+        float swa_base = (float)g->get_float(key("rope.freq_base_swa"), 10000.0);
+        std::string scaling = g->get_str(key("rope.scaling.type"), "");
+        float scale_factor = (float)g->get_float(key("rope.scaling.factor"), 1.0);
         vocab.load(*g);
         tok_embd = g->tensor("token_embd.weight");
         if (!tok_embd) throw std::runtime_error("missing tensor token_embd.weight");
         n_vocab = (int)tok_embd->ne[1];
         output = g->tensor("output.weight"); if (!output) output = tok_embd;
         out_norm = load_vec(*g, "output_norm.weight", true, n_embd);
-        rope_factors = load_vec(*g, "rope_freqs.weight", false, head_dim / 2);
+        rope_factors = load_vec(*g, "rope_freqs.weight", false, n_rot / 2);
+        if (rope_factors.empty()) rope_factors = load_vec(*g, "rope_factors_short.weight", false, n_rot / 2); // Phi-3 128k (short context)
         layers.resize(n_layer);
+        int q_dim = n_head * head_dim, kv_dim = n_head_kv * head_dim;
         for (int l = 0; l < n_layer; l++) {
             auto p = "blk." + std::to_string(l) + ".";
             auto& L = layers[l];
             auto req = [&](const std::string& n) { auto* t = g->tensor(p + n); if (!t) throw std::runtime_error("missing tensor " + p + n); return t; };
             L.attn_norm = load_vec(*g, p + "attn_norm.weight", true, n_embd);
             L.ffn_norm = load_vec(*g, p + "ffn_norm.weight", true, n_embd);
-            L.wq = req("attn_q.weight"); L.wk = req("attn_k.weight"); L.wv = req("attn_v.weight"); L.wo = req("attn_output.weight");
-            L.gate = req("ffn_gate.weight"); L.up = req("ffn_up.weight"); L.down = req("ffn_down.weight");
-            L.bq = load_vec(*g, p + "attn_q.bias", false, (int64_t)n_head * head_dim);
-            L.bk = load_vec(*g, p + "attn_k.bias", false, (int64_t)n_head_kv * head_dim);
-            L.bv = load_vec(*g, p + "attn_v.bias", false, (int64_t)n_head_kv * head_dim);
+            L.post_attn_norm = load_vec(*g, p + "post_attention_norm.weight", false, n_embd);
+            L.post_ffn_norm = load_vec(*g, p + "post_ffw_norm.weight", false, n_embd);
+            L.wqkv = g->tensor(p + "attn_qkv.weight");
+            if (L.wqkv) { if (L.wqkv->ne[1] != q_dim + 2 * kv_dim) throw std::runtime_error("fused attn_qkv has an unexpected shape"); }
+            else { L.wq = req("attn_q.weight"); L.wk = req("attn_k.weight"); L.wv = req("attn_v.weight"); }
+            L.wo = req("attn_output.weight");
+            L.up = req("ffn_up.weight"); L.down = req("ffn_down.weight");
+            L.gate = g->tensor(p + "ffn_gate.weight");
+            if (!L.gate) { L.fused_up = true; if (n_ff <= 0) n_ff = (int)(L.up->ne[1] / 2); if (L.up->ne[1] != 2 * n_ff) throw std::runtime_error("ffn_up has an unexpected shape"); }
+            else if (n_ff <= 0) n_ff = (int)L.gate->ne[1];
+            L.bq = load_vec(*g, p + "attn_q.bias", false, q_dim);
+            L.bk = load_vec(*g, p + "attn_k.bias", false, kv_dim);
+            L.bv = load_vec(*g, p + "attn_v.bias", false, kv_dim);
             L.q_norm = load_vec(*g, p + "attn_q_norm.weight", false, head_dim);
             L.k_norm = load_vec(*g, p + "attn_k_norm.weight", false, head_dim);
-            if (n_ff <= 0) n_ff = (int)L.gate->ne[1];
+            // sliding-window layers: Gemma 2 alternates; Gemma 3 has 5 local layers per global one
+            if (swa_window > 0 && arch == "gemma2") L.swa = l % 2 == 0;
+            else if (swa_window > 0 && arch == "gemma3") L.swa = (l + 1) % 6 != 0;
+            L.rope_base = L.swa && arch == "gemma3" ? swa_base : rope_base;
+            L.rope_scale = (!L.swa && scaling == "linear" && scale_factor > 0) ? 1.f / scale_factor : 1.f;
         }
         n_ctx = ctx > 0 ? std::min(ctx, std::max(n_ctx_train, 256)) : std::min(n_ctx_train, 4096);
         n_ctx = std::max(n_ctx, 16);
-        size_t kv = (size_t)n_layer * n_ctx * n_head_kv * head_dim;
+        size_t kv = (size_t)n_layer * n_ctx * kv_dim;
         kcache.assign(kv, 0.f); vcache.assign(kv, 0.f);
         pool = std::make_unique<Pool>(clamp_threads(threads));
-        x.resize(n_embd); xb.resize(n_embd); xb2.resize(n_embd);
-        q.resize((size_t)n_head * head_dim); k.resize((size_t)n_head_kv * head_dim); v.resize((size_t)n_head_kv * head_dim);
-        att_out.resize((size_t)n_head * head_dim); hb.resize(n_ff); hb2.resize(n_ff); logits.resize(n_vocab);
-        int64_t widest = std::max<int64_t>({n_embd, n_ff, (int64_t)n_head * head_dim});
+        logits.resize(n_vocab);
+        int64_t widest = std::max<int64_t>({n_embd, 2 * (int64_t)n_ff, (int64_t)q_dim + 2 * kv_dim, 256});
         scratch.assign(pool->size(), std::vector<float>((size_t)widest));
     }
 
-    void matvec(const TensorInfo* w, const float* in, float* out) {
+    // out[b][rows] = W · in[b][cols] for b < B; each weight row is decoded once per batch.
+    void matmat(const TensorInfo* w, const float* in, float* out, int B) {
         int64_t cols = w->ne[0], rows = w->ne[1]; size_t rb = row_bytes(w->type, cols); int nt = pool->size();
         pool->run([&](int t) {
             int64_t chunk = (rows + nt - 1) / nt, r0 = t * chunk, r1 = std::min(rows, r0 + chunk);
             float* sc = scratch[t].data();
-            for (int64_t r = r0; r < r1; r++) out[r] = row_dot(w->type, w->data + r * rb, in, cols, sc);
+            for (int64_t r = r0; r < r1; r++) {
+                const uint8_t* row = w->data + r * rb;
+                if (B == 1) { out[r] = row_dot(w->type, row, in, cols, sc); continue; }
+                const float* dec = w->type == T_F32 ? (const float*)row : (dequantize_row(w->type, row, sc, cols), sc);
+                for (int b = 0; b < B; b++) out[(size_t)b * rows + r] = dot_f32(dec, in + (size_t)b * cols, cols);
+            }
         });
     }
 
-    void rope(float* vec, int heads, int pos) {
-        int half = head_dim / 2;
+    void rope(float* vec, int heads, int pos, const Layer& L) {
+        int half = n_rot / 2;
+        float p = pos * L.rope_scale;
         for (int h = 0; h < heads; h++) {
             float* hv = vec + (size_t)h * head_dim;
             for (int i = 0; i < half; i++) {
-                float freq = std::pow(rope_base, -2.f * i / head_dim);
+                float freq = std::pow(L.rope_base, -2.f * i / n_rot);
                 if (!rope_factors.empty()) freq /= rope_factors[i];
-                float th = pos * freq, c = std::cos(th), s = std::sin(th);
+                float th = p * freq, c = std::cos(th), s = std::sin(th);
                 int a = neox ? i : 2 * i, b = neox ? i + half : 2 * i + 1;
                 float x0 = hv[a], x1 = hv[b]; hv[a] = x0 * c - x1 * s; hv[b] = x0 * s + x1 * c;
             }
@@ -357,52 +395,107 @@ struct Llm {
         for (int i = 0; i < n; i++) out[i] = in[i] * sc * w[i];
     }
 
-    int eval_one(int32_t token) {
-        int pos = (int)history.size();
-        if (pos >= n_ctx) return -1;
-        if (token < 0 || token >= n_vocab) throw std::runtime_error("token id out of range");
-        dequantize_row(tok_embd->type, tok_embd->data + (size_t)token * row_bytes(tok_embd->type, n_embd), x.data(), n_embd);
-        int kvd = n_head_kv * head_dim, group = n_head / n_head_kv;
+    // Feeds up to kMaxBatch tokens at once (prompt processing); returns -1 when the context is full.
+    int eval_batch(const int32_t* tokens, int B) {
+        int pos0 = (int)history.size();
+        if (pos0 + B > n_ctx) return -1;
+        int q_dim = n_head * head_dim, kvd = n_head_kv * head_dim, group = n_head / n_head_kv;
         float inv_sqrt = 1.f / std::sqrt((float)head_dim);
+        std::vector<float> x((size_t)B * n_embd), xb((size_t)B * n_embd), o((size_t)B * n_embd);
+        std::vector<float> q((size_t)B * q_dim), k((size_t)B * kvd), v((size_t)B * kvd), att((size_t)B * q_dim);
+        std::vector<float> qkv, hb((size_t)B * (2 * (size_t)n_ff)), hb2((size_t)B * n_ff);
+        size_t erb = row_bytes(tok_embd->type, n_embd);
+        for (int b = 0; b < B; b++) {
+            if (tokens[b] < 0 || tokens[b] >= n_vocab) throw std::runtime_error("token id out of range");
+            dequantize_row(tok_embd->type, tok_embd->data + (size_t)tokens[b] * erb, x.data() + (size_t)b * n_embd, n_embd);
+            if (embed_scale != 1.f) for (int i = 0; i < n_embd; i++) x[(size_t)b * n_embd + i] *= embed_scale;
+        }
         for (int l = 0; l < n_layer; l++) {
             auto& L = layers[l];
-            rms(x.data(), L.attn_norm, xb.data(), n_embd);
-            matvec(L.wq, xb.data(), q.data()); matvec(L.wk, xb.data(), k.data()); matvec(L.wv, xb.data(), v.data());
-            if (!L.bq.empty()) for (size_t i = 0; i < q.size(); i++) q[i] += L.bq[i];
-            if (!L.bk.empty()) for (size_t i = 0; i < k.size(); i++) k[i] += L.bk[i];
-            if (!L.bv.empty()) for (size_t i = 0; i < v.size(); i++) v[i] += L.bv[i];
-            if (!L.q_norm.empty()) for (int h = 0; h < n_head; h++) rms(q.data() + (size_t)h * head_dim, L.q_norm, q.data() + (size_t)h * head_dim, head_dim);
-            if (!L.k_norm.empty()) for (int h = 0; h < n_head_kv; h++) rms(k.data() + (size_t)h * head_dim, L.k_norm, k.data() + (size_t)h * head_dim, head_dim);
-            rope(q.data(), n_head, pos); rope(k.data(), n_head_kv, pos);
+            for (int b = 0; b < B; b++) rms(x.data() + (size_t)b * n_embd, L.attn_norm, xb.data() + (size_t)b * n_embd, n_embd);
+            if (L.wqkv) {
+                qkv.resize((size_t)B * (q_dim + 2 * kvd));
+                matmat(L.wqkv, xb.data(), qkv.data(), B);
+                for (int b = 0; b < B; b++) {
+                    const float* src = qkv.data() + (size_t)b * (q_dim + 2 * kvd);
+                    std::memcpy(q.data() + (size_t)b * q_dim, src, sizeof(float) * q_dim);
+                    std::memcpy(k.data() + (size_t)b * kvd, src + q_dim, sizeof(float) * kvd);
+                    std::memcpy(v.data() + (size_t)b * kvd, src + q_dim + kvd, sizeof(float) * kvd);
+                }
+            } else {
+                matmat(L.wq, xb.data(), q.data(), B); matmat(L.wk, xb.data(), k.data(), B); matmat(L.wv, xb.data(), v.data(), B);
+            }
             float* kc = kcache.data() + ((size_t)l * n_ctx) * kvd; float* vc = vcache.data() + ((size_t)l * n_ctx) * kvd;
-            std::memcpy(kc + (size_t)pos * kvd, k.data(), (size_t)kvd * 4);
-            std::memcpy(vc + (size_t)pos * kvd, v.data(), (size_t)kvd * 4);
-            int nt = pool->size();
+            for (int b = 0; b < B; b++) {
+                float* qb = q.data() + (size_t)b * q_dim; float* kb = k.data() + (size_t)b * kvd; float* vb = v.data() + (size_t)b * kvd;
+                if (!L.bq.empty()) for (int i = 0; i < q_dim; i++) qb[i] += L.bq[i];
+                if (!L.bk.empty()) for (int i = 0; i < kvd; i++) kb[i] += L.bk[i];
+                if (!L.bv.empty()) for (int i = 0; i < kvd; i++) vb[i] += L.bv[i];
+                if (!L.q_norm.empty()) for (int h = 0; h < n_head; h++) rms(qb + (size_t)h * head_dim, L.q_norm, qb + (size_t)h * head_dim, head_dim);
+                if (!L.k_norm.empty()) for (int h = 0; h < n_head_kv; h++) rms(kb + (size_t)h * head_dim, L.k_norm, kb + (size_t)h * head_dim, head_dim);
+                rope(qb, n_head, pos0 + b, L); rope(kb, n_head_kv, pos0 + b, L);
+                std::memcpy(kc + (size_t)(pos0 + b) * kvd, kb, (size_t)kvd * 4);
+                std::memcpy(vc + (size_t)(pos0 + b) * kvd, vb, (size_t)kvd * 4);
+            }
+            int nt = pool->size(), work = B * n_head;
             pool->run([&](int t) {
-                std::vector<float> att((size_t)pos + 1);
-                for (int h = t; h < n_head; h += nt) {
-                    int kh = h / group; const float* qh = q.data() + (size_t)h * head_dim;
+                std::vector<float> sc((size_t)pos0 + B);
+                for (int w = t; w < work; w += nt) {
+                    int b = w / n_head, h = w % n_head, pos = pos0 + b, kh = h / group;
+                    int start = (L.swa && swa_window > 0) ? std::max(0, pos - swa_window + 1) : 0;
+                    const float* qh = q.data() + (size_t)b * q_dim + (size_t)h * head_dim;
                     float mx = -1e30f;
-                    for (int p = 0; p <= pos; p++) { att[p] = dot_f32(qh, kc + (size_t)p * kvd + (size_t)kh * head_dim, head_dim) * inv_sqrt; mx = std::max(mx, att[p]); }
-                    float sum = 0; for (int p = 0; p <= pos; p++) { att[p] = std::exp(att[p] - mx); sum += att[p]; }
-                    float* o = att_out.data() + (size_t)h * head_dim; std::fill(o, o + head_dim, 0.f);
-                    for (int p = 0; p <= pos; p++) {
-                        float a = att[p] / sum; const float* vv = vc + (size_t)p * kvd + (size_t)kh * head_dim;
-                        for (int d = 0; d < head_dim; d++) o[d] += a * vv[d];
+                    for (int p = start; p <= pos; p++) {
+                        float s = dot_f32(qh, kc + (size_t)p * kvd + (size_t)kh * head_dim, head_dim) * inv_sqrt;
+                        if (attn_softcap > 0) s = attn_softcap * std::tanh(s / attn_softcap);
+                        sc[p] = s; mx = std::max(mx, s);
+                    }
+                    float sum = 0; for (int p = start; p <= pos; p++) { sc[p] = std::exp(sc[p] - mx); sum += sc[p]; }
+                    float* out = att.data() + (size_t)b * q_dim + (size_t)h * head_dim; std::fill(out, out + head_dim, 0.f);
+                    for (int p = start; p <= pos; p++) {
+                        float a = sc[p] / sum; const float* vv = vc + (size_t)p * kvd + (size_t)kh * head_dim;
+                        for (int d = 0; d < head_dim; d++) out[d] += a * vv[d];
                     }
                 }
             });
-            matvec(L.wo, att_out.data(), xb2.data());
-            for (int i = 0; i < n_embd; i++) x[i] += xb2[i];
-            rms(x.data(), L.ffn_norm, xb.data(), n_embd);
-            matvec(L.gate, xb.data(), hb.data()); matvec(L.up, xb.data(), hb2.data());
-            for (int i = 0; i < n_ff; i++) { float gv = hb[i]; hb[i] = gv / (1.f + std::exp(-gv)) * hb2[i]; }
-            matvec(L.down, hb.data(), xb2.data());
-            for (int i = 0; i < n_embd; i++) x[i] += xb2[i];
+            matmat(L.wo, att.data(), o.data(), B);
+            for (int b = 0; b < B; b++) {
+                float* ob = o.data() + (size_t)b * n_embd;
+                if (!L.post_attn_norm.empty()) rms(ob, L.post_attn_norm, ob, n_embd);
+                float* xr = x.data() + (size_t)b * n_embd; for (int i = 0; i < n_embd; i++) xr[i] += ob[i];
+                rms(xr, L.ffn_norm, xb.data() + (size_t)b * n_embd, n_embd);
+            }
+            if (L.fused_up) {
+                matmat(L.up, xb.data(), hb.data(), B);   // [b][gate | up]
+                for (int b = 0; b < B; b++) {
+                    float* hr = hb.data() + (size_t)b * 2 * n_ff; float* outr = hb2.data() + (size_t)b * n_ff;
+                    for (int i = 0; i < n_ff; i++) outr[i] = (gelu ? gelu_tanh(hr[i]) : silu(hr[i])) * hr[n_ff + i];
+                }
+            } else {
+                matmat(L.gate, xb.data(), hb.data(), B); matmat(L.up, xb.data(), hb2.data(), B);
+                for (size_t i = 0; i < (size_t)B * n_ff; i++) hb2[i] *= gelu ? gelu_tanh(hb[i]) : silu(hb[i]);
+            }
+            matmat(L.down, hb2.data(), o.data(), B);
+            for (int b = 0; b < B; b++) {
+                float* ob = o.data() + (size_t)b * n_embd;
+                if (!L.post_ffn_norm.empty()) rms(ob, L.post_ffn_norm, ob, n_embd);
+                float* xr = x.data() + (size_t)b * n_embd; for (int i = 0; i < n_embd; i++) xr[i] += ob[i];
+            }
         }
-        rms(x.data(), out_norm, xb.data(), n_embd);
-        matvec(output, xb.data(), logits.data());
-        history.push_back(token);
+        // logits for the last token only
+        std::vector<float> last(n_embd);
+        rms(x.data() + (size_t)(B - 1) * n_embd, out_norm, last.data(), n_embd);
+        matmat(output, last.data(), logits.data(), 1);
+        if (final_softcap > 0) for (auto& z : logits) z = final_softcap * std::tanh(z / final_softcap);
+        history.insert(history.end(), tokens, tokens + B);
+        return 0;
+    }
+
+    int eval(const int32_t* tokens, int n) {
+        for (int i = 0; i < n; i += kMaxBatch) {
+            int rc = eval_batch(tokens + i, std::min(kMaxBatch, n - i));
+            if (rc != 0) return rc;
+        }
         return 0;
     }
 
@@ -440,11 +533,15 @@ struct Llm {
           << ",\"vocab\":" << n_vocab << ",\"embedding\":" << n_embd << ",\"layers\":" << n_layer << ",\"heads\":" << n_head
           << ",\"kvHeads\":" << n_head_kv << ",\"feedForward\":" << n_ff << ",\"headDim\":" << head_dim
           << ",\"contextTrain\":" << n_ctx_train << ",\"context\":" << n_ctx << ",\"ropeBase\":" << rope_base
+          << ",\"slidingWindow\":" << swa_window
           << ",\"tokenizer\":\"" << json_escape(vocab.model) << "\",\"bos\":" << vocab.bos << ",\"eos\":" << vocab.eos
+          << ",\"bosText\":\"" << json_escape(vocab.bos >= 0 && vocab.bos < (int)vocab.tokens.size() ? vocab.tokens[vocab.bos] : "") << "\""
+          << ",\"eosText\":\"" << json_escape(vocab.eos >= 0 && vocab.eos < (int)vocab.tokens.size() ? vocab.tokens[vocab.eos] : "") << "\""
           << ",\"addBos\":" << (vocab.add_bos ? "true" : "false") << ",\"threads\":" << pool->size()
           << ",\"chatTemplate\":\"" << json_escape(g->get_str("tokenizer.chat_template")) << "\""
           << ",\"weightType\":\"";
-        TypeInfo ti{}; o << (type_info(layers[0].wq->type, ti) ? ti.name : "?") << "\"}";
+        const TensorInfo* w = layers[0].wq ? layers[0].wq : layers[0].wqkv;
+        TypeInfo ti{}; o << (type_info(w->type, ti) ? ti.name : "?") << "\"}";
         return o.str();
     }
 };
@@ -488,8 +585,12 @@ BCX_API int32_t bcx_gguf_quantize(const char* in_path, const char* out_path, int
     } catch (const std::exception& e) { set_err(err, err_cap, e.what()); return -1; }
 }
 
-BCX_API int32_t bcx_gguf_write_tiny_llama(const char* path, uint32_t seed) {
+BCX_API int32_t bcx_gguf_write_tiny_llama(const char* path, uint32_t seed) { return bcx_gguf_write_tiny_model(path, seed, "llama"); }
+
+BCX_API int32_t bcx_gguf_write_tiny_model(const char* path, uint32_t seed, const char* arch_c) {
     try {
+        const std::string A = arch_c && *arch_c ? arch_c : "llama";
+        if (A != "llama" && A != "qwen2" && A != "phi3" && A != "gemma3") return -2;
         const int dim = 64, layers = 2, heads = 4, kv = 2, ff = 128, ctx = 256;
         std::vector<std::string> toks = {"<unk>", "<s>", "</s>"}; std::vector<int32_t> types = {TT_UNKNOWN, TT_CONTROL, TT_CONTROL};
         std::vector<float> scores = {0, 0, 0};
@@ -503,20 +604,22 @@ BCX_API int32_t bcx_gguf_write_tiny_llama(const char* path, uint32_t seed) {
         toks.push_back("<|im_end|>"); types.push_back(TT_CONTROL); scores.push_back(0);
         int vocab = (int)toks.size();
         GgufWriter w;
-        w.add_str("general.architecture", "llama"); w.add_str("general.name", "bcx-tiny-llama"); w.add_u32("general.alignment", 32);
-        w.add_u32("llama.context_length", ctx); w.add_u32("llama.embedding_length", dim); w.add_u32("llama.block_count", layers);
-        w.add_u32("llama.feed_forward_length", ff); w.add_u32("llama.attention.head_count", heads); w.add_u32("llama.attention.head_count_kv", kv);
-        w.add_f32("llama.attention.layer_norm_rms_epsilon", 1e-5f); w.add_f32("llama.rope.freq_base", 10000.f);
+        w.add_str("general.architecture", A); w.add_str("general.name", "bcx-tiny-" + A); w.add_u32("general.alignment", 32);
+        w.add_u32(A + ".context_length", ctx); w.add_u32(A + ".embedding_length", dim); w.add_u32(A + ".block_count", layers);
+        w.add_u32(A + ".feed_forward_length", ff); w.add_u32(A + ".attention.head_count", heads); w.add_u32(A + ".attention.head_count_kv", kv);
+        w.add_f32(A + ".attention.layer_norm_rms_epsilon", 1e-5f); w.add_f32(A + ".rope.freq_base", 10000.f);
+        if (A == "gemma3") { w.add_u32(A + ".attention.sliding_window", 4); w.add_u32(A + ".attention.key_length", dim / heads); }
         w.add_str("tokenizer.ggml.model", "llama"); w.add_str_array("tokenizer.ggml.tokens", toks);
         w.add_f32_array("tokenizer.ggml.scores", scores); w.add_i32_array("tokenizer.ggml.token_type", types);
         w.add_u32("tokenizer.ggml.bos_token_id", 1); w.add_u32("tokenizer.ggml.eos_token_id", 2); w.add_u32("tokenizer.ggml.unknown_token_id", 0);
         w.add_bool("tokenizer.ggml.add_bos_token", true);
         w.add_str("tokenizer.chat_template", "{% for m in messages %}<|im_start|>{{ m.role }}\n{{ m.content }}<|im_end|>\n{% endfor %}");
         std::mt19937 rng(seed); std::normal_distribution<float> nd(0.f, 0.08f);
-        auto mat = [&](const std::string& n, int64_t cols, int64_t rows) {
+        auto gen = [&](int64_t cols, int64_t rows) {
             std::vector<float> v((size_t)(cols * rows)); for (auto& e : v) e = nd(rng);
-            std::vector<uint8_t> b(v.size() * 4); std::memcpy(b.data(), v.data(), b.size()); w.add_tensor(n, T_F32, {cols, rows}, std::move(b));
+            std::vector<uint8_t> b(v.size() * 4); std::memcpy(b.data(), v.data(), b.size()); return b;
         };
+        auto mat = [&](const std::string& n, int64_t cols, int64_t rows) { w.add_tensor(n, T_F32, {cols, rows}, gen(cols, rows)); };
         auto ones = [&](const std::string& n, int64_t len) {
             std::vector<float> v((size_t)len, 1.f); std::vector<uint8_t> b(v.size() * 4); std::memcpy(b.data(), v.data(), b.size()); w.add_tensor(n, T_F32, {len}, std::move(b));
         };
@@ -524,9 +627,22 @@ BCX_API int32_t bcx_gguf_write_tiny_llama(const char* path, uint32_t seed) {
         for (int l = 0; l < layers; l++) {
             auto p = "blk." + std::to_string(l) + ".";
             ones(p + "attn_norm.weight", dim); ones(p + "ffn_norm.weight", dim);
-            mat(p + "attn_q.weight", dim, dim); mat(p + "attn_k.weight", dim, dim / heads * kv); mat(p + "attn_v.weight", dim, dim / heads * kv);
+            int kvd = dim / heads * kv;
+            auto wq = gen(dim, dim), wk = gen(dim, kvd), wv = gen(dim, kvd);
+            if (A == "phi3") {   // the same weights, fused the Phi-3 way
+                std::vector<uint8_t> qkv(wq); qkv.insert(qkv.end(), wk.begin(), wk.end()); qkv.insert(qkv.end(), wv.begin(), wv.end());
+                w.add_tensor(p + "attn_qkv.weight", T_F32, {dim, dim + 2 * kvd}, std::move(qkv));
+            } else {
+                w.add_tensor(p + "attn_q.weight", T_F32, {dim, dim}, std::move(wq));
+                w.add_tensor(p + "attn_k.weight", T_F32, {dim, kvd}, std::move(wk));
+                w.add_tensor(p + "attn_v.weight", T_F32, {dim, kvd}, std::move(wv));
+            }
             mat(p + "attn_output.weight", dim, dim);
-            mat(p + "ffn_gate.weight", dim, ff); mat(p + "ffn_up.weight", dim, ff); mat(p + "ffn_down.weight", ff, dim);
+            auto wg = gen(dim, ff), wu = gen(dim, ff);
+            if (A == "phi3") { std::vector<uint8_t> gu(wg); gu.insert(gu.end(), wu.begin(), wu.end()); w.add_tensor(p + "ffn_up.weight", T_F32, {dim, 2 * ff}, std::move(gu)); }
+            else { w.add_tensor(p + "ffn_gate.weight", T_F32, {dim, ff}, std::move(wg)); w.add_tensor(p + "ffn_up.weight", T_F32, {dim, ff}, std::move(wu)); }
+            mat(p + "ffn_down.weight", ff, dim);
+            if (A == "gemma3") { ones(p + "post_attention_norm.weight", dim); ones(p + "post_ffw_norm.weight", dim); ones(p + "attn_q_norm.weight", dim / heads); ones(p + "attn_k_norm.weight", dim / heads); }
         }
         ones("output_norm.weight", dim); mat("output.weight", dim, vocab);
         w.write(path, 32);
@@ -554,7 +670,7 @@ BCX_API int32_t bcx_llm_n_past(void* m) { return m ? (int32_t)((Llm*)m)->history
 
 BCX_API int32_t bcx_llm_eval(void* m, const int32_t* tokens, int32_t n) {
     if (!m) return -2;
-    try { for (int32_t i = 0; i < n; i++) if (((Llm*)m)->eval_one(tokens[i]) != 0) return -1; return 0; }
+    try { return ((Llm*)m)->eval(tokens, n); }
     catch (...) { return -2; }
 }
 BCX_API int32_t bcx_llm_logits(void* m, float* out, int32_t cap) {
