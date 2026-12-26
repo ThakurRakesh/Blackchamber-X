@@ -40,10 +40,16 @@ public sealed class MiniJinja
 
     private readonly List<Node> _root;
 
+    /// <summary>Compiles a Jinja template.</summary>
+    /// <remarks>How it works: Lexes and parses the template into a node tree once. Purpose: Render it many times without re-parsing.</remarks>
     public MiniJinja(string template) => _root = new Parser(Lex(template)).ParseBlock(out _);
 
+    /// <summary>Compiles and renders a template once.</summary>
+    /// <remarks>How it works: new MiniJinja(template).Render(vars). Purpose: One-off rendering.</remarks>
     public static string Render(string template, IDictionary<string, object?> vars) => new MiniJinja(template).Render(vars);
 
+    /// <summary>Renders the compiled template.</summary>
+    /// <remarks>How it works: Copies the variables into a scope and executes the nodes. Purpose: Chat prompts from the model's template.</remarks>
     public string Render(IDictionary<string, object?> vars)
     {
         var scope = new Dictionary<string, object?>(vars);
@@ -56,6 +62,8 @@ public sealed class MiniJinja
     private enum TokKind { Text, Out, Stmt }
     private sealed record Tok(TokKind Kind, string Body);
 
+    /// <summary>Splits a template into text, output and statement tokens.</summary>
+    /// <remarks>How it works: Finds {{ }}, {% %} and {# #} outside string literals and applies whitespace control. Purpose: First stage of the template engine.</remarks>
     private static List<Tok> Lex(string src)
     {
         var toks = new List<Tok>();
@@ -110,6 +118,8 @@ public sealed class MiniJinja
     {
         private int _p;
 
+        /// <summary>Parses statements until an end keyword.</summary>
+        /// <remarks>How it works: Builds text, output, if, for and set nodes. Purpose: Template parser.</remarks>
         public List<Node> ParseBlock(out string? terminator, params string[] ends)
         {
             var nodes = new List<Node>();
@@ -134,6 +144,8 @@ public sealed class MiniJinja
             return nodes;
         }
 
+        /// <summary>Parses an if/elif/else block.</summary>
+        /// <remarks>How it works: Collects each condition and body. Purpose: Conditional sections.</remarks>
         private Node ParseIf(string cond)
         {
             var branches = new List<(Expr?, List<Node>)>();
@@ -148,6 +160,8 @@ public sealed class MiniJinja
             }
         }
 
+        /// <summary>Parses a for loop.</summary>
+        /// <remarks>How it works: Reads loop variables, the iterable, an optional filter and else block. Purpose: Loops over messages.</remarks>
         private Node ParseFor(string head)
         {
             var inIdx = head.IndexOf(" in ", StringComparison.Ordinal);
@@ -164,6 +178,8 @@ public sealed class MiniJinja
             return new ForNode(vars, iter, filter, body, els);
         }
 
+        /// <summary>Parses a set statement.</summary>
+        /// <remarks>How it works: Supports name = expr and namespace.attr = expr. Purpose: Template variables.</remarks>
         private Node ParseSet(string body)
         {
             var eq = body.IndexOf('=');
@@ -181,6 +197,8 @@ public sealed class MiniJinja
         private readonly List<string> _t = new();
         private int _p;
 
+        /// <summary>Creates an expression parser.</summary>
+        /// <remarks>How it works: Tokenises the expression text. Purpose: Jinja expressions.</remarks>
         public ExprParser(string s)
         {
             var i = 0;
@@ -229,13 +247,25 @@ public sealed class MiniJinja
         }
 
         private string? Peek => _p < _t.Count ? _t[_p] : null;
+        /// <summary>Returns the next expression token.</summary>
+        /// <remarks>How it works: Throws at the end of input. Purpose: Expression parser.</remarks>
         private string Next() => _p < _t.Count ? _t[_p++] : throw new TemplateException("unexpected end of expression");
+        /// <summary>Requires a specific token.</summary>
+        /// <remarks>How it works: Throws when the next token differs. Purpose: Expression parser.</remarks>
         private void Expect(string s) { if (Next() != s) throw new TemplateException($"expected '{s}'"); }
+        /// <summary>Consumes a word when it is next.</summary>
+        /// <remarks>How it works: Returns whether it was consumed. Purpose: Optional keywords.</remarks>
         public bool TryWord(string w) { if (Peek == w) { _p++; return true; } return false; }
+        /// <summary>Checks the whole expression was read.</summary>
+        /// <remarks>How it works: Throws on leftover tokens. Purpose: Catches unsupported syntax.</remarks>
         public void ExpectEnd() { if (_p != _t.Count) throw new TemplateException($"unexpected '{Peek}'"); }
 
+        /// <summary>Parses a complete expression.</summary>
+        /// <remarks>How it works: ParseExpr then ExpectEnd. Purpose: Output and condition expressions.</remarks>
         public Expr ParseAll() { var e = ParseExpr(); ExpectEnd(); return e; }
 
+        /// <summary>Parses an expression with an optional inline if/else.</summary>
+        /// <remarks>How it works: Parses 'a if cond else b'. Purpose: Conditional expressions.</remarks>
         public Expr ParseExpr()
         {
             var e = ParseOr();
@@ -250,12 +280,22 @@ public sealed class MiniJinja
             return e;
         }
 
+        /// <summary>Parses an expression without inline if.</summary>
+        /// <remarks>How it works: Used where 'if' starts a loop filter. Purpose: For-loop iterables.</remarks>
         public Expr ParseNoCond() => ParseOr();
 
+        /// <summary>Parses 'or' chains.</summary>
+        /// <remarks>How it works: Left-associative binary nodes. Purpose: Operator precedence.</remarks>
         private Expr ParseOr() { var l = ParseAnd(); while (TryWord("or")) l = new Binary("or", l, ParseAnd()); return l; }
+        /// <summary>Parses 'and' chains.</summary>
+        /// <remarks>How it works: Left-associative binary nodes. Purpose: Operator precedence.</remarks>
         private Expr ParseAnd() { var l = ParseNot(); while (TryWord("and")) l = new Binary("and", l, ParseNot()); return l; }
+        /// <summary>Parses 'not'.</summary>
+        /// <remarks>How it works: Unary node. Purpose: Operator precedence.</remarks>
         private Expr ParseNot() => TryWord("not") ? new Unary("not", ParseNot()) : ParseCompare();
 
+        /// <summary>Parses comparisons, 'in', 'not in' and 'is' tests.</summary>
+        /// <remarks>How it works: Builds binary and test nodes. Purpose: Conditions.</remarks>
         private Expr ParseCompare()
         {
             var l = ParseConcat();
@@ -279,15 +319,25 @@ public sealed class MiniJinja
             }
         }
 
+        /// <summary>Parses '~' string concatenation.</summary>
+        /// <remarks>How it works: Binary nodes. Purpose: Operator precedence.</remarks>
         private Expr ParseConcat() { var l = ParseAdd(); while (Peek == "~") { _p++; l = new Binary("~", l, ParseAdd()); } return l; }
+        /// <summary>Parses + and -.</summary>
+        /// <remarks>How it works: Binary nodes. Purpose: Operator precedence.</remarks>
         private Expr ParseAdd() { var l = ParseMul(); while (Peek is "+" or "-") { var op = Next(); l = new Binary(op, l, ParseMul()); } return l; }
+        /// <summary>Parses *, /, // and %.</summary>
+        /// <remarks>How it works: Binary nodes. Purpose: Operator precedence.</remarks>
         private Expr ParseMul() { var l = ParseUnary(); while (Peek is "*" or "/" or "//" or "%") { var op = Next(); l = new Binary(op, l, ParseUnary()); } return l; }
+        /// <summary>Parses unary minus.</summary>
+        /// <remarks>How it works: Unary node, else postfix. Purpose: Operator precedence.</remarks>
         private Expr ParseUnary()
         {
             if (Peek == "-") { _p++; return new Unary("-", ParseUnary()); }
             return ParsePostfix(ParsePrimary());
         }
 
+        /// <summary>Parses attribute access, indexing, slicing, calls and filters.</summary>
+        /// <remarks>How it works: Loops while a postfix token follows. Purpose: Expressions such as messages[0]['content'] | trim.</remarks>
         private Expr ParsePostfix(Expr e)
         {
             while (true)
@@ -335,8 +385,12 @@ public sealed class MiniJinja
             }
         }
 
+        /// <summary>Checks whether a token is an identifier.</summary>
+        /// <remarks>How it works: Starts with a letter or underscore. Purpose: Keyword-argument detection.</remarks>
         private static bool IsIdent(string s) => s.Length > 0 && (char.IsLetter(s[0]) || s[0] == '_');
 
+        /// <summary>Parses a literal, name, list, dict or parenthesised expression.</summary>
+        /// <remarks>How it works: Switches on the next token. Purpose: Expression atoms.</remarks>
         private Expr ParsePrimary()
         {
             var t = Next();
@@ -374,6 +428,8 @@ public sealed class MiniJinja
     }
 
     // ------------------------------------------------------------------ evaluation
+    /// <summary>Executes template nodes into the output.</summary>
+    /// <remarks>How it works: Text, output, if, set and for (with the loop variable), with a depth limit. Purpose: Template evaluation.</remarks>
     private void Exec(List<Node> nodes, Dictionary<string, object?> scope, StringBuilder sb, int depth)
     {
         if (depth > 50) throw new TemplateException("template nests too deeply");
@@ -418,6 +474,8 @@ public sealed class MiniJinja
         }
     }
 
+    /// <summary>Binds loop variables to an item.</summary>
+    /// <remarks>How it works: One variable, or unpacking for several. Purpose: for a, b in items.</remarks>
     private static void Bind(List<string> vars, object? item, Dictionary<string, object?> scope)
     {
         if (vars.Count == 1) { scope[vars[0]] = item; return; }
@@ -425,6 +483,8 @@ public sealed class MiniJinja
         for (var i = 0; i < vars.Count; i++) scope[vars[i]] = i < parts.Count ? parts[i] : null;
     }
 
+    /// <summary>Iterates a value the Jinja way.</summary>
+    /// <remarks>How it works: Strings by character, dicts by key, lists by item, undefined as empty. Purpose: Loops and filters.</remarks>
     private static IEnumerable<object?> Iterate(object? v) => v switch
     {
         null or Undefined => Array.Empty<object?>(),
@@ -434,6 +494,8 @@ public sealed class MiniJinja
         _ => throw new TemplateException("value is not iterable")
     };
 
+    /// <summary>Python-style truthiness.</summary>
+    /// <remarks>How it works: Empty and zero values are false, undefined is false. Purpose: Conditions.</remarks>
     public static bool Truthy(object? v) => v switch
     {
         null or Undefined => false,
@@ -446,6 +508,8 @@ public sealed class MiniJinja
         _ => true
     };
 
+    /// <summary>Converts a value to output text.</summary>
+    /// <remarks>How it works: Python-style booleans and numbers, JSON for collections. Purpose: Output.</remarks>
     public static string Str(object? v) => v switch
     {
         null or Undefined => "",
@@ -456,8 +520,12 @@ public sealed class MiniJinja
         _ => ToJson(v)
     };
 
+    /// <summary>Serialises a value as JSON.</summary>
+    /// <remarks>How it works: System.Text.Json. Purpose: Collections in output.</remarks>
     private static string ToJson(object? v) => JsonSerializer.Serialize(v);
 
+    /// <summary>Evaluates an expression.</summary>
+    /// <remarks>How it works: Literals, names, lists, dicts, attributes, indexes, slices, operators, tests, filters and calls. Purpose: Template evaluation.</remarks>
     private object? Eval(Expr e, Dictionary<string, object?> s)
     {
         switch (e)
@@ -535,6 +603,8 @@ public sealed class MiniJinja
         }
     }
 
+    /// <summary>Normalises slice bounds.</summary>
+    /// <remarks>How it works: Handles negative and missing bounds. Purpose: Python-style slicing.</remarks>
     private static (int, int) Range(int len, long? a, long? b)
     {
         int Norm(long v) => (int)Math.Clamp(v < 0 ? len + v : v, 0, len);
@@ -544,6 +614,8 @@ public sealed class MiniJinja
     private sealed class Undefined { public static readonly Undefined Value = new(); public override string ToString() => ""; }
     private sealed record BoundMethod(object? Target, string Name);
 
+    /// <summary>Evaluates a binary operator.</summary>
+    /// <remarks>How it works: Short-circuit and/or, concatenation, arithmetic, comparison and 'in'. Purpose: Template evaluation.</remarks>
     private object? EvalBinary(Binary b, Dictionary<string, object?> s)
     {
         if (b.Op == "and") { var l = Eval(b.L, s); return Truthy(l) ? Eval(b.R, s) : l; }
@@ -579,12 +651,16 @@ public sealed class MiniJinja
         throw new TemplateException($"unknown operator {b.Op}");
     }
 
+    /// <summary>Applies arithmetic and keeps integers as integers.</summary>
+    /// <remarks>How it works: Computes on doubles, returns long when both inputs are long. Purpose: Python-like numbers.</remarks>
     private static object Arith(object? x, object? y, Func<double, double, double> f)
     {
         var r = f(Num(x), Num(y));
         return x is long && y is long ? (long)r : r;
     }
 
+    /// <summary>Reads a value as a number.</summary>
+    /// <remarks>How it works: Numbers, booleans and numeric strings. Purpose: Arithmetic and comparisons.</remarks>
     private static double Num(object? v) => v switch
     {
         long l => l, double d => d, bool b => b ? 1 : 0,
@@ -592,6 +668,8 @@ public sealed class MiniJinja
         _ => 0
     };
 
+    /// <summary>Compares two values for equality.</summary>
+    /// <remarks>How it works: Treats undefined as none and numbers by value. Purpose: == and in.</remarks>
     private static bool Equals2(object? a, object? b)
     {
         if (a is Undefined) a = null;
@@ -600,9 +678,13 @@ public sealed class MiniJinja
         return Equals(a, b) || (a is string sa && b is string sb && sa == sb);
     }
 
+    /// <summary>Orders two values.</summary>
+    /// <remarks>How it works: Strings ordinally, otherwise as numbers. Purpose: &lt; &gt; &lt;= &gt;=.</remarks>
     private static int Compare(object? a, object? b)
         => a is string sa && b is string sb ? string.CompareOrdinal(sa, sb) : Num(a).CompareTo(Num(b));
 
+    /// <summary>Applies a filter.</summary>
+    /// <remarks>How it works: trim, length, upper, lower, default, tojson, join, items, replace and more. Purpose: Template filters.</remarks>
     private object? ApplyFilter(string name, object? v, List<object?> args) => name switch
     {
         "trim" => Str(v).Trim(),
@@ -629,8 +711,12 @@ public sealed class MiniJinja
         _ => throw new TemplateException($"unknown filter '{name}'")
     };
 
+    /// <summary>Turns undefined into null.</summary>
+    /// <remarks>How it works: Used before JSON output. Purpose: tojson of missing values.</remarks>
     private static object? Plain(object? v) => v is Undefined ? null : v;
 
+    /// <summary>Evaluates a function or method call.</summary>
+    /// <remarks>How it works: Built-ins (namespace, range, raise_exception, strftime_now, dict) and string, dict and list methods. Purpose: Template functions.</remarks>
     private object? EvalCall(Call c, Dictionary<string, object?> s)
     {
         var fn = Eval(c.Fn, s);
@@ -702,5 +788,7 @@ public sealed class MiniJinja
         throw new TemplateException("unsupported call");
     }
 
+    /// <summary>Converts a strftime format to .NET.</summary>
+    /// <remarks>How it works: Maps common % codes. Purpose: strftime_now in templates.</remarks>
     private static string ConvertStrftime(string f) => f.Replace("%d", "dd").Replace("%b", "MMM").Replace("%B", "MMMM").Replace("%Y", "yyyy").Replace("%m", "MM").Replace("%H", "HH").Replace("%M", "mm");
 }

@@ -47,6 +47,8 @@ public sealed class BotProtectionService
     private readonly ConcurrentDictionary<string, long> _usedChallenges = new();
     private long _lastSweep;
 
+    /// <summary>Creates the bot protection service.</summary>
+    /// <remarks>How it works: Stores its dependencies (options, keys, clock). Purpose: Created by dependency injection or by its owner.</remarks>
     public BotProtectionService(BotProtectionOptions options, StudioKeyRing keys, TimeProvider? clock = null)
     {
         _o = options;
@@ -58,6 +60,8 @@ public sealed class BotProtectionService
 
     public enum Tier { General, Auth, Public }
 
+    /// <summary>Decides whether a request is allowed.</summary>
+    /// <remarks>How it works: Blocks scanners and honeypot paths, applies per-IP rate limits and optional proof-of-work. Purpose: Bot-interference protection.</remarks>
     public BotVerdict Evaluate(string ip, string path, string? userAgent, Tier tier, string? powHeader, out int retryAfterSeconds)
     {
         retryAfterSeconds = 0;
@@ -87,6 +91,8 @@ public sealed class BotProtectionService
         return BotVerdict.Allow;
     }
 
+    /// <summary>Takes one request from a per-minute budget.</summary>
+    /// <remarks>How it works: Fixed-window counter per key. Purpose: Rate limiting.</remarks>
     private bool TryAcquire(string key, int perMinute, DateTimeOffset now, out int retryAfter)
     {
         var window = now.UtcTicks / TimeSpan.TicksPerMinute;
@@ -126,6 +132,8 @@ public sealed class BotProtectionService
         return _usedChallenges.TryAdd(challenge, exp);   // one use per challenge
     }
 
+    /// <summary>Checks a hash has enough leading zero bits.</summary>
+    /// <remarks>How it works: Bit masks byte by byte. Purpose: Proof-of-work.</remarks>
     public static bool HasLeadingZeroBits(byte[] hash, int bits)
     {
         for (var i = 0; i < hash.Length && bits > 0; i++, bits -= 8)
@@ -146,8 +154,12 @@ public sealed class BotProtectionService
         }
     }
 
+    /// <summary>Signs a challenge.</summary>
+    /// <remarks>How it works: HMAC-SHA-256, shortened. Purpose: Challenges cannot be forged.</remarks>
     private string Mac(string payload) => Convert.ToHexString(HMACSHA256.HashData(_key, Encoding.UTF8.GetBytes(payload)))[..32].ToLowerInvariant();
 
+    /// <summary>Removes old counters.</summary>
+    /// <remarks>How it works: Drops expired windows. Purpose: Bounded memory.</remarks>
     private void Sweep()
     {
         var now = _clock.GetUtcNow();

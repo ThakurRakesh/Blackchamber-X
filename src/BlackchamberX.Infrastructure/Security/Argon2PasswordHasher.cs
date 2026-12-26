@@ -17,6 +17,8 @@ public sealed class Argon2PasswordHasher : IPasswordHasher
     private const int Iterations = 3;
     private const int MemoryKb = 64 * 1024; // 64 MiB
 
+    /// <summary>Hashes a password with Argon2id.</summary>
+    /// <remarks>How it works: Random salt, encodes parameters, salt and hash together. Purpose: Passwords are never stored in plain.</remarks>
     public string Hash(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(SaltSize);
@@ -25,6 +27,8 @@ public sealed class Argon2PasswordHasher : IPasswordHasher
                $"{Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
     }
 
+    /// <summary>Verifies a password.</summary>
+    /// <remarks>How it works: Recomputes with the stored parameters and compares in constant time. Purpose: Sign-in.</remarks>
     public bool Verify(string password, string encoded)
     {
         try
@@ -46,6 +50,8 @@ public sealed class Argon2PasswordHasher : IPasswordHasher
         }
     }
 
+    /// <summary>Runs Argon2id.</summary>
+    /// <remarks>How it works: Konscious Argon2id with the given cost. Purpose: Password hashing.</remarks>
     private static byte[] Derive(string password, byte[] salt, int iterations, int memoryKb, int parallelism, int size)
     {
         using var argon = new Argon2id(Encoding.UTF8.GetBytes(password))

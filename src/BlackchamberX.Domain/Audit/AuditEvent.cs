@@ -20,6 +20,8 @@ public sealed class AuditEvent : Entity
     public string PrevHash { get; set; } = string.Empty;
     public string Hash { get; set; } = string.Empty;
 
+    /// <summary>Returns the canonical text that is hashed.</summary>
+    /// <remarks>How it works: Joins the event fields with a unit separator in a fixed order and format. Purpose: Makes the audit hash chain reproducible.</remarks>
     public string Canonical()
         => string.Join('\u001f', Sequence, Id, DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ss.fffffff", System.Globalization.CultureInfo.InvariantCulture), OrganizationId, AccountId, AgentId,
             Category, Action, Outcome, Detail);

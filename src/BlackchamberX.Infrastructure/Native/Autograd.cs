@@ -16,6 +16,8 @@ public sealed class Mat
     internal Mat[] Parents = Array.Empty<Mat>();
     public readonly bool IsParameter;
 
+    /// <summary>Creates a matrix of zeros.</summary>
+    /// <remarks>How it works: Allocates the data and, for parameters, the gradient. Purpose: Tensor type for the in-house GPT.</remarks>
     public Mat(int rows, int cols, bool isParameter = false)
     {
         Rows = rows;
@@ -33,6 +35,8 @@ public sealed class Mat
 
     public float[] G => Grad ??= new float[Data.Length];
 
+    /// <summary>Clears the gradient.</summary>
+    /// <remarks>How it works: Zeroes the gradient array. Purpose: Before each training step.</remarks>
     public void ZeroGrad()
     {
         if (Grad is not null) Array.Clear(Grad);
@@ -61,6 +65,8 @@ public sealed class Mat
             order[i].BackwardFn?.Invoke();
     }
 
+    /// <summary>Creates a matrix of random normal values.</summary>
+    /// <remarks>How it works: Box-Muller samples scaled by std. Purpose: Weight initialisation.</remarks>
     public static Mat Randn(int rows, int cols, Random rng, float std, bool isParameter = true)
     {
         var m = new Mat(rows, cols, isParameter);
@@ -74,6 +80,8 @@ public sealed class Mat
         return m;
     }
 
+    /// <summary>Creates a matrix filled with one value.</summary>
+    /// <remarks>How it works: Sets every element. Purpose: Biases and norm weights.</remarks>
     public static Mat Filled(int rows, int cols, float value, bool isParameter = true)
     {
         var m = new Mat(rows, cols, isParameter);
@@ -88,6 +96,8 @@ public static class Ops
     /// <summary>When false, ops skip recording backward closures (inference).</summary>
     [ThreadStatic] public static bool NoGrad;
 
+    /// <summary>Creates an operation result that remembers how to back-propagate.</summary>
+    /// <remarks>How it works: Stores parents and the backward closure unless NoGrad. Purpose: Autograd graph.</remarks>
     private static Mat Node(int rows, int cols, Mat[] parents, Action backward)
     {
         var m = new Mat(rows, cols);
@@ -102,6 +112,8 @@ public static class Ops
     /// <summary>Multiply-adds above which MatMul uses the C++ kernels (when bcxcore is installed).</summary>
     public static long NativeThreshold { get; set; } = 32_768;
 
+    /// <summary>Matrix multiply with gradients.</summary>
+    /// <remarks>How it works: Uses the C++ kernels above the size threshold, otherwise managed loops, for forward and backward. Purpose: Core of training and inference.</remarks>
     public static Mat MatMul(Mat a, Mat b)
     {
         if (a.Cols != b.Rows) throw new ArgumentException($"matmul shape mismatch {a.Rows}x{a.Cols} * {b.Rows}x{b.Cols}");
@@ -185,6 +197,8 @@ public static class Ops
         return o;
     }
 
+    /// <summary>Element-wise add with gradients.</summary>
+    /// <remarks>How it works: Adds and passes gradients to both inputs. Purpose: Residual connections.</remarks>
     public static Mat Add(Mat a, Mat b)
     {
         Mat? o = null;
@@ -240,6 +254,8 @@ public static class Ops
         return o;
     }
 
+    /// <summary>Layer normalisation with gradients.</summary>
+    /// <remarks>How it works: Normalises each row, scales and shifts, with the full backward pass. Purpose: Transformer blocks.</remarks>
     public static Mat LayerNorm(Mat a, Mat gamma, Mat beta, float eps = 1e-5f)
     {
         int r = a.Rows, c = a.Cols;
@@ -451,6 +467,8 @@ public sealed class AdamW
     public float WeightDecay { get; init; } = 0.01f;
     public float ClipNorm { get; init; } = 1.0f;
 
+    /// <summary>Creates the adam w.</summary>
+    /// <remarks>How it works: Stores its dependencies (parameters, learningRate). Purpose: Created by dependency injection or by its owner.</remarks>
     public AdamW(IReadOnlyList<Mat> parameters, float learningRate)
     {
         _params = parameters;
@@ -459,6 +477,8 @@ public sealed class AdamW
         _v = parameters.Select(p => new float[p.Data.Length]).ToArray();
     }
 
+    /// <summary>Applies one AdamW update.</summary>
+    /// <remarks>How it works: Bias-corrected moments, weight decay and learning-rate step. Purpose: Training.</remarks>
     public void Step(float gradScale = 1f)
     {
         _step++;

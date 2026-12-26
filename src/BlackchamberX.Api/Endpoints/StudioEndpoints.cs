@@ -28,6 +28,8 @@ public sealed record InstallPersonaDto(string ModelVersionId, List<string>? Know
 
 public static class StudioEndpoints
 {
+    /// <summary>Maps the core Studio endpoints.</summary>
+    /// <remarks>How it works: Registers routes for auth, accounts, agents, chat, knowledge, training, models, inbox and audit. Purpose: The main API behind the web console and desktop app.</remarks>
     public static void MapStudioEndpoints(this WebApplication app)
     {
         var g = app.MapGroup("/studio");
@@ -354,11 +356,15 @@ public static class StudioEndpoints
         });
     }
 
+    /// <summary>Shapes an account for API output.</summary>
+    /// <remarks>How it works: Projects safe fields only (no password hash). Purpose: Keeps secrets out of responses.</remarks>
     private static object AccountView(Account a) => new
     {
         a.Id, a.Email, type = a.AccountType.ToString(), clearance = a.ClearanceLabel.Marking, a.IsPrivileged, a.CreatedUtc
     };
 
+    /// <summary>Shapes an agent and its current version for API output.</summary>
+    /// <remarks>How it works: Projects scope, ceiling, version and publish state. Purpose: Used by agent lists and details.</remarks>
     private static object AgentView(Agent a, AgentVersion v) => new
     {
         a.Id, a.Name, a.Slug, a.Description, a.Disabled, version = v.VersionNo, v.IsPublished, v.ModelVersionId,
@@ -367,11 +373,15 @@ public static class StudioEndpoints
         v.RateLimitPerMinute, v.Instructions
     };
 
+    /// <summary>Shapes a knowledge document for API output.</summary>
+    /// <remarks>How it works: Projects status, chunk count and label. Purpose: Used by collection screens.</remarks>
     private static object DocView(BlackchamberX.Domain.Knowledge.Document d) => new
     {
         d.Id, d.SourceUri, status = d.Status.ToString(), d.StatusReason, d.ChunkCount, label = d.Label.Marking, sha384 = d.ContentSha384, d.CreatedUtc
     };
 
+    /// <summary>Shapes a training job for API output.</summary>
+    /// <remarks>How it works: Projects status, loss, timings and log. Purpose: Used by the training screen.</remarks>
     private static object JobView(TrainingJob j) => new
     {
         j.Id, j.OutputModelName, method = j.Method.ToString(), status = j.Status.ToString(), j.DatasetId, j.FinalLoss,

@@ -11,6 +11,8 @@ namespace BlackchamberX.Infrastructure.Runtime;
 /// </summary>
 public sealed class ModelValidator : IModelValidator
 {
+    /// <summary>Validates a model file before registration.</summary>
+    /// <remarks>How it works: Detects the format, hashes it, inspects it and records findings. Purpose: Unsafe model files are rejected.</remarks>
     public async Task<ModelVersion> ValidateAsync(string filePath, string organizationId, CancellationToken ct = default)
     {
         var version = new ModelVersion { OrganizationId = organizationId, FilePath = filePath };
@@ -46,6 +48,8 @@ public sealed class ModelValidator : IModelValidator
         return version;
     }
 
+    /// <summary>Detects a model file's format.</summary>
+    /// <remarks>How it works: Reads magic bytes. Purpose: Format without trusting the extension.</remarks>
     public static ModelFormat SniffFormat(string filePath)
     {
         Span<byte> head = stackalloc byte[8];

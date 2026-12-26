@@ -34,7 +34,11 @@ public sealed class GptModel
     public NativeModelMetadata Metadata { get; }
     public LoraAdapter? ActiveAdapter { get; private set; }
 
+    /// <summary>Attaches a LoRA adapter.</summary>
+    /// <remarks>How it works: Sets ActiveAdapter. Purpose: Fine-tuned behaviour without changing base weights.</remarks>
     public void AttachAdapter(LoraAdapter adapter) => ActiveAdapter = adapter;
+    /// <summary>Removes the LoRA adapter.</summary>
+    /// <remarks>How it works: Clears ActiveAdapter. Purpose: Back to the base model.</remarks>
     public void DetachAdapter() => ActiveAdapter = null;
 
     private readonly Mat _tokEmb, _posEmb, _lnfG, _lnfB, _head;
@@ -58,12 +62,16 @@ public sealed class GptModel
         public Mat? B2 { get; }
         public MoeLayer? Moe { get; }
 
+        /// <summary>Creates the block.</summary>
+        /// <remarks>How it works: Stores its dependencies (ln1G, ln1B, wqkv, bqkv, wo, bo, ln2G, ln2B, w1, b1, w2, b2). Purpose: Created by dependency injection or by its owner.</remarks>
         public Block(Mat ln1G, Mat ln1B, Mat wqkv, Mat bqkv, Mat wo, Mat bo, Mat ln2G, Mat ln2B, Mat w1, Mat b1, Mat w2, Mat b2)
         {
             Ln1G = ln1G; Ln1B = ln1B; Wqkv = wqkv; Bqkv = bqkv; Wo = wo; Bo = bo;
             Ln2G = ln2G; Ln2B = ln2B; W1 = w1; B1 = b1; W2 = w2; B2 = b2;
         }
 
+        /// <summary>Creates the block.</summary>
+        /// <remarks>How it works: Stores its dependencies (ln1G, ln1B, wqkv, bqkv, wo, bo, ln2G, ln2B, moe). Purpose: Created by dependency injection or by its owner.</remarks>
         public Block(Mat ln1G, Mat ln1B, Mat wqkv, Mat bqkv, Mat wo, Mat bo, Mat ln2G, Mat ln2B, MoeLayer moe)
         {
             Ln1G = ln1G; Ln1B = ln1B; Wqkv = wqkv; Bqkv = bqkv; Wo = wo; Bo = bo;
@@ -76,6 +84,8 @@ public sealed class GptModel
                 : new[] { Ln1G, Ln1B, Wqkv, Bqkv, Wo, Bo, Ln2G, Ln2B, W1!, B1!, W2!, B2! };
     }
 
+    /// <summary>Creates a GPT model with random weights.</summary>
+    /// <remarks>How it works: Builds embeddings, blocks and the head from the config. Purpose: Training from scratch.</remarks>
     public GptModel(GptConfig config, BpeTokenizer tokenizer, NativeModelMetadata? metadata = null, int seed = 1337)
     {
         if (config.EmbeddingDim % config.Heads != 0) throw new ArgumentException("EmbeddingDim must be divisible by Heads.");
@@ -185,6 +195,8 @@ public sealed class GptModel
     {
         public Mat Result { get; }
 
+        /// <summary>Creates the slice view.</summary>
+        /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
         public SliceView(Mat table, int rows)
         {
             var cols = table.Cols;
@@ -207,6 +219,8 @@ public sealed class GptModel
     /// <summary>Formats a question the way QA training records were formatted.</summary>
     public static string FormatPrompt(string question) => QuestionTag + question.Trim() + AnswerTag;
 
+    /// <summary>Formats a question-and-answer training record.</summary>
+    /// <remarks>How it works: Prompt tags plus the trimmed answer. Purpose: Training and inference use the same format.</remarks>
     public static string FormatRecord(string question, string answer) => FormatPrompt(question) + answer.Trim();
 
     /// <summary>Autoregressive sampling with temperature and top-k. Stops at end-of-text, a new question tag, or the budget.</summary>
@@ -256,6 +270,8 @@ public sealed class GptModel
         }
     }
 
+    /// <summary>Samples the next token.</summary>
+    /// <remarks>How it works: Greedy at temperature 0, otherwise softmax over the top-k logits. Purpose: Text generation.</remarks>
     private static int Sample(float[] logits, double temperature, int topK, Random rng)
     {
         if (temperature <= 1e-6)
@@ -290,6 +306,8 @@ public sealed class GptModel
         public NativeModelMetadata Metadata { get; set; } = new();
     }
 
+    /// <summary>Saves the model.</summary>
+    /// <remarks>How it works: Writes config, tokenizer, metadata and weights to the stream. Purpose: Encrypted model files.</remarks>
     public void Save(Stream stream)
     {
         Metadata.Parameters = ParameterCount;
@@ -308,6 +326,8 @@ public sealed class GptModel
             foreach (var f in p.Data) w.Write(f);
     }
 
+    /// <summary>Loads a saved model.</summary>
+    /// <remarks>How it works: Reads the same layout and rebuilds the model. Purpose: Running trained models.</remarks>
     public static GptModel Load(Stream stream)
     {
         using var r = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);

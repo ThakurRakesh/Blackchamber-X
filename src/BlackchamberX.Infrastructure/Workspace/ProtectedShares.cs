@@ -27,6 +27,8 @@ public sealed class ProtectedShareService
     private readonly byte[] _key;
     private readonly string _dir;
 
+    /// <summary>Creates the protected share service.</summary>
+    /// <remarks>How it works: Stores its dependencies (storage, settings, protector, audit, keys, paths). Purpose: Created by dependency injection or by its owner.</remarks>
     public ProtectedShareService(IArtifactStorage storage, CryptoSettingsStore settings, ISecretProtector protector, IAuditSink audit, StudioKeyRing keys, StudioPaths paths)
     {
         _storage = storage;
@@ -38,6 +40,8 @@ public sealed class ProtectedShareService
         Directory.CreateDirectory(_dir);
     }
 
+    /// <summary>Signs a share token.</summary>
+    /// <remarks>How it works: HMAC-SHA-384 with a derived key, base64url. Purpose: Unforgeable links.</remarks>
     private string Sign(string payload)
         => Convert.ToBase64String(HMACSHA384.HashData(_key, Encoding.UTF8.GetBytes(payload))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
@@ -61,6 +65,8 @@ public sealed class ProtectedShareService
         return ($"{payload}.{Sign(payload)}", expires.UtcDateTime);
     }
 
+    /// <summary>Resolves a protected share token.</summary>
+    /// <remarks>How it works: Checks format, signature and expiry, then unseals the record. Purpose: Share page and download.</remarks>
     private Record Resolve(string token)
     {
         var parts = (token ?? "").Split('.');
@@ -74,6 +80,8 @@ public sealed class ProtectedShareService
         return JsonSerializer.Deserialize<Record>(_protector.Unprotect(File.ReadAllText(file))) ?? throw StudioException.NotFound("invalid link");
     }
 
+    /// <summary>Reads a share's public details.</summary>
+    /// <remarks>How it works: File name, type, size and expiry. Purpose: Shown before the password is entered.</remarks>
     public ProtectedShareInfo Info(string token)
     {
         var r = Resolve(token);

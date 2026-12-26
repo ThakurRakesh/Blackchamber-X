@@ -13,6 +13,8 @@ public sealed class DatasetVault(ICryptoProvider crypto, StudioKeyRing keys)
 {
     private readonly byte[] _key = keys.DeriveKey("datasets");
 
+    /// <summary>Checks whether a file is sealed.</summary>
+    /// <remarks>How it works: Looks for the encrypted-stream magic header. Purpose: Upgrade old plain datasets.</remarks>
     public static bool IsSealed(string path)
     {
         if (!File.Exists(path)) return false;
@@ -21,6 +23,8 @@ public sealed class DatasetVault(ICryptoProvider crypto, StudioKeyRing keys)
         return f.Read(head) == 4 && head.SequenceEqual("CLMS"u8);
     }
 
+    /// <summary>Seals a dataset with AES-256-GCM.</summary>
+    /// <remarks>How it works: Streams it through the crypto provider with a dataset key. Purpose: Datasets at rest are encrypted.</remarks>
     public async Task SealAsync(string plainPath, string sealedPath, CancellationToken ct = default)
     {
         await using var src = File.OpenRead(plainPath);
@@ -40,6 +44,8 @@ public sealed class DatasetVault(ICryptoProvider crypto, StudioKeyRing keys)
         return new PlainCopy(path, ownsFile: true);
     }
 
+    /// <summary>Creates a private temporary folder.</summary>
+    /// <remarks>How it works: Random name; owner-only permissions on Unix. Purpose: Plain copies are not readable by others.</remarks>
     public static string PrivateTempDirectory()
     {
         var dir = Directory.CreateTempSubdirectory("bcx-").FullName;
@@ -70,6 +76,8 @@ public sealed class DatasetVault(ICryptoProvider crypto, StudioKeyRing keys)
     {
         public string Path { get; } = path;
 
+        /// <summary>Removes the plain copy when done.</summary>
+        /// <remarks>How it works: Shreds the file and its folder. Purpose: Plain data never lingers.</remarks>
         public ValueTask DisposeAsync()
         {
             if (ownsFile)

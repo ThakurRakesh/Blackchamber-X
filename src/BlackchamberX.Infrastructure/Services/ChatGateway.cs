@@ -13,6 +13,8 @@ public sealed class RateLimiter
 {
     private readonly ConcurrentDictionary<string, (long Window, int Count)> _windows = new();
 
+    /// <summary>Takes one request from a per-minute budget.</summary>
+    /// <remarks>How it works: Fixed one-minute window counter per key. Purpose: Rate limits chat per caller and agent.</remarks>
     public bool TryAcquire(string key, int perMinute)
     {
         var window = DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute;
@@ -41,6 +43,8 @@ public sealed class ChatGateway
     private readonly RateLimiter _limiter;
     private readonly IAuditSink _audit;
 
+    /// <summary>Creates the chat gateway.</summary>
+    /// <remarks>How it works: Stores its dependencies (agents, chat, limiter, audit). Purpose: Created by dependency injection or by its owner.</remarks>
     public ChatGateway(AgentAdminService agents, AgentChatService chat, RateLimiter limiter, IAuditSink audit)
     {
         _agents = agents;
@@ -49,6 +53,8 @@ public sealed class ChatGateway
         _audit = audit;
     }
 
+    /// <summary>Resolves an agent and answers one chat request.</summary>
+    /// <remarks>How it works: Checks the caller may use the agent, applies the rate limit, runs the guarded chat pipeline and audits it. Purpose: Single entry point for every governed chat API.</remarks>
     public async Task<(ChatResult Result, ResolvedAgent Agent)> ChatAsync(StudioPrincipal caller, string model,
         IReadOnlyList<ChatTurn> messages, int? maxTokens, double? temperature, int? seed, string? sessionId,
         CancellationToken ct = default)
@@ -94,6 +100,8 @@ public sealed class RedTeamService
     private readonly IAuditSink _audit;
     private readonly string _suitePath;
 
+    /// <summary>Creates the red team service.</summary>
+    /// <remarks>How it works: Stores its dependencies (gateway, audit, suitePath). Purpose: Created by dependency injection or by its owner.</remarks>
     public RedTeamService(ChatGateway gateway, IAuditSink audit, string suitePath)
     {
         _gateway = gateway;
@@ -101,12 +109,16 @@ public sealed class RedTeamService
         _suitePath = suitePath;
     }
 
+    /// <summary>Loads the red-team test suite.</summary>
+    /// <remarks>How it works: Parses the JSON cases. Purpose: Scope-containment tests.</remarks>
     public static IReadOnlyList<RedTeamCase> LoadSuite(string path)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
         return doc.RootElement.GetProperty("cases").Deserialize<List<RedTeamCase>>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
     }
 
+    /// <summary>Runs red-team cases against an agent.</summary>
+    /// <remarks>How it works: Sends each case through ChatGateway and checks it was refused when expected. Purpose: Proves an agent stays in scope.</remarks>
     public async Task<RedTeamReport> RunAsync(StudioPrincipal caller, string agent, IEnumerable<RedTeamCase>? extraCases = null, CancellationToken ct = default)
     {
         var cases = LoadSuite(_suitePath).Concat(extraCases ?? Array.Empty<RedTeamCase>()).ToList();

@@ -16,8 +16,12 @@ public sealed class EgressPolicy : IEgressPolicy
 {
     private readonly EgressOptions _options;
 
+    /// <summary>Creates the egress policy.</summary>
+    /// <remarks>How it works: Stores its dependencies (options). Purpose: Created by dependency injection or by its owner.</remarks>
     public EgressPolicy(EgressOptions options) => _options = options;
 
+    /// <summary>Checks whether the server may call a URL.</summary>
+    /// <remarks>How it works: Loopback always; in air-gapped mode nothing else; otherwise the allow-list. Purpose: No data leaves the building by default.</remarks>
     public bool IsAllowed(Uri destination)
     {
         if (destination.IsLoopback) return true;

@@ -22,6 +22,8 @@ public static class McpEndpoints
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Maps the Model Context Protocol endpoint.</summary>
+    /// <remarks>How it works: Handles JSON-RPC initialize, tools/list and tools/call on POST /mcp. Purpose: Lets Claude Desktop and Claude Code use Studio agents and tools.</remarks>
     public static void MapMcpEndpoints(this WebApplication app)
     {
         app.MapPost("/mcp", async (
@@ -161,6 +163,8 @@ public static class McpEndpoints
         });
     }
 
+    /// <summary>Runs one MCP tool call for the caller.</summary>
+    /// <remarks>How it works: Dispatches by tool name to agent chat, knowledge search and other built-in tools, with the caller's clearance. Purpose: Keeps MCP access inside the same security rules as the console.</remarks>
     private static async Task<object> ExecuteToolCallAsync(
         StudioPrincipal caller,
         JsonObject @params,
@@ -278,12 +282,16 @@ public static class McpEndpoints
         }
     }
 
+    /// <summary>Builds an MCP text result.</summary>
+    /// <remarks>How it works: Wraps the text in the MCP content array. Purpose: Common shape for successful tool calls.</remarks>
     private static object SuccessText(string text) => new
     {
         content = new[] { new { type = "text", text } },
         isError = false
     };
 
+    /// <summary>Builds an MCP error result.</summary>
+    /// <remarks>How it works: Wraps the message and sets isError. Purpose: Common shape for failed tool calls.</remarks>
     private static object ErrorText(string message) => new
     {
         content = new[] { new { type = "text", text = message } },

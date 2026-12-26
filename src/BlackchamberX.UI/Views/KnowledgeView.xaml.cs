@@ -12,6 +12,8 @@ public partial class KnowledgeView : UserControl
     private static readonly string[] AudioExtensions = [".wav", ".mp3", ".m4a", ".ogg", ".flac"];
     private readonly MainWindow _mainWindow;
 
+    /// <summary>Creates the knowledge view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public KnowledgeView(MainWindow mainWindow)
     {
         InitializeComponent();
@@ -19,6 +21,8 @@ public partial class KnowledgeView : UserControl
         Loaded += async (_, _) => await LoadAsync();
     }
 
+    /// <summary>Loads collections and documents.</summary>
+    /// <remarks>How it works: Calls the API and fills the lists. Purpose: Knowledge screen.</remarks>
     private async Task LoadAsync(string? selectId = null)
     {
         await _mainWindow.RunAsync(async () =>
@@ -36,6 +40,8 @@ public partial class KnowledgeView : UserControl
         });
     }
 
+    /// <summary>Picks a file to upload.</summary>
+    /// <remarks>How it works: Open-file dialog. Purpose: Knowledge ingestion.</remarks>
     private void BtnBrowse_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new OpenFileDialog
@@ -46,6 +52,8 @@ public partial class KnowledgeView : UserControl
         if (dlg.ShowDialog(Window.GetWindow(this)) == true) TxtAudioPath.Text = dlg.FileName;
     }
 
+    /// <summary>Checks a collection and file are chosen.</summary>
+    /// <remarks>How it works: Shows a message when not. Purpose: Upload validation.</remarks>
     private bool TryGetTarget(out CollectionItem collection, out string path)
     {
         collection = (ListCollections.SelectedItem as CollectionItem)!;
@@ -63,6 +71,8 @@ public partial class KnowledgeView : UserControl
         return true;
     }
 
+    /// <summary>Uploads a document.</summary>
+    /// <remarks>How it works: Calls the API and reloads. Purpose: Knowledge ingestion.</remarks>
     private async void BtnUpload_Click(object sender, RoutedEventArgs e)
     {
         if (!TryGetTarget(out var col, out var path)) return;
@@ -81,6 +91,8 @@ public partial class KnowledgeView : UserControl
         });
     }
 
+    /// <summary>Uploads audio for transcription.</summary>
+    /// <remarks>How it works: Calls the API and reloads. Purpose: Audio knowledge.</remarks>
     private async void BtnTranscribe_Click(object sender, RoutedEventArgs e)
     {
         if (!TryGetTarget(out var col, out var path)) return;
@@ -94,5 +106,7 @@ public partial class KnowledgeView : UserControl
         });
     }
 
+    /// <summary>Opens this page's tutorial.</summary>
+    /// <remarks>How it works: ShowTutorial("knowledge"). Purpose: Help.</remarks>
     private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("knowledge");
 }

@@ -94,6 +94,31 @@ to stream each step as it runs. Steps stop at the first failure. Each run report
 model), model tokens used and time. It also reports the final URL and a screenshot. `GET /studio/browser/runs`
 lists the last 50 runs.
 
+## Models and templates (v2.1)
+
+- Families: Llama, Mistral, Qwen2, Qwen3, Gemma 1/2/3, Phi-3.
+- Gemma: sliding-window attention (Gemma 2 on even layers; Gemma 3 on five of every six), separate RoPE base for local layers, attention and final softcaps, embeddings scaled by √dim, GELU, post-attention and post-FFN norms.
+- Phi-3: fused QKV and gate/up weights, partial rotary.
+- Prompts are evaluated in batches of 64 tokens; generation reuses the KV cache.
+- Chat template: the model's own Jinja template (`tokenizer.chat_template`) runs through the in-house `MiniJinja`. If it fails to compile, the built-in template for the family is used (chatml, llama3, gemma, phi3, mistral, plain). `GET /api/show` reports which one is active.
+
+## Protected files and share links (v2.1)
+
+```bash
+# seal a file with your password (.bcx)
+curl -H "Authorization: Bearer $T" -F file=@report.pdf -F "password=$PW" http://127.0.0.1:11435/studio/files/protect -o report.pdf.bcx
+# open it again
+curl -H "Authorization: Bearer $T" -F file=@report.pdf.bcx -F "password=$PW" http://127.0.0.1:11435/studio/files/unprotect -o report.pdf
+# share a recording with a password; the link opens /share/p/{token}, which decrypts in the browser
+curl -H "Authorization: Bearer $T" -H "Content-Type: application/json" -d '{"password":"…","hours":24}' http://127.0.0.1:11435/studio/media/{id}/share-protected
+```
+
+`.bcx` layout: `BCXF` · version · algorithm (1 = AES-256-GCM chunks, 2 = AES-256-CBC + HMAC-SHA-512) · KDF (1 = PBKDF2-SHA-256, 2 = PBKDF2-SHA-512) · iterations · 16-byte salt, then the chunks.
+
+## Security lab (v2.1)
+
+`GET /studio/lab/lessons`, `POST /studio/lab/practice`, `POST /studio/lab/run` (SSE progress), `GET /studio/lab/runs`, `POST /studio/lab/runs/{id}/export` with `{"password":"…"}` (password-protected Markdown report).
+
 ## CLI
 
 ```bash

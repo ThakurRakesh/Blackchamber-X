@@ -38,12 +38,18 @@ public sealed class WorkspaceOptions
 public abstract class WorkspaceToolBase : ITool
 {
     protected readonly WorkspaceOptions Options;
+    /// <summary>Creates the workspace tool base.</summary>
+    /// <remarks>How it works: Stores its dependencies (options). Purpose: Created by dependency injection or by its owner.</remarks>
     protected WorkspaceToolBase(WorkspaceOptions options) => Options = options;
 
     public abstract string Name { get; }
     public abstract string Description { get; }
+    /// <summary>Runs the workspace tool.</summary>
+    /// <remarks>How it works: Implemented by each tool. Purpose: Common tool contract.</remarks>
     public abstract Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default);
 
+    /// <summary>Lists workspaces the agent may read.</summary>
+    /// <remarks>How it works: Label check and folder exists. Purpose: Clearance-aware file access.</remarks>
     protected IReadOnlyList<WorkspaceDefinition> Visible(SecurityLabel effective)
         => Options.Workspaces.Where(w => MandatoryAccess.CanRead(effective, w.Label) && Directory.Exists(w.Path)).ToList();
 
@@ -79,6 +85,8 @@ public abstract class WorkspaceToolBase : ITool
         return (ws, full);
     }
 
+    /// <summary>Checks a path is on the deny list.</summary>
+    /// <remarks>How it works: Matches each segment against deny patterns such as .git and secrets. Purpose: Sensitive files stay hidden.</remarks>
     protected bool Denied(string path)
     {
         foreach (var segment in path.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
@@ -87,15 +95,21 @@ public abstract class WorkspaceToolBase : ITool
         return false;
     }
 
+    /// <summary>Matches a name against a glob.</summary>
+    /// <remarks>How it works: Converts * and ? to a regex. Purpose: Deny patterns.</remarks>
     private static bool Glob(string name, string pattern)
         => Regex.IsMatch(name, "^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$", RegexOptions.IgnoreCase);
 
+    /// <summary>Limits tool output to the token budget.</summary>
+    /// <remarks>How it works: Packs the text into the allowed size. Purpose: Answers stay small.</remarks>
     protected string Cap(string text)
     {
         var packed = TokenBudget.Pack(new[] { text }, t => t, Options.MaxResponseTokens, 1);
         return packed.Count == 0 ? string.Empty : packed[0].Text;
     }
 
+    /// <summary>Formats a workspace-relative path.</summary>
+    /// <remarks>How it works: workspace:relative/path. Purpose: Readable tool output.</remarks>
     protected static string Rel(WorkspaceDefinition ws, string full) => $"{ws.Name}:{Path.GetRelativePath(ws.Path, full)}";
 
     /// <summary>Strips the request words so "please read file docs/a.md" → "docs/a.md".</summary>
@@ -108,6 +122,8 @@ public abstract class WorkspaceToolBase : ITool
         return pathLike ?? message.Trim();
     }
 
+    /// <summary>Detects binary content.</summary>
+    /// <remarks>How it works: Looks for zero bytes in the first 8 KB. Purpose: Binary files are not read as text.</remarks>
     protected static bool LooksBinary(byte[] head) => head.Take(8000).Any(b => b == 0);
 }
 
@@ -116,6 +132,8 @@ public sealed class FilesListTool(WorkspaceOptions options) : WorkspaceToolBase(
     public override string Name => ToolNames.FilesList;
     public override string Description => "Lists files and folders in an approved read-only workspace. Input: workspace:dir";
 
+    /// <summary>Lists files in a workspace folder.</summary>
+    /// <remarks>How it works: Validates the path, applies deny rules and returns a capped list. Purpose: Agents browse allowed folders.</remarks>
     public override Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default)
     {
         var arg = ArgumentFrom(invocation.Message);
@@ -138,6 +156,8 @@ public sealed class FilesReadTool(WorkspaceOptions options) : WorkspaceToolBase(
     public override string Name => ToolNames.FilesRead;
     public override string Description => "Reads a text file (optionally a line range path#L10-L40) from an approved read-only workspace.";
 
+    /// <summary>Reads a text file from a workspace.</summary>
+    /// <remarks>How it works: Validates the path, skips binaries and denied files, returns capped text. Purpose: Agents read allowed files.</remarks>
     public override async Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default)
     {
         var arg = ArgumentFrom(invocation.Message);
@@ -172,6 +192,8 @@ public sealed class FilesSearchTool(WorkspaceOptions options) : WorkspaceToolBas
     public override string Name => ToolNames.FilesSearch;
     public override string Description => "Searches text files in approved read-only workspaces for a literal phrase. Input: phrase [in workspace:dir]";
 
+    /// <summary>Searches text across workspace files.</summary>
+    /// <remarks>How it works: Scans allowed text files for the query and returns matching lines. Purpose: Agents find code and docs.</remarks>
     public override async Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default)
     {
         var msg = invocation.Message;

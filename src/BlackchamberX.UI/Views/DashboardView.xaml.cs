@@ -8,6 +8,8 @@ public partial class DashboardView : UserControl
 {
     private readonly MainWindow _mainWindow;
 
+    /// <summary>Creates the dashboard view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public DashboardView(MainWindow mainWindow)
     {
         InitializeComponent();
@@ -54,9 +56,19 @@ public partial class DashboardView : UserControl
         }
     }
 
+    /// <summary>Opens agent chat.</summary>
+    /// <remarks>How it works: NavigateTo. Purpose: Quick action.</remarks>
     private void BtnQuickChat_Click(object sender, RoutedEventArgs e) => _mainWindow.NavigateTo(new AgentChatView(_mainWindow));
+    /// <summary>Opens models and training.</summary>
+    /// <remarks>How it works: NavigateTo. Purpose: Quick action.</remarks>
     private void BtnQuickTrain_Click(object sender, RoutedEventArgs e) => _mainWindow.NavigateTo(new ModelsView(_mainWindow));
+    /// <summary>Opens knowledge.</summary>
+    /// <remarks>How it works: NavigateTo. Purpose: Quick action.</remarks>
     private void BtnQuickIngest_Click(object sender, RoutedEventArgs e) => _mainWindow.NavigateTo(new KnowledgeView(_mainWindow));
+    /// <summary>Opens the audit log.</summary>
+    /// <remarks>How it works: NavigateTo. Purpose: Quick action.</remarks>
     private void BtnQuickAudit_Click(object sender, RoutedEventArgs e) => _mainWindow.NavigateTo(new AuditView(_mainWindow));
+    /// <summary>Opens this page's tutorial.</summary>
+    /// <remarks>How it works: ShowTutorial("dashboard"). Purpose: Help.</remarks>
     private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("dashboard");
 }

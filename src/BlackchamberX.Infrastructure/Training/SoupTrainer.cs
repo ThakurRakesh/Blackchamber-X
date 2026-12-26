@@ -31,6 +31,8 @@ public sealed class SoupTrainer : ITrainingBackend
     private readonly SoupOptions _options;
     private readonly IProcessRunner _runner;
 
+    /// <summary>Creates the soup trainer.</summary>
+    /// <remarks>How it works: Stores its dependencies (options, runner). Purpose: Created by dependency injection or by its owner.</remarks>
     public SoupTrainer(SoupOptions options, IProcessRunner runner)
     {
         _options = options;
@@ -39,8 +41,12 @@ public sealed class SoupTrainer : ITrainingBackend
 
     public string Name => "soup";
 
+    /// <summary>Says which methods this trainer handles.</summary>
+    /// <remarks>How it works: Fine-tuning methods (not scratch). Purpose: Trainer selection.</remarks>
     public bool Supports(TrainingMethod method) => method != TrainingMethod.Scratch;
 
+    /// <summary>Checks the Soup trainer is installed.</summary>
+    /// <remarks>How it works: Runs soup --version. Purpose: Optional fine-tuning.</remarks>
     public async Task<bool> IsAvailableAsync(CancellationToken ct = default)
     {
         var r = await _runner.RunAsync(_options.SoupExecutable, new[] { "--version" }, Directory.GetCurrentDirectory(), null, null, ct);
@@ -95,6 +101,8 @@ public sealed class SoupTrainer : ITrainingBackend
             .Serialize(config);
     }
 
+    /// <summary>Fine-tunes a base model with Soup.</summary>
+    /// <remarks>How it works: Writes a config, runs the trainer and imports the result. Purpose: Optional LoRA/QLoRA fine-tuning.</remarks>
     public async Task<TrainingOutput> RunAsync(TrainingJob job, TrainingDataset dataset, string? baseModelRef, string outputDir,
         IProgress<string>? log = null, CancellationToken ct = default)
     {
@@ -146,6 +154,8 @@ public sealed class SoupTrainer : ITrainingBackend
             $"soup {TaskName(job.Method)} on {baseModelRef} → {modelRef}");
     }
 
+    /// <summary>Makes a valid Ollama tag.</summary>
+    /// <remarks>How it works: Lower-case, safe characters. Purpose: Exported model names.</remarks>
     public static string OllamaTag(string name)
     {
         var s = new string(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '-').ToArray()).Trim('-');

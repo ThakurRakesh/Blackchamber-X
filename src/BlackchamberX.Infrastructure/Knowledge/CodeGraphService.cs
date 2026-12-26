@@ -49,6 +49,8 @@ public static class CodeParser
         @"\b([A-Za-z0-9_]+)\s*\(",
         RegexOptions.Compiled);
 
+    /// <summary>Detects a source file's language.</summary>
+    /// <remarks>How it works: Maps the extension. Purpose: Chooses the parser.</remarks>
     public static string DetectLanguage(string fileName)
     {
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
@@ -63,6 +65,8 @@ public static class CodeParser
         };
     }
 
+    /// <summary>Parses a source file into symbols and call edges.</summary>
+    /// <remarks>How it works: Dispatches to the language parser. Purpose: Code Graph indexing.</remarks>
     public static (List<CodeSymbol> Symbols, List<CodeEdge> Edges) Parse(
         string content, string workspaceName, string relativePath, ClassificationLevel classification = ClassificationLevel.Unclassified)
     {
@@ -92,6 +96,8 @@ public static class CodeParser
         return (symbols, edges);
     }
 
+    /// <summary>Parses C# symbols and calls.</summary>
+    /// <remarks>How it works: Regex scan for types, methods and invocations. Purpose: Code Graph.</remarks>
     private static void ParseCSharp(
         string content, string[] lines, string ws, string path, ClassificationLevel cls,
         List<CodeSymbol> symbols, List<CodeEdge> edges)
@@ -177,6 +183,8 @@ public static class CodeParser
         }
     }
 
+    /// <summary>Parses Python symbols and calls.</summary>
+    /// <remarks>How it works: Regex scan for classes, defs and calls. Purpose: Code Graph.</remarks>
     private static void ParsePython(
         string content, string[] lines, string ws, string path, ClassificationLevel cls,
         List<CodeSymbol> symbols, List<CodeEdge> edges)
@@ -226,6 +234,8 @@ public static class CodeParser
         }
     }
 
+    /// <summary>Parses TypeScript and JavaScript symbols and calls.</summary>
+    /// <remarks>How it works: Regex scan for classes, functions and calls. Purpose: Code Graph.</remarks>
     private static void ParseTypeScript(
         string content, string[] lines, string ws, string path, ClassificationLevel cls,
         List<CodeSymbol> symbols, List<CodeEdge> edges)
@@ -272,6 +282,8 @@ public static class CodeParser
         }
     }
 
+    /// <summary>Parses Go symbols and calls.</summary>
+    /// <remarks>How it works: Regex scan for types, funcs and calls. Purpose: Code Graph.</remarks>
     private static void ParseGo(
         string content, string[] lines, string ws, string path, ClassificationLevel cls,
         List<CodeSymbol> symbols, List<CodeEdge> edges)
@@ -310,12 +322,16 @@ public sealed class CodebaseMemoryService
     private readonly StudioDbContext _db;
     private readonly WorkspaceOptions _options;
 
+    /// <summary>Creates the codebase memory service.</summary>
+    /// <remarks>How it works: Stores its dependencies (db, options). Purpose: Created by dependency injection or by its owner.</remarks>
     public CodebaseMemoryService(StudioDbContext db, WorkspaceOptions options)
     {
         _db = db;
         _options = options;
     }
 
+    /// <summary>Indexes a workspace folder.</summary>
+    /// <remarks>How it works: Parses every supported file and stores symbols and edges with its classification. Purpose: Local code intelligence.</remarks>
     public async Task<int> IndexWorkspaceAsync(WorkspaceDefinition ws, CancellationToken ct = default)
     {
         if (!Directory.Exists(ws.Path)) return 0;
@@ -373,6 +389,8 @@ public sealed class CodebaseMemoryService
         return totalIndexed;
     }
 
+    /// <summary>Searches code symbols.</summary>
+    /// <remarks>How it works: Wildcard name match within the caller's clearance. Purpose: Code Graph search.</remarks>
     public async Task<IReadOnlyList<CodeSymbol>> SearchSymbolsAsync(
         string query, SecurityLabel clearance, string? workspace = null, CancellationToken ct = default)
     {
@@ -388,6 +406,8 @@ public sealed class CodebaseMemoryService
         return candidates.Where(s => MandatoryAccess.CanRead(clearance, s.Label)).ToList();
     }
 
+    /// <summary>Finds callers of a symbol.</summary>
+    /// <remarks>How it works: Queries call edges within the caller's clearance. Purpose: Impact analysis.</remarks>
     public async Task<IReadOnlyList<CodeEdge>> GetCallersAsync(
         string calleeSymbol, SecurityLabel clearance, string? workspace = null, CancellationToken ct = default)
     {
@@ -396,6 +416,8 @@ public sealed class CodebaseMemoryService
         return await q.Take(50).ToListAsync(ct);
     }
 
+    /// <summary>Lists symbols in a file.</summary>
+    /// <remarks>How it works: Queries by relative path within the caller's clearance. Purpose: File outline.</remarks>
     public async Task<IReadOnlyList<CodeSymbol>> GetFileOutlineAsync(
         string relativePath, SecurityLabel clearance, string? workspace = null, CancellationToken ct = default)
     {
@@ -407,6 +429,8 @@ public sealed class CodebaseMemoryService
         return list.Where(s => MandatoryAccess.CanRead(clearance, s.Label)).ToList();
     }
 
+    /// <summary>Matches a name against a simple wildcard.</summary>
+    /// <remarks>How it works: Supports *x*, x* and *x. Purpose: Symbol search.</remarks>
     private static bool MatchesWildcard(string name, string pattern)
     {
         if (pattern.StartsWith("*") && pattern.EndsWith("*"))

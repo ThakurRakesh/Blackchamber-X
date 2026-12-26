@@ -15,6 +15,8 @@ public class MediaEngineTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("clms-media-test-").FullName;
 
+    /// <summary>Cleans up the test fixture.</summary>
+    /// <remarks>How it works: Deletes temporary files. Purpose: Tests leave nothing behind.</remarks>
     public void Dispose()
     {
         try { Directory.Delete(_dir, true); } catch (IOException) { }
@@ -23,6 +25,8 @@ public class MediaEngineTests : IDisposable
     private sealed class NullAudit : IAuditSink
     {
         public List<string> Actions { get; } = new();
+        /// <summary>Ignores audit events.</summary>
+        /// <remarks>How it works: Returns a completed task. Purpose: Unit tests without a database.</remarks>
         public Task WriteAsync(string category, string action, string outcome, string? detail = null, string? accountId = null,
             string? agentId = null, string? organizationId = null, CancellationToken ct = default)
         {
@@ -33,15 +37,23 @@ public class MediaEngineTests : IDisposable
 
     private sealed class NoHttp : IHttpClientFactory
     {
+        /// <summary>Refuses network access.</summary>
+        /// <remarks>How it works: Throws for any client. Purpose: Unit tests never touch the network.</remarks>
         public HttpClient CreateClient(string name) => throw new InvalidOperationException("no network in tests");
     }
 
+    /// <summary>Builds a principal of the given account type.</summary>
+    /// <remarks>How it works: New Account with that type. Purpose: Permission tests.</remarks>
     private static StudioPrincipal Principal(AccountType type)
         => new(new Account { Email = "t@example.com", AccountType = type, OrganizationId = "org1" }, null);
 
+    /// <summary>Builds a media model manager for tests.</summary>
+    /// <remarks>How it works: Temp data folder, test key ring and no network. Purpose: Media model tests.</remarks>
     private MediaModelManager Manager(MediaOptions? o = null, StudioKeyRing? keys = null)
         => new(new StudioPaths { DataDirectory = _dir }, o ?? new MediaOptions(), new NoHttp(), new NullAudit(), keys ?? new StudioKeyRing(new byte[32]));
 
+    /// <summary>Test: Wav round trip and stereo mixdown.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Wav_round_trip_and_stereo_mixdown()
     {
@@ -64,6 +76,8 @@ public class MediaEngineTests : IDisposable
         Assert.All(mixed.Samples, s => Assert.Equal(0f, s, 3));
     }
 
+    /// <summary>Test: Resample to 16k keeps duration.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Resample_to_16k_keeps_duration()
     {
@@ -76,6 +90,8 @@ public class MediaEngineTests : IDisposable
         Assert.Null(AudioDecoder.TryDecode16kMono("not audio at all"u8.ToArray(), "x.ogg"));
     }
 
+    /// <summary>Test: Png encoder writes valid rgb image.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Png_encoder_writes_valid_rgb_image()
     {
@@ -96,6 +112,8 @@ public class MediaEngineTests : IDisposable
         Assert.Throws<ArgumentException>(() => PngCodec.Encode(px, 4, 3, 1));
     }
 
+    /// <summary>Test: Archive extraction blocks path traversal.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Archive_extraction_blocks_path_traversal()
     {
@@ -113,6 +131,8 @@ public class MediaEngineTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_dir, "escape.txt")));
     }
 
+    /// <summary>Test: Catalogue is pinned and uses allowed https hosts.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Catalogue_is_pinned_and_uses_allowed_https_hosts()
     {
@@ -133,6 +153,8 @@ public class MediaEngineTests : IDisposable
         Assert.DoesNotContain(MediaModelCatalog.All, e => e.Id.Contains("hi-in") || e.Id.Contains("lessac") || e.Id.Contains("amy"));
     }
 
+    /// <summary>Test: Import validates installs and detects tampered manifest.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Import_validates_installs_and_detects_tampered_manifest()
     {
@@ -163,6 +185,8 @@ public class MediaEngineTests : IDisposable
         Assert.Empty(other.Installed());
     }
 
+    /// <summary>Test: Models are stored encrypted and tampering is caught.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Models_are_stored_encrypted_and_tampering_is_caught()
     {
@@ -186,6 +210,8 @@ public class MediaEngineTests : IDisposable
         Assert.Empty(mm.Installed());
     }
 
+    /// <summary>Test: Install is admin only and respects switch and hosts.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Install_is_admin_only_and_respects_switch_and_hosts()
     {

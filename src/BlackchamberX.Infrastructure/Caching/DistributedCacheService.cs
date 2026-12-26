@@ -24,6 +24,8 @@ public sealed class MemoryDistributedCacheService : IDistributedCacheService
     private sealed record CacheEntry(byte[] Data, DateTime? ExpiresUtc);
     private readonly ConcurrentDictionary<string, CacheEntry> _store = new(StringComparer.Ordinal);
 
+    /// <summary>Reads a cached value.</summary>
+    /// <remarks>How it works: Returns it when present and not expired. Purpose: Fast repeated lookups.</remarks>
     public Task<byte[]?> GetAsync(string key, CancellationToken ct = default)
     {
         if (_store.TryGetValue(key, out var entry))
@@ -38,6 +40,8 @@ public sealed class MemoryDistributedCacheService : IDistributedCacheService
         return Task.FromResult<byte[]?>(null);
     }
 
+    /// <summary>Stores a value with an optional expiry.</summary>
+    /// <remarks>How it works: Saves it in the in-memory store. Purpose: Caching.</remarks>
     public Task SetAsync(string key, byte[] value, TimeSpan? expiry = null, CancellationToken ct = default)
     {
         var exp = expiry.HasValue ? DateTime.UtcNow.Add(expiry.Value) : (DateTime?)null;
@@ -45,6 +49,8 @@ public sealed class MemoryDistributedCacheService : IDistributedCacheService
         return Task.CompletedTask;
     }
 
+    /// <summary>Removes a cached value.</summary>
+    /// <remarks>How it works: Deletes the key. Purpose: Cache invalidation.</remarks>
     public Task RemoveAsync(string key, CancellationToken ct = default)
     {
         _store.TryRemove(key, out _);

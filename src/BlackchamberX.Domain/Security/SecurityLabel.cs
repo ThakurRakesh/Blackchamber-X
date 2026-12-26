@@ -19,6 +19,8 @@ public sealed record SecurityLabel(ClassificationLevel Level, IReadOnlyCollectio
 {
     public static readonly SecurityLabel Unclassified = new(ClassificationLevel.Unclassified, Array.Empty<string>());
 
+    /// <summary>Creates a label from a level and compartments.</summary>
+    /// <remarks>How it works: Normalises the compartments. Purpose: Labels for data and people.</remarks>
     public static SecurityLabel Of(ClassificationLevel level, IEnumerable<string>? compartments = null)
         => new(level, Normalize(compartments));
 
@@ -51,8 +53,12 @@ public sealed record SecurityLabel(ClassificationLevel Level, IReadOnlyCollectio
         }
     }
 
+    /// <summary>Returns the marking text.</summary>
+    /// <remarks>How it works: Returns Marking. Purpose: Readable labels in logs.</remarks>
     public override string ToString() => Marking;
 
+    /// <summary>Normalises compartment names.</summary>
+    /// <remarks>How it works: Trims, upper-cases, removes duplicates and sorts. Purpose: Labels compare reliably.</remarks>
     public static IReadOnlyCollection<string> Normalize(IEnumerable<string>? compartments)
         => (compartments ?? Array.Empty<string>())
             .Where(c => !string.IsNullOrWhiteSpace(c))

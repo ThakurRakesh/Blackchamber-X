@@ -17,6 +17,8 @@ public static class DocumentText
     private static readonly string[] PlainText = { ".txt", ".md", ".markdown", ".csv", ".json", ".jsonl", ".xml", ".log", ".yaml", ".yml", ".html", ".htm" };
     private static readonly string[] AudioFormats = { ".wav", ".mp3", ".m4a", ".ogg", ".flac" };
 
+    /// <summary>Extracts plain text from an uploaded file.</summary>
+    /// <remarks>How it works: Chooses a reader by extension (text, HTML, PDF, DOCX, audio via transcription) and returns the text. Purpose: Feeds knowledge collections from whatever file a user uploads.</remarks>
     public static async Task<string> ExtractAsync(IFormFile file, IAudioTranscriptionService? audioTranscriber, CancellationToken ct)
     {
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();

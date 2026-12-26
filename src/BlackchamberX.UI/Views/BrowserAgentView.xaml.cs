@@ -10,6 +10,8 @@ public partial class BrowserAgentView : UserControl
 {
     private readonly MainWindow _w;
 
+    /// <summary>Creates the browser agent view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public BrowserAgentView(MainWindow w)
     {
         InitializeComponent();
@@ -24,6 +26,8 @@ public partial class BrowserAgentView : UserControl
         });
     }
 
+    /// <summary>Runs the browser test suite.</summary>
+    /// <remarks>How it works: Calls the API, fills the step table, shows the summary and the final screenshot. Purpose: Browser agent screen.</remarks>
     private async void BtnRun_Click(object sender, RoutedEventArgs e)
     {
         var model = CmbModel.SelectedItem as string;

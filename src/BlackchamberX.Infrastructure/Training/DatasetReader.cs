@@ -11,6 +11,8 @@ namespace BlackchamberX.Infrastructure.Training;
 /// </summary>
 public static class DatasetReader
 {
+    /// <summary>Reads training records from a dataset file.</summary>
+    /// <remarks>How it works: JSONL (text, prompt/completion, question/answer, messages) or plain text paragraphs. Purpose: One reader for every trainer.</remarks>
     public static IReadOnlyList<string> ReadRecords(string path)
     {
         if (!File.Exists(path)) throw new FileNotFoundException("dataset not found", path);
@@ -21,8 +23,12 @@ public static class DatasetReader
                 .ToList();
     }
 
+    /// <summary>Counts records.</summary>
+    /// <remarks>How it works: ReadRecords(...).Count. Purpose: Dataset summaries.</remarks>
     public static int Count(string path) => ReadRecords(path).Count;
 
+    /// <summary>Reads JSONL records.</summary>
+    /// <remarks>How it works: Parses each line and maps known shapes to text, with line numbers in errors. Purpose: Common training format.</remarks>
     private static IEnumerable<string> ReadJsonl(string path)
     {
         var lineNo = 0;
@@ -61,6 +67,8 @@ public static class DatasetReader
         }
     }
 
+    /// <summary>Reads a string property.</summary>
+    /// <remarks>How it works: Returns it when present and a string. Purpose: JSONL parsing.</remarks>
     private static string? Str(JsonElement e, string name)
         => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
             ? v.GetString()

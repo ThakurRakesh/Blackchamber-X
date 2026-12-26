@@ -27,6 +27,8 @@ public sealed record CryptoSettings
     public const int MinIterations = 210_000;
     public const int MaxIterations = 5_000_000;
 
+    /// <summary>Checks the settings are safe.</summary>
+    /// <remarks>How it works: Known algorithm and KDF, iterations and password length within limits. Purpose: Users can tune, never weaken below the floor.</remarks>
     public CryptoSettings Validate()
     {
         if (!Enum.IsDefined(FileAlgorithm)) throw new ArgumentException("unknown file algorithm");
@@ -45,6 +47,8 @@ public sealed class CryptoSettingsStore
     private CryptoSettings _current;
     private readonly Lock _gate = new();
 
+    /// <summary>Creates the crypto settings store.</summary>
+    /// <remarks>How it works: Stores its dependencies (paths, keys). Purpose: Created by dependency injection or by its owner.</remarks>
     public CryptoSettingsStore(StudioPaths paths, StudioKeyRing keys)
     {
         _path = Path.Combine(paths.DataDirectory, "crypto-settings.bcx");
@@ -54,6 +58,8 @@ public sealed class CryptoSettingsStore
 
     public CryptoSettings Current { get { lock (_gate) return _current; } }
 
+    /// <summary>Loads the sealed settings.</summary>
+    /// <remarks>How it works: Decrypts the settings file; secure defaults when missing or unreadable. Purpose: Settings survive restarts.</remarks>
     private CryptoSettings Load()
     {
         try
@@ -67,6 +73,8 @@ public sealed class CryptoSettingsStore
         }
     }
 
+    /// <summary>Saves the settings sealed with the master key.</summary>
+    /// <remarks>How it works: Validates, encrypts and writes atomically. Purpose: Admins change encryption settings.</remarks>
     public CryptoSettings Save(CryptoSettings settings)
     {
         settings.Validate();
@@ -101,6 +109,8 @@ public static class BcxFileCrypto
     private const int HeaderLength = 4 + 1 + 1 + 1 + 4 + 16;
     private const int ChunkSize = 64 * 1024;
 
+    /// <summary>Checks a file password is long enough.</summary>
+    /// <remarks>How it works: Minimum from settings, maximum 1,024. Purpose: No weak file passwords.</remarks>
     public static void CheckPassword(string? password, CryptoSettings settings)
     {
         if (string.IsNullOrEmpty(password) || password.Length < settings.MinFilePasswordLength)
@@ -108,10 +118,14 @@ public static class BcxFileCrypto
         if (password.Length > 1024) throw new ArgumentException("password is too long");
     }
 
+    /// <summary>Derives encryption and MAC keys from a password.</summary>
+    /// <remarks>How it works: PBKDF2 (SHA-256 or SHA-512) to 64 bytes. Purpose: .bcx keys.</remarks>
     private static byte[] DeriveKeys(string password, byte[] salt, BcxKdf kdf, int iterations)
         => Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, iterations,
             kdf == BcxKdf.Pbkdf2Sha256 ? HashAlgorithmName.SHA256 : HashAlgorithmName.SHA512, 64);
 
+    /// <summary>Writes a password-protected .bcx file.</summary>
+    /// <remarks>How it works: Header, PBKDF2 keys, then AES-256-GCM chunks or CBC+HMAC. Purpose: Every file leaving the server is protected.</remarks>
     public static async Task EncryptAsync(Stream plaintext, Stream output, string password, CryptoSettings settings, CancellationToken ct = default)
     {
         settings.Validate();
@@ -134,6 +148,8 @@ public static class BcxFileCrypto
         finally { CryptographicOperations.ZeroMemory(keys); }
     }
 
+    /// <summary>Protects a byte array.</summary>
+    /// <remarks>How it works: Wraps the stream version. Purpose: Small files and reports.</remarks>
     public static async Task<byte[]> EncryptAsync(byte[] plaintext, string password, CryptoSettings settings, CancellationToken ct = default)
     {
         using var output = new MemoryStream();
@@ -141,6 +157,8 @@ public static class BcxFileCrypto
         return output.ToArray();
     }
 
+    /// <summary>Opens a .bcx file.</summary>
+    /// <remarks>How it works: Checks the header, derives keys, decrypts and verifies. Purpose: Reading protected files.</remarks>
     public static async Task DecryptAsync(Stream input, Stream plaintext, string password, CancellationToken ct = default)
     {
         if (!input.CanSeek)
@@ -167,6 +185,8 @@ public static class BcxFileCrypto
         finally { CryptographicOperations.ZeroMemory(keys); }
     }
 
+    /// <summary>Opens a .bcx byte array.</summary>
+    /// <remarks>How it works: Wraps the stream version. Purpose: Small files and reports.</remarks>
     public static async Task<byte[]> DecryptAsync(byte[] file, string password, CancellationToken ct = default)
     {
         using var output = new MemoryStream();
@@ -175,6 +195,8 @@ public static class BcxFileCrypto
     }
 
     // ------------------------------------------------------------------ AES-256-GCM, chunked
+    /// <summary>Builds a chunk's additional data.</summary>
+    /// <remarks>How it works: Header, counter and final flag. Purpose: Header edits, truncation and reordering fail.</remarks>
     private static byte[] Aad(byte[] header, long counter, bool final)
     {
         var aad = new byte[header.Length + 9];
@@ -184,6 +206,8 @@ public static class BcxFileCrypto
         return aad;
     }
 
+    /// <summary>Encrypts in AES-256-GCM chunks.</summary>
+    /// <remarks>How it works: Reads ahead so the final flag is exact. Purpose: Streaming .bcx.</remarks>
     private static async Task EncryptGcmAsync(Stream input, Stream output, byte[] header, ReadOnlyMemory<byte> key, CancellationToken ct)
     {
         var prefix = RandomNumberGenerator.GetBytes(4);
@@ -217,6 +241,8 @@ public static class BcxFileCrypto
         }
     }
 
+    /// <summary>Decrypts AES-256-GCM chunks.</summary>
+    /// <remarks>How it works: Checks order and tags, writes a chunk only once the next is read. Purpose: Streaming .bcx.</remarks>
     private static async Task DecryptGcmAsync(Stream input, Stream output, byte[] header, ReadOnlyMemory<byte> key, CancellationToken ct)
     {
         var prefix = new byte[4];
@@ -256,6 +282,8 @@ public static class BcxFileCrypto
     }
 
     // ------------------------------------------------------------------ AES-256-CBC + HMAC-SHA-512
+    /// <summary>Encrypts with AES-256-CBC and HMAC-SHA-512.</summary>
+    /// <remarks>How it works: Encrypt-then-MAC over header, IV and ciphertext. Purpose: Alternative mode for interoperability.</remarks>
     private static async Task EncryptCbcAsync(Stream input, Stream output, byte[] header, byte[] keys, CancellationToken ct)
     {
         var iv = RandomNumberGenerator.GetBytes(16);
@@ -273,6 +301,8 @@ public static class BcxFileCrypto
         await output.WriteAsync(mac.GetHashAndReset(), ct);
     }
 
+    /// <summary>Decrypts AES-256-CBC with HMAC-SHA-512.</summary>
+    /// <remarks>How it works: Verifies the MAC in constant time before decrypting. Purpose: Alternative mode.</remarks>
     private static async Task DecryptCbcAsync(Stream input, Stream output, byte[] header, byte[] keys, CancellationToken ct)
     {
         using var rest = new MemoryStream();

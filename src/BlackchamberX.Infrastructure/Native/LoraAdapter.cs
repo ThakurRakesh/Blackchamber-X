@@ -21,6 +21,8 @@ public sealed class LoraWeight
 
     public IEnumerable<Mat> Params => new[] { A, B };
 
+    /// <summary>Creates the lora weight.</summary>
+    /// <remarks>How it works: Stores its dependencies (target, inDim, outDim, rank, alpha, rng, std). Purpose: Created by dependency injection or by its owner.</remarks>
     public LoraWeight(string target, int inDim, int outDim, int rank, float alpha, Random rng, float std = 0.02f)
     {
         Target = target;
@@ -33,6 +35,8 @@ public sealed class LoraWeight
         B = Mat.Filled(rank, outDim, 0f);
     }
 
+    /// <summary>Creates the lora weight.</summary>
+    /// <remarks>How it works: Stores its dependencies (target, inDim, outDim, rank, alpha, a, b). Purpose: Created by dependency injection or by its owner.</remarks>
     public LoraWeight(string target, int inDim, int outDim, int rank, float alpha, Mat a, Mat b)
     {
         Target = target;
@@ -44,6 +48,8 @@ public sealed class LoraWeight
         B = b;
     }
 
+    /// <summary>Adds the low-rank update to a layer's output.</summary>
+    /// <remarks>How it works: base + (x·A)·B scaled by alpha/rank. Purpose: LoRA fine-tuning.</remarks>
     public Mat Apply(Mat input, Mat baseOutput)
     {
         // delta = (input * A) * B * scaling
@@ -67,12 +73,16 @@ public sealed class LoraAdapter
 
     public IEnumerable<Mat> Params => Weights.Values.SelectMany(w => w.Params);
 
+    /// <summary>Adds LoRA weights for a target layer.</summary>
+    /// <remarks>How it works: Random A, zero B. Purpose: Set up fine-tuning.</remarks>
     public void AddWeight(string target, int inDim, int outDim, int rank, float alpha, Random? rng = null, float std = 0.02f)
     {
         rng ??= new Random();
         Weights[target] = new LoraWeight(target, inDim, outDim, rank, alpha, rng, std);
     }
 
+    /// <summary>Applies LoRA to a layer when the adapter has it.</summary>
+    /// <remarks>How it works: Looks the target up and applies it. Purpose: Optional per-layer adaptation.</remarks>
     public bool TryApply(string target, Mat input, ref Mat output)
     {
         if (Weights.TryGetValue(target, out var w))
@@ -99,6 +109,8 @@ public sealed class LoraAdapter
         public float Alpha { get; set; }
     }
 
+    /// <summary>Saves the adapter.</summary>
+    /// <remarks>How it works: Writes a header and each weight pair. Purpose: Ship adapters separately.</remarks>
     public void Save(Stream stream)
     {
         var header = new LoraHeader
@@ -128,6 +140,8 @@ public sealed class LoraAdapter
         }
     }
 
+    /// <summary>Loads an adapter.</summary>
+    /// <remarks>How it works: Reads the header and weights. Purpose: Attach saved adapters.</remarks>
     public static LoraAdapter Load(Stream stream)
     {
         using var br = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);

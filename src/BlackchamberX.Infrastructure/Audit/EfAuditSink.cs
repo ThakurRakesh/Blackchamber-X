@@ -18,8 +18,12 @@ public sealed class EfAuditSink : IAuditSink
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private readonly IServiceScopeFactory _scopes;
 
+    /// <summary>Creates the ef audit sink.</summary>
+    /// <remarks>How it works: Stores its dependencies (scopes). Purpose: Created by dependency injection or by its owner.</remarks>
     public EfAuditSink(IServiceScopeFactory scopes) => _scopes = scopes;
 
+    /// <summary>Appends a security event to the audit log.</summary>
+    /// <remarks>How it works: Links it to the previous event's hash (SHA-384) and saves it in one serialised transaction. Purpose: Tamper-evident audit trail.</remarks>
     public async Task WriteAsync(string category, string action, string outcome, string? detail = null,
         string? accountId = null, string? agentId = null, string? organizationId = null, CancellationToken ct = default)
     {
@@ -51,9 +55,13 @@ public sealed class EfAuditSink : IAuditSink
         }
     }
 
+    /// <summary>Computes an event's chain hash.</summary>
+    /// <remarks>How it works: SHA-384 of the previous hash and the canonical event text. Purpose: Any edit breaks the chain.</remarks>
     public static string ComputeHash(AuditEvent ev)
         => Convert.ToHexString(SHA384.HashData(Encoding.UTF8.GetBytes(ev.PrevHash + "\u001e" + ev.Canonical())));
 
+    /// <summary>Shortens a string to a maximum length.</summary>
+    /// <remarks>How it works: Cuts when longer. Purpose: Keeps log rows bounded.</remarks>
     private static string? Truncate(string? s, int max) => s is null || s.Length <= max ? s : s[..max];
 }
 

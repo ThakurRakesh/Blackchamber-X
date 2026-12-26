@@ -52,6 +52,8 @@ public sealed class MediaLibrary(WorkspaceDbContext db, IArtifactStorage storage
 {
     private readonly byte[] _shareKey = keys.DeriveKey("media-share-links");
 
+    /// <summary>Saves a media file encrypted and records it.</summary>
+    /// <remarks>How it works: Stores through encrypted storage with a SHA-384 hash; audited. Purpose: Recordings, speech and images.</remarks>
     public async Task<MediaAsset> SaveAsync(StudioPrincipal p, MediaKind kind, string title, string fileName, string contentType,
         byte[] content, string generator, string prompt = "", string transcript = "", double durationSeconds = 0, CancellationToken ct = default)
     {
@@ -79,18 +81,26 @@ public sealed class MediaLibrary(WorkspaceDbContext db, IArtifactStorage storage
         return asset;
     }
 
+    /// <summary>Lists media files.</summary>
+    /// <remarks>How it works: Organisation and optional kind filter, newest first. Purpose: Media lists.</remarks>
     public Task<List<MediaAsset>> ListAsync(StudioPrincipal p, MediaKind? kind, CancellationToken ct = default)
         => db.MediaAssets.AsNoTracking()
             .Where(m => m.OrganizationId == p.OrganizationId && (kind == null || m.Kind == kind))
             .OrderByDescending(m => m.CreatedUtc).Take(500).ToListAsync(ct);
 
+    /// <summary>Gets one media file.</summary>
+    /// <remarks>How it works: Organisation filter or 404. Purpose: Details and downloads.</remarks>
     public async Task<MediaAsset> GetAsync(StudioPrincipal p, string id, CancellationToken ct = default)
         => await db.MediaAssets.FirstOrDefaultAsync(m => m.Id == id && m.OrganizationId == p.OrganizationId, ct)
            ?? throw StudioException.NotFound("media not found");
 
+    /// <summary>Opens a media file's content.</summary>
+    /// <remarks>How it works: Decrypting stream from storage. Purpose: Downloads and shares.</remarks>
     public async Task<(MediaAsset Asset, Stream Content)> OpenAsync(MediaAsset asset, CancellationToken ct = default)
         => (asset, await storage.OpenReadAsync(asset.StoragePath, ct));
 
+    /// <summary>Deletes a media file.</summary>
+    /// <remarks>How it works: Removes storage and the record; audited. Purpose: Clean-up.</remarks>
     public async Task DeleteAsync(StudioPrincipal p, string id, CancellationToken ct = default)
     {
         var a = await GetAsync(p, id, ct);
@@ -109,6 +119,8 @@ public sealed class MediaLibrary(WorkspaceDbContext db, IArtifactStorage storage
         return $"{payload}.{Sign(payload)}";
     }
 
+    /// <summary>Resolves a plain share token.</summary>
+    /// <remarks>How it works: Checks the HMAC and expiry, then loads the asset. Purpose: Share links.</remarks>
     public async Task<MediaAsset> ResolveShareTokenAsync(string token, CancellationToken ct = default)
     {
         var parts = token.Split('.');
@@ -120,6 +132,8 @@ public sealed class MediaLibrary(WorkspaceDbContext db, IArtifactStorage storage
         return await db.MediaAssets.AsNoTracking().FirstOrDefaultAsync(m => m.Id == parts[0], ct) ?? throw StudioException.NotFound("media not found");
     }
 
+    /// <summary>Signs a share token.</summary>
+    /// <remarks>How it works: HMAC-SHA-384, base64url. Purpose: Unforgeable links.</remarks>
     private string Sign(string payload)
         => Convert.ToBase64String(HMACSHA384.HashData(_shareKey, Encoding.UTF8.GetBytes(payload))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }
@@ -132,6 +146,8 @@ public sealed class SpeechSynthesisService(MediaOptions options, MediaModelManag
 {
     public const int MaxChars = 5000;
 
+    /// <summary>Speaks text.</summary>
+    /// <remarks>How it works: Built-in Piper voice, else configured Piper, else espeak-ng. Purpose: Voice studio.</remarks>
     public async Task<(byte[] Wav, string Engine)> SynthesizeAsync(SpeechRequest req, CancellationToken ct = default)
     {
         var text = (req.Text ?? string.Empty).Trim();
@@ -225,8 +241,12 @@ public sealed class SpeechSynthesisService(MediaOptions options, MediaModelManag
 /// </summary>
 public sealed class ImageGenerationService(HttpClient http, MediaOptions options, IEgressPolicy egress, MediaModelManager? models = null)
 {
+    /// <summary>Finds the built-in image model.</summary>
+    /// <remarks>How it works: Resolves an installed image model. Purpose: Image studio.</remarks>
     public InstalledMediaModel? BuiltInModel(string? id = null) => models?.Resolve(MediaModelKind.Image, id);
 
+    /// <summary>Checks image generation is available.</summary>
+    /// <remarks>How it works: Built-in model or a reachable local server. Purpose: Image studio status.</remarks>
     public async Task<bool> IsAvailableAsync(CancellationToken ct = default)
     {
         if (BuiltInModel() is not null) return true;
@@ -241,6 +261,8 @@ public sealed class ImageGenerationService(HttpClient http, MediaOptions options
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { return false; }
     }
 
+    /// <summary>Generates images.</summary>
+    /// <remarks>How it works: Built-in stable-diffusion.cpp, else a local Stable Diffusion server. Purpose: Image studio.</remarks>
     public async Task<(List<byte[]> Images, long Seed)> GenerateAsync(ImageRequest req, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(req.Prompt)) throw StudioException.BadRequest("prompt is required");
@@ -304,6 +326,8 @@ public sealed class WhisperTranscriber(MediaOptions options, MediaModelManager? 
     public bool IsConfigured => models?.Resolve(MediaModelKind.SpeechToText) is not null
                                 || (!string.IsNullOrWhiteSpace(options.WhisperModel) && File.Exists(options.WhisperModel));
 
+    /// <summary>Transcribes audio if an engine is available.</summary>
+    /// <remarks>How it works: Built-in Whisper, else a configured whisper-cli; null when none. Purpose: Recordings and knowledge.</remarks>
     public async Task<AudioTranscriptionResult?> TryTranscribeAsync(byte[] audio, string fileName, CancellationToken ct = default, string? language = null)
     {
         // 1) built-in whisper.cpp running in-process; WAV and MP3 are decoded in .NET
@@ -343,6 +367,8 @@ public sealed class WhisperTranscriber(MediaOptions options, MediaModelManager? 
         }
     }
 
+    /// <summary>Decodes audio with ffmpeg.</summary>
+    /// <remarks>How it works: Converts to 16 kHz mono WAV in a temp folder. Purpose: Formats .NET cannot decode.</remarks>
     private async Task<float[]?> DecodeWithFfmpegAsync(byte[] audio, string fileName, CancellationToken ct)
     {
         var dir = Directory.CreateTempSubdirectory("clms-dec-").FullName;
@@ -361,6 +387,8 @@ public sealed class WhisperTranscriber(MediaOptions options, MediaModelManager? 
         }
     }
 
+    /// <summary>Parses SRT subtitles.</summary>
+    /// <remarks>How it works: Reads timestamps and text into segments. Purpose: whisper-cli output.</remarks>
     public static List<AudioSegment> ParseSrt(string srt)
     {
         var list = new List<AudioSegment>();

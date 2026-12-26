@@ -95,6 +95,8 @@ public sealed class AgentChatService
     private readonly GuardrailOptions _options;
     private readonly IInferenceLog? _log;
 
+    /// <summary>Creates the agent chat service.</summary>
+    /// <remarks>How it works: Initialises its fields. Purpose: Default construction.</remarks>
     public AgentChatService(
         IRuntimeRouter runtimes,
         IEmbeddingProvider embedder,
@@ -121,6 +123,8 @@ public sealed class AgentChatService
         _log = log;
     }
 
+    /// <summary>Answers one chat turn for an agent through the full guarded pipeline.</summary>
+    /// <remarks>How it works: Checks scope and injection, retrieves cleared evidence, calls the model (with tools), then grounds, redacts and labels the answer. Purpose: The single place where governed agent answers are produced.</remarks>
     public async Task<ChatResult> ChatAsync(ChatRequest req, CancellationToken ct = default)
     {
         var started = DateTime.UtcNow;
@@ -322,6 +326,8 @@ public sealed class AgentChatService
             promptChars, DateTime.UtcNow - started, attempts, rewritten?.Rewritten, schema is not null), null, toolCalls.Count, evidence.Count);
     }
 
+    /// <summary>Runs one tool call requested by the model.</summary>
+    /// <remarks>How it works: Checks the agent may use the tool, runs it at the effective clearance and records the result. Purpose: Keeps tool use inside the agent's allow-list.</remarks>
     private async Task<(string Tool, ToolResult Result)?> InvokeToolAsync(ChatRequest req, string toolName, string input, SecurityLabel effective, CancellationToken ct)
     {
         var decision = AgentScopePolicy.CanUseTool(req.Version, toolName);
@@ -367,6 +373,8 @@ public sealed class AgentChatService
         return Fusion.Mmr(relevance, Sim, take, Math.Clamp(lambda, 0, 1)).Select(i => ordered[i]);
     }
 
+    /// <summary>Builds the message list sent to the model.</summary>
+    /// <remarks>How it works: Combines the system prompt, scope rules, evidence, memory and the conversation. Purpose: Gives the model only what it is allowed to see.</remarks>
     private static List<ChatTurn> BuildMessages(
         AgentVersion version,
         IReadOnlyList<RecalledMemory> memory,

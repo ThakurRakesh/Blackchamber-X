@@ -28,6 +28,8 @@ public sealed class IngestionPipeline : IIngestionPipeline
     private readonly PromptInjectionDetector _injection;
     private readonly IngestionOptions _options;
 
+    /// <summary>Creates the ingestion pipeline.</summary>
+    /// <remarks>How it works: Stores its dependencies (embedder, vectors, injection, options). Purpose: Created by dependency injection or by its owner.</remarks>
     public IngestionPipeline(IEmbeddingProvider embedder, IVectorStore vectors, PromptInjectionDetector injection, IngestionOptions options)
     {
         _embedder = embedder;
@@ -36,6 +38,8 @@ public sealed class IngestionPipeline : IIngestionPipeline
         _options = options;
     }
 
+    /// <summary>Ingests a document into a collection.</summary>
+    /// <remarks>How it works: Normalises text, scans for injection and secrets, chunks, embeds and stores it with its label. Purpose: Clean, labelled knowledge.</remarks>
     public async Task<Document> IngestAsync(IngestionRequest request, CancellationToken ct = default)
     {
         var normalized = request.Text.Replace("\r\n", "\n").Replace('\0', ' ').Trim();
@@ -83,6 +87,8 @@ public sealed class IngestionPipeline : IIngestionPipeline
         return doc;
     }
 
+    /// <summary>Marks a document as failed.</summary>
+    /// <remarks>How it works: Sets the status and reason. Purpose: Visible ingestion errors.</remarks>
     private static Document Fail(Document doc, DocumentStatus status, string reason)
     {
         doc.Status = status;
@@ -110,6 +116,8 @@ public sealed class IngestionPipeline : IIngestionPipeline
         if (current.ToString().Trim().Length > 0) yield return current.ToString().Trim();
     }
 
+    /// <summary>Splits a paragraph into sentence-sized pieces.</summary>
+    /// <remarks>How it works: Splits on sentence ends and caps piece length. Purpose: Chunking.</remarks>
     private static IEnumerable<string> SplitSentences(string paragraph, int maxChars)
     {
         var sentences = System.Text.RegularExpressions.Regex.Split(paragraph, @"(?<=[.!?])\s+");

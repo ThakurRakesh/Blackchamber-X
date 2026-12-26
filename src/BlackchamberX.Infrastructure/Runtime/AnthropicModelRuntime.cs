@@ -30,6 +30,8 @@ public sealed class AnthropicModelRuntime : IModelRuntime
     private readonly ISecretProtector _protector;
     private readonly HttpClient _http;
 
+    /// <summary>Creates the anthropic model runtime.</summary>
+    /// <remarks>How it works: Stores its dependencies (options, egress, protector, http). Purpose: Created by dependency injection or by its owner.</remarks>
     public AnthropicModelRuntime(AnthropicOptions options, IEgressPolicy egress, ISecretProtector protector, HttpClient? http = null)
     {
         _options = options;
@@ -40,6 +42,8 @@ public sealed class AnthropicModelRuntime : IModelRuntime
 
     public string Name => RuntimeName;
 
+    /// <summary>Checks the Anthropic runtime may be used.</summary>
+    /// <remarks>How it works: Needs an API key and an allowed egress host. Purpose: Optional cloud runtime.</remarks>
     public Task<bool> IsAvailableAsync(CancellationToken ct = default)
     {
         var targetUri = new Uri(_options.BaseUrl);
@@ -48,6 +52,8 @@ public sealed class AnthropicModelRuntime : IModelRuntime
         return Task.FromResult(!string.IsNullOrWhiteSpace(key));
     }
 
+    /// <summary>Generates text with the Anthropic Messages API.</summary>
+    /// <remarks>How it works: Builds the request and streams text deltas. Purpose: Optional cloud runtime.</remarks>
     public async IAsyncEnumerable<string> GenerateAsync(GenerationRequest request, [EnumeratorCancellation] CancellationToken ct = default)
     {
         var targetUri = new Uri(_options.BaseUrl);
@@ -130,6 +136,8 @@ public sealed class AnthropicModelRuntime : IModelRuntime
         }
     }
 
+    /// <summary>Reads the API key.</summary>
+    /// <remarks>How it works: Decrypts enc: values. Purpose: Secrets stay encrypted in config.</remarks>
     private string ResolveApiKey()
     {
         if (string.IsNullOrWhiteSpace(_options.ApiKey)) return string.Empty;

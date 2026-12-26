@@ -13,6 +13,8 @@ public interface IProcessRunner
 
 public sealed class ProcessRunner : IProcessRunner
 {
+    /// <summary>Runs an external program and collects its output.</summary>
+    /// <remarks>How it works: Starts it with arguments and environment, streams lines to the log, supports cancellation. Purpose: Optional external trainers.</remarks>
     public async Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> args, string workingDir,
         IReadOnlyDictionary<string, string>? env, IProgress<string>? log, CancellationToken ct)
     {

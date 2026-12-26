@@ -34,6 +34,8 @@ public sealed class DateTimeTool : ITool
     public string Name => ToolNames.DateTimeNow;
     public string Description => "Current UTC date and time.";
 
+    /// <summary>Returns the current date and time.</summary>
+    /// <remarks>How it works: Formats UTC and local time. Purpose: Agents answer time questions correctly.</remarks>
     public Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default)
         => Task.FromResult(new ToolResult(true,
             $"Current UTC time: {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}Z ({DateTime.UtcNow:dddd})", "system-clock", SecurityLabel.Unclassified));
@@ -47,6 +49,8 @@ public sealed class CalculatorTool : ITool
     public string Name => ToolNames.Calculator;
     public string Description => "Evaluates arithmetic expressions.";
 
+    /// <summary>Evaluates arithmetic found in the message.</summary>
+    /// <remarks>How it works: Extracts the expression and evaluates it with the safe parser. Purpose: Exact maths without code execution.</remarks>
     public Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default)
     {
         var match = Expression.Matches(invocation.Message)
@@ -66,6 +70,8 @@ public sealed class CalculatorTool : ITool
         }
     }
 
+    /// <summary>Evaluates an arithmetic expression safely.</summary>
+    /// <remarks>How it works: Recursive-descent parser for + - * / ^ and parentheses. Purpose: No eval, no code injection.</remarks>
     public static double Evaluate(string expression)
     {
         var p = new Parser(expression.Replace(" ", ""));
@@ -81,6 +87,8 @@ public sealed class CalculatorTool : ITool
         public int Pos;
         private int _depth;
 
+        /// <summary>Parses addition and subtraction.</summary>
+        /// <remarks>How it works: Left-associative terms with a depth limit. Purpose: Calculator parser.</remarks>
         public double ParseExpression()
         {
             if (++_depth > 64) throw new FormatException("expression too deeply nested");
@@ -91,6 +99,8 @@ public sealed class CalculatorTool : ITool
             return v;
         }
 
+        /// <summary>Parses multiplication and division.</summary>
+        /// <remarks>How it works: Left-associative powers. Purpose: Calculator parser.</remarks>
         private double ParseTerm()
         {
             var v = ParsePower();
@@ -104,6 +114,8 @@ public sealed class CalculatorTool : ITool
             return v;
         }
 
+        /// <summary>Parses powers.</summary>
+        /// <remarks>How it works: Right-associative ^. Purpose: Calculator parser.</remarks>
         private double ParsePower()
         {
             var b = ParseUnary();
@@ -111,6 +123,8 @@ public sealed class CalculatorTool : ITool
             return b;
         }
 
+        /// <summary>Parses unary minus.</summary>
+        /// <remarks>How it works: Negates the next value. Purpose: Calculator parser.</remarks>
         private double ParseUnary()
         {
             if (Pos < Text.Length && Text[Pos] == '-') { Pos++; return -ParseUnary(); }
@@ -118,6 +132,8 @@ public sealed class CalculatorTool : ITool
             return ParsePrimary();
         }
 
+        /// <summary>Parses numbers and parentheses.</summary>
+        /// <remarks>How it works: Reads a number or a bracketed expression. Purpose: Calculator parser.</remarks>
         private double ParsePrimary()
         {
             if (Pos < Text.Length && Text[Pos] == '(')
@@ -152,6 +168,8 @@ public sealed class SqlTemplateTool : ITool
     private readonly StudioDbContext _db;
     private readonly ISecretProtector _secrets;
 
+    /// <summary>Creates the sql template tool.</summary>
+    /// <remarks>How it works: Stores its dependencies (db, secrets). Purpose: Created by dependency injection or by its owner.</remarks>
     public SqlTemplateTool(StudioDbContext db, ISecretProtector secrets)
     {
         _db = db;
@@ -161,12 +179,16 @@ public sealed class SqlTemplateTool : ITool
     public string Name => ToolNames.SqlTemplate;
     public string Description => "Runs approved read-only query templates on in-scope databases.";
 
+    /// <summary>Checks SQL is a single read-only SELECT.</summary>
+    /// <remarks>How it works: SELECT only, no semicolons or write keywords. Purpose: Agents cannot change data.</remarks>
     public static bool IsSafeSelect(string sql)
         => sql.TrimStart().StartsWith("select", StringComparison.OrdinalIgnoreCase)
            || sql.TrimStart().StartsWith("with", StringComparison.OrdinalIgnoreCase)
            ? !Forbidden.IsMatch(sql.TrimEnd().TrimEnd(';'))
            : false;
 
+    /// <summary>Runs an approved query template.</summary>
+    /// <remarks>How it works: Finds an allowed template, binds parameters, runs it read-only with a row limit and labels the result. Purpose: Governed database answers.</remarks>
     public async Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default)
     {
         var connectionIds = invocation.Agent.AllowedDatabaseConnectionIds;

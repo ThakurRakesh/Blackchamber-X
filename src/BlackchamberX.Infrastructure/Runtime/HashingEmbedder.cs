@@ -12,6 +12,8 @@ public static class HashingEmbedder
 {
     public const int Dimensions = 512;
 
+    /// <summary>Embeds text without a model.</summary>
+    /// <remarks>How it works: Hashes words and word pairs into a fixed vector and normalises it. Purpose: Offline semantic search.</remarks>
     public static float[] Embed(string text)
     {
         var v = new float[Dimensions];
@@ -36,6 +38,8 @@ public static class HashingEmbedder
         return v;
     }
 
+    /// <summary>Adds one hashed feature.</summary>
+    /// <remarks>How it works: SHA-256 picks the slot and sign. Purpose: Feature hashing.</remarks>
     private static void Add(float[] v, string feature, float weight)
     {
         Span<byte> hash = stackalloc byte[32];
@@ -45,6 +49,8 @@ public static class HashingEmbedder
         v[idx] += sign * weight;
     }
 
+    /// <summary>Strips common English suffixes.</summary>
+    /// <remarks>How it works: Removes -ing, -ed, -s. Purpose: Word forms match.</remarks>
     private static string Stem(string w)
     {
         if (w.Length > 5 && w.EndsWith("ing")) return w[..^3];

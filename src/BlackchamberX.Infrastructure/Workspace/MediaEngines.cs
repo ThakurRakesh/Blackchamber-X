@@ -24,6 +24,8 @@ public static class MediaEngines
     private static readonly SemaphoreSlim VoiceGate = new(Math.Max(1, Environment.ProcessorCount / 2));
     private static readonly SemaphoreSlim DiffusionGate = new(1, 1);   // one image at a time: it uses every core
 
+    /// <summary>Releases a cached speech engine.</summary>
+    /// <remarks>How it works: Removes and disposes it. Purpose: Free memory when a model is removed.</remarks>
     public static void Evict(string modelFile)
     {
         if (Whispers.TryRemove(modelFile, out var w) && w.IsValueCreated) w.Value.Dispose();
@@ -37,6 +39,8 @@ public static class MediaEngines
 
     // ------------------------------------------------------------------ speech-to-text (whisper.cpp)
 
+    /// <summary>Transcribes audio with the built-in whisper.cpp.</summary>
+    /// <remarks>How it works: Uses a cached Whisper factory and returns timed segments. Purpose: Speech-to-text without installs.</remarks>
     public static async Task<AudioTranscriptionResult> TranscribeAsync(InstalledMediaModel model, float[] samples16k, string? language, CancellationToken ct)
     {
         var factory = Whispers.GetOrAdd(model.MainFile, f => new Lazy<WhisperFactory>(() => WhisperFactory.FromPath(f))).Value;
@@ -62,6 +66,8 @@ public static class MediaEngines
 
     // ------------------------------------------------------------------ text-to-speech (Piper via sherpa-onnx)
 
+    /// <summary>Speaks text with a built-in Piper voice.</summary>
+    /// <remarks>How it works: Uses a cached sherpa-onnx engine and returns a WAV. Purpose: Text-to-speech without installs.</remarks>
     public static async Task<byte[]> SpeakAsync(InstalledMediaModel voice, string text, double speed, int speakerId, CancellationToken ct)
     {
         var tts = Voices.GetOrAdd(voice.MainFile, f => new Lazy<OfflineTts>(() =>
@@ -101,6 +107,8 @@ public static class MediaEngines
 
     // ------------------------------------------------------------------ images (stable-diffusion.cpp)
 
+    /// <summary>Generates an image with built-in stable-diffusion.cpp.</summary>
+    /// <remarks>How it works: Loads the model, runs the sampler and returns a PNG. Purpose: Image generation without a server.</remarks>
     public static async Task<(byte[] Png, long Seed)> GenerateImageAsync(InstalledMediaModel model, ImageRequest req, CancellationToken ct)
     {
         var turbo = model.Id.Contains("turbo", StringComparison.OrdinalIgnoreCase) || model.Name.Contains("turbo", StringComparison.OrdinalIgnoreCase);
@@ -140,6 +148,8 @@ public static class MediaEngines
 /// <summary>Pure .NET audio decoding to 16 kHz mono float samples (WAV and MP3 in-process).</summary>
 public static class AudioDecoder
 {
+    /// <summary>Decodes audio to 16 kHz mono samples.</summary>
+    /// <remarks>How it works: WAV and MP3 in-process; null for other formats. Purpose: Whisper input.</remarks>
     public static float[]? TryDecode16kMono(byte[] data, string fileName)
     {
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
@@ -253,6 +263,8 @@ public static class WavCodec
         return null;
     }
 
+    /// <summary>Encodes samples as a 16-bit mono WAV.</summary>
+    /// <remarks>How it works: Writes the RIFF header and PCM data. Purpose: Voice output.</remarks>
     public static byte[] Encode16BitMono(float[] samples, int sampleRate)
     {
         var data = samples.Length * 2;
@@ -285,6 +297,8 @@ public static class PngCodec
         return c;
     }).ToArray();
 
+    /// <summary>Computes a PNG chunk CRC.</summary>
+    /// <remarks>How it works: CRC-32 over type and data. Purpose: PNG encoding.</remarks>
     private static uint Crc(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b)
     {
         var c = 0xFFFFFFFFu;
@@ -293,6 +307,8 @@ public static class PngCodec
         return c ^ 0xFFFFFFFFu;
     }
 
+    /// <summary>Encodes raw pixels as PNG.</summary>
+    /// <remarks>How it works: Filters rows, deflates and writes the chunks. Purpose: Image output without libraries.</remarks>
     public static byte[] Encode(byte[] pixels, int width, int height, int bytesPerPixel)
     {
         if (bytesPerPixel is not (3 or 4)) throw new ArgumentException("only RGB or RGBA images are supported", nameof(bytesPerPixel));
@@ -320,6 +336,8 @@ public static class PngCodec
         return png.ToArray();
     }
 
+    /// <summary>Writes one PNG chunk.</summary>
+    /// <remarks>How it works: Length, type, data and CRC. Purpose: PNG encoding.</remarks>
     private static void Chunk(Stream s, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
     {
         Span<byte> len = stackalloc byte[4];

@@ -82,6 +82,8 @@ public sealed partial class LocalModelLibrary
     private string Blobs => Path.Combine(Root, "blobs");
     private string Manifests => Path.Combine(Root, "manifests");
 
+    /// <summary>Creates the local model library.</summary>
+    /// <remarks>How it works: Stores its dependencies (paths, options, http, audit, keys, crypto). Purpose: Created by dependency injection or by its owner.</remarks>
     public LocalModelLibrary(StudioPaths paths, LocalModelOptions options, IHttpClientFactory http, IAuditSink audit, StudioKeyRing keys, ICryptoProvider? crypto = null)
     {
         _o = options;
@@ -95,6 +97,8 @@ public sealed partial class LocalModelLibrary
         _macKey = keys.DeriveKey("local-model-manifest");
     }
 
+    /// <summary>Regex for valid model names.</summary>
+    /// <remarks>How it works: name or name:tag with a-z, 0-9, dot, underscore and dash. Purpose: Names can never escape the models folder.</remarks>
     [GeneratedRegex("^[a-z0-9][a-z0-9._-]{0,63}(:[a-z0-9._-]{1,40})?$")]
     private static partial Regex NameRx();
 
@@ -108,15 +112,21 @@ public sealed partial class LocalModelLibrary
         return n;
     }
 
+    /// <summary>Path of a model's manifest file.</summary>
+    /// <remarks>How it works: manifests/{name}/{tag}.json. Purpose: Ollama-like layout.</remarks>
     private string ManifestPath(string name)
     {
         var parts = name.Split(':');
         return Path.Combine(Manifests, parts[0], parts[1] + ".json");
     }
 
+    /// <summary>Signs a manifest with HMAC-SHA-256.</summary>
+    /// <remarks>How it works: Hashes name, blob, size, encryption flag and source with a key derived from the master key. Purpose: Tampered manifests are ignored.</remarks>
     private string Sign(LocalModelManifest m)
         => Convert.ToHexString(HMACSHA256.HashData(_macKey, Encoding.UTF8.GetBytes($"{m.Name}|{m.Blob}|{m.SizeBytes}|{m.Encrypted}|{m.Source}")));
 
+    /// <summary>Lists installed models.</summary>
+    /// <remarks>How it works: Reads every manifest, skips ones with a bad signature or a missing blob. Purpose: Model library listing.</remarks>
     public IReadOnlyList<LocalModelManifest> List()
     {
         var list = new List<LocalModelManifest>();
@@ -135,6 +145,8 @@ public sealed partial class LocalModelLibrary
         return list.OrderBy(m => m.Name, StringComparer.Ordinal).ToList();
     }
 
+    /// <summary>Finds a model by name.</summary>
+    /// <remarks>How it works: Normalises the name and searches the list. Purpose: Lookups that may miss.</remarks>
     public LocalModelManifest? Find(string name)
     {
         string n;
@@ -142,10 +154,16 @@ public sealed partial class LocalModelLibrary
         return List().FirstOrDefault(m => m.Name == n);
     }
 
+    /// <summary>Gets a model by name or throws 404.</summary>
+    /// <remarks>How it works: Calls Find. Purpose: Lookups that must succeed.</remarks>
     public LocalModelManifest Get(string name) => Find(name) ?? throw StudioException.NotFound($"local model '{name}' not found");
 
+    /// <summary>Path of a model's blob.</summary>
+    /// <remarks>How it works: blobs/sha256-{hash}.gguf(.enc). Purpose: Content-addressed storage.</remarks>
     internal string BlobPath(LocalModelManifest m) => Path.Combine(Blobs, "sha256-" + m.Blob + (m.Encrypted ? ".gguf.enc" : ".gguf"));
 
+    /// <summary>Saves a manifest atomically.</summary>
+    /// <remarks>How it works: Updates the time, signs it, writes a temp file and renames it. Purpose: No half-written manifests.</remarks>
     private async Task SaveAsync(LocalModelManifest m)
     {
         m.ModifiedUtc = DateTime.UtcNow;
@@ -157,6 +175,8 @@ public sealed partial class LocalModelLibrary
         File.Move(tmp, path, true);
     }
 
+    /// <summary>Throws 403 unless the caller is an administrator.</summary>
+    /// <remarks>How it works: Checks IsPrivileged. Purpose: Library changes are admin-only.</remarks>
     private static void RequireAdmin(StudioPrincipal p)
     {
         if (!p.IsPrivileged) throw StudioException.Forbidden("only an administrator can manage local models");
@@ -184,6 +204,8 @@ public sealed partial class LocalModelLibrary
         }
     }
 
+    /// <summary>Shreds a temporary plain model file.</summary>
+    /// <remarks>How it works: Overwrites and deletes it, then removes the empty folder. Purpose: No plain weights left behind.</remarks>
     public static void ReleasePlain(string path)
     {
         try
@@ -240,6 +262,8 @@ public sealed partial class LocalModelLibrary
         return m;
     }
 
+    /// <summary>Copies GGUF facts into a manifest.</summary>
+    /// <remarks>How it works: Reads architecture, parameter count, context length and quantization. Purpose: Library details without reopening the file.</remarks>
     private static void ReadInfo(LocalModelManifest m, JsonObject? info)
     {
         if (info is null) return;
@@ -258,6 +282,8 @@ public sealed partial class LocalModelLibrary
         };
     }
 
+    /// <summary>Imports an uploaded GGUF file.</summary>
+    /// <remarks>How it works: Writes the upload to a private temp file, validates, hashes, encrypts and records it, then shreds the temp file. Purpose: Add models without internet access.</remarks>
     public async Task<LocalModelManifest> ImportAsync(StudioPrincipal p, string name, Stream content, string fileName, CancellationToken ct = default)
     {
         RequireAdmin(p);
@@ -284,6 +310,8 @@ public sealed partial class LocalModelLibrary
     }
 
     // ------------------------------------------------------------------ pull
+    /// <summary>Lists download jobs, newest first.</summary>
+    /// <remarks>How it works: Reads the in-memory job table. Purpose: Pull progress.</remarks>
     public IReadOnlyCollection<PullProgress> Jobs() => _jobs.Values.OrderByDescending(j => j.StartedUtc).ToList();
 
     /// <summary>
@@ -343,12 +371,16 @@ public sealed partial class LocalModelLibrary
         finally { ReleasePlain(tmp); }
     }
 
+    /// <summary>Checks a download host is allowed.</summary>
+    /// <remarks>How it works: Matches the host or its parent against DownloadHosts. Purpose: Downloads only from trusted hosts.</remarks>
     private void CheckHost(string host)
     {
         if (!_o.DownloadHosts.Any(h => host.Equals(h, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + h, StringComparison.OrdinalIgnoreCase)))
             throw StudioException.Forbidden($"host '{host}' is not in Studio:LocalModels:DownloadHosts");
     }
 
+    /// <summary>Turns a pull source into a download URL and a name.</summary>
+    /// <remarks>How it works: Accepts https .gguf links or hf.co/user/repo:quant and picks the matching file from the Hugging Face API. Purpose: Ollama-style 'pull hf.co/...'.</remarks>
     private async Task<(Uri url, string name)> ResolveSourceAsync(string source, CancellationToken ct)
     {
         source = source.Trim();
@@ -382,6 +414,8 @@ public sealed partial class LocalModelLibrary
         return (url, $"{repo}:{Slug(quant)}");
     }
 
+    /// <summary>Makes a safe name part from text.</summary>
+    /// <remarks>How it works: Lower-cases and replaces other characters with dashes. Purpose: Default model names.</remarks>
     private static string Slug(string s)
     {
         var sb = new StringBuilder();
@@ -391,6 +425,8 @@ public sealed partial class LocalModelLibrary
     }
 
     // ------------------------------------------------------------------ copy / delete / create / preset / quantize
+    /// <summary>Copies a model under a new name.</summary>
+    /// <remarks>How it works: Writes a second manifest for the same blob. Purpose: Like 'ollama cp'; no extra disk space.</remarks>
     public async Task<LocalModelManifest> CopyAsync(StudioPrincipal p, string from, string to, CancellationToken ct = default)
     {
         RequireAdmin(p);
@@ -405,6 +441,8 @@ public sealed partial class LocalModelLibrary
         return copy;
     }
 
+    /// <summary>Deletes a model.</summary>
+    /// <remarks>How it works: Removes the manifest and the blob when no other name uses it. Purpose: Like 'ollama rm'.</remarks>
     public async Task DeleteAsync(StudioPrincipal p, string name, CancellationToken ct = default)
     {
         RequireAdmin(p);
@@ -415,6 +453,8 @@ public sealed partial class LocalModelLibrary
         await _audit.WriteAsync("LocalModels", "Deleted", "Success", $"model={m.Name}", p.AccountId, organizationId: p.OrganizationId, ct: ct);
     }
 
+    /// <summary>Saves a model's preset.</summary>
+    /// <remarks>How it works: Validates the template name and saves the manifest. Purpose: LM Studio-style presets.</remarks>
     public async Task<LocalModelManifest> SetPresetAsync(StudioPrincipal p, string name, ModelPreset preset, CancellationToken ct = default)
     {
         RequireAdmin(p);
@@ -447,6 +487,8 @@ public sealed partial class LocalModelLibrary
         return m;
     }
 
+    /// <summary>Parses an Ollama Modelfile.</summary>
+    /// <remarks>How it works: Reads FROM, SYSTEM, TEMPLATE, PARAMETER (incl. stop) and triple-quoted blocks. Purpose: Like 'ollama create'.</remarks>
     public static (string? from, ModelPreset preset) ParseModelfile(string text)
     {
         var preset = new ModelPreset();
@@ -485,6 +527,8 @@ public sealed partial class LocalModelLibrary
         return (from, preset);
     }
 
+    /// <summary>Writes a model's settings as a Modelfile.</summary>
+    /// <remarks>How it works: Prints FROM, TEMPLATE, SYSTEM and PARAMETER lines. Purpose: Like 'ollama show --modelfile'.</remarks>
     public static string ToModelfile(LocalModelManifest m)
     {
         var sb = new StringBuilder();

@@ -9,6 +9,8 @@ public partial class ModelsView : UserControl
 {
     private readonly MainWindow _mainWindow;
 
+    /// <summary>Creates the models view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public ModelsView(MainWindow mainWindow)
     {
         InitializeComponent();
@@ -16,6 +18,8 @@ public partial class ModelsView : UserControl
         Loaded += async (_, _) => await LoadAsync();
     }
 
+    /// <summary>Formats a byte count.</summary>
+    /// <remarks>How it works: GB, MB or KB. Purpose: Readable sizes.</remarks>
     private static string Size(long bytes) => bytes switch
     {
         <= 0 => "—",
@@ -24,6 +28,8 @@ public partial class ModelsView : UserControl
         _ => $"{bytes / 1024.0:0} KB"
     };
 
+    /// <summary>Loads models, media engines and runtimes.</summary>
+    /// <remarks>How it works: Calls the API for each panel. Purpose: Models screen.</remarks>
     private async Task LoadAsync()
     {
         var c = _mainWindow.Client;
@@ -48,10 +54,16 @@ public partial class ModelsView : UserControl
         await LoadJobsAsync();
     }
 
+    /// <summary>Loads training jobs.</summary>
+    /// <remarks>How it works: Calls the API. Purpose: Job list.</remarks>
     private async Task LoadJobsAsync()
         => await _mainWindow.RunAsync(async () => ListJobs.ItemsSource = await _mainWindow.Client.TrainingJobsAsync());
 
+    /// <summary>Reloads training jobs.</summary>
+    /// <remarks>How it works: LoadJobsAsync. Purpose: Refresh button.</remarks>
     private async void BtnRefresh_Click(object sender, RoutedEventArgs e) => await LoadJobsAsync();
 
+    /// <summary>Opens this page's tutorial.</summary>
+    /// <remarks>How it works: ShowTutorial("models"). Purpose: Help.</remarks>
     private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("models");
 }

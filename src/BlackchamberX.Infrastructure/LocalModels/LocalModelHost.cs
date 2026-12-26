@@ -38,6 +38,8 @@ public sealed class GenerateOptions
         return o;
     }
 
+    /// <summary>Applies one Ollama-style option.</summary>
+    /// <remarks>How it works: Parses the value and clamps it to a safe range (temperature, top_k, top_p, min_p, penalties, seed, num_predict, num_ctx, stop). Purpose: Bad option values never crash generation.</remarks>
     private void Apply(string key, JsonNode? v)
     {
         if (v is null) return;
@@ -108,6 +110,8 @@ public sealed class LocalModelHost : IDisposable
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private readonly Timer _reaper;
 
+    /// <summary>Creates the local model host.</summary>
+    /// <remarks>How it works: Stores its dependencies (library, audit). Purpose: Created by dependency injection or by its owner.</remarks>
     public LocalModelHost(LocalModelLibrary library, IAuditSink audit)
     {
         _library = library;
@@ -117,22 +121,34 @@ public sealed class LocalModelHost : IDisposable
 
     public LocalModelLibrary Library => _library;
 
+    /// <summary>Checks whether a caller may chat with raw local models.</summary>
+    /// <remarks>How it works: Administrators always; everyone when RawModelAccess is Everyone. Purpose: Raw models skip agent guardrails, so access is limited.</remarks>
     public bool CanUse(StudioPrincipal p)
         => p.IsPrivileged || _library.Options.RawModelAccess.Equals("Everyone", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Throws 403 unless the caller may use raw models.</summary>
+    /// <remarks>How it works: Calls CanUse. Purpose: Guards every raw-model operation.</remarks>
     public void RequireUse(StudioPrincipal p)
     {
         if (!CanUse(p)) throw StudioException.Forbidden("raw local models are limited to administrators (Studio:LocalModels:RawModelAccess)");
     }
 
+    /// <summary>Checks whether a model is in memory.</summary>
+    /// <remarks>How it works: Looks up the normalised name. Purpose: Status displays and unload-before-delete.</remarks>
     public bool IsLoaded(string name) => _loaded.ContainsKey(SafeName(name));
 
+    /// <summary>Normalises a model name without throwing.</summary>
+    /// <remarks>How it works: Calls NormalizeName and returns the input on error. Purpose: Lookups with user input.</remarks>
     private static string SafeName(string name) { try { return LocalModelLibrary.NormalizeName(name); } catch (StudioException) { return name; } }
 
+    /// <summary>Lists the loaded models (like 'ollama ps').</summary>
+    /// <remarks>How it works: Projects each loaded model's details. Purpose: Running models view.</remarks>
     public IReadOnlyList<RunningModel> Running()
         => _loaded.Values.Select(l => new RunningModel(l.Manifest.Name, l.Manifest.Family, l.Manifest.Quantization, l.Manifest.SizeBytes,
             l.Context, l.Threads, l.Cached.Count, l.LoadedUtc, l.ExpiresUtc, l.Template)).OrderBy(r => r.Name).ToList();
 
+    /// <summary>Turns keep-alive minutes into a time span.</summary>
+    /// <remarks>How it works: null = default, negative = forever, 0 = unload after use. Purpose: Ollama keep_alive semantics.</remarks>
     private static TimeSpan KeepAlive(double? minutes, int fallback)
         => minutes is null ? TimeSpan.FromMinutes(fallback) : minutes < 0 ? Timeout.InfiniteTimeSpan : TimeSpan.FromMinutes(minutes.Value);
 
@@ -144,6 +160,8 @@ public sealed class LocalModelHost : IDisposable
         return Running().First(r => r.Name == l.Manifest.Name);
     }
 
+    /// <summary>Loads a model or returns it if already loaded.</summary>
+    /// <remarks>How it works: Evicts the least recently used model when at the limit, decrypts the blob to a private file, loads it in C++, picks the chat template. Purpose: One safe path to a ready model.</remarks>
     private async Task<Loaded> EnsureLoadedAsync(string name, int? context, int? threads, double? keepAliveMinutes, CancellationToken ct)
     {
         BcxNative.EnsureAvailable();
@@ -197,12 +215,16 @@ public sealed class LocalModelHost : IDisposable
         finally { _loadGate.Release(); }
     }
 
+    /// <summary>Extends a model's keep-alive.</summary>
+    /// <remarks>How it works: Updates the keep-alive and the expiry time. Purpose: Models stay loaded while in use.</remarks>
     private void Touch(Loaded l, double? keepAliveMinutes)
     {
         if (keepAliveMinutes is not null || l.KeepAlive == default) l.KeepAlive = KeepAlive(keepAliveMinutes, _library.Options.KeepAliveMinutes);
         l.ExpiresUtc = l.KeepAlive == Timeout.InfiniteTimeSpan ? null : DateTime.UtcNow + l.KeepAlive;
     }
 
+    /// <summary>Unloads a model on request.</summary>
+    /// <remarks>How it works: Takes the load lock and frees the model. Purpose: Free memory on demand.</remarks>
     public async Task<bool> UnloadAsync(StudioPrincipal p, string name)
     {
         RequireUse(p);
@@ -211,6 +233,8 @@ public sealed class LocalModelHost : IDisposable
         finally { _loadGate.Release(); }
     }
 
+    /// <summary>Frees a loaded model.</summary>
+    /// <remarks>How it works: Waits for any running generation, frees the C++ handle and shreds the plain copy. Purpose: No plain weights left on disk.</remarks>
     private async Task<bool> UnloadInternalAsync(string name)
     {
         if (!_loaded.TryRemove(name, out var l)) return false;
@@ -225,6 +249,8 @@ public sealed class LocalModelHost : IDisposable
         return true;
     }
 
+    /// <summary>Unloads models whose keep-alive has expired.</summary>
+    /// <remarks>How it works: Runs on a timer and skips busy models. Purpose: Automatic memory clean-up like Ollama.</remarks>
     private void Reap()
     {
         foreach (var l in _loaded.Values.Where(x => x.ExpiresUtc is { } e && e < DateTime.UtcNow && x.Gate.CurrentCount == 1).ToList())
@@ -235,6 +261,8 @@ public sealed class LocalModelHost : IDisposable
         }
     }
 
+    /// <summary>Tokenizes text with a loaded model.</summary>
+    /// <remarks>How it works: Calls bcx_llm_tokenize and grows the buffer when needed. Purpose: Prompts and token counts.</remarks>
     private static int[] Tokenize(IntPtr h, string text, bool addBos, bool special)
     {
         var bytes = BcxNative.Utf8(text);
@@ -244,6 +272,8 @@ public sealed class LocalModelHost : IDisposable
         return buf.AsSpan(0, n).ToArray();
     }
 
+    /// <summary>Counts tokens for a model.</summary>
+    /// <remarks>How it works: Real tokens when loaded, otherwise about four characters per token. Purpose: Budget checks.</remarks>
     public int CountTokens(string name, string text)
         => _loaded.TryGetValue(SafeName(name), out var l) ? Tokenize(l.Handle, text, false, true).Length : (int)Math.Ceiling(text.Length / 4.0);
 
@@ -335,6 +365,8 @@ public sealed class LocalModelHost : IDisposable
         }
     }
 
+    /// <summary>Builds the prompt tokens for a request.</summary>
+    /// <remarks>How it works: Applies the chat template and preset system prompt, then drops the oldest turns (or trims) to fit the context. Purpose: Long chats never overflow the context window.</remarks>
     private static int[] BuildPrompt(Loaded l, LocalModelManifest m, IReadOnlyList<LocalChatMessage>? messages, string? rawPrompt, int budget)
     {
         if (messages is null)
@@ -357,6 +389,8 @@ public sealed class LocalModelHost : IDisposable
         }
     }
 
+    /// <summary>Renders messages with the model's chat format.</summary>
+    /// <remarks>How it works: Uses the model's own Jinja template when it compiled (dropping a duplicate BOS), otherwise the built-in format. Purpose: Correct prompts for every model family.</remarks>
     private static string RenderChat(Loaded l, IReadOnlyList<LocalChatMessage> messages)
     {
         if (l.Jinja is not null)
@@ -372,6 +406,8 @@ public sealed class LocalModelHost : IDisposable
         return ChatTemplates.Render(l.StopFamily, messages);
     }
 
+    /// <summary>Keeps the start token and the newest tokens.</summary>
+    /// <remarks>How it works: Cuts from the front when over budget. Purpose: Fit oversized raw prompts.</remarks>
     private static int[] FitTail(int[] tokens, int budget)
         => tokens.Length <= budget ? tokens : new[] { tokens[0] }.Concat(tokens.Skip(tokens.Length - budget + 1)).ToArray();
 
@@ -406,6 +442,8 @@ public sealed class LocalModelHost : IDisposable
         finally { BcxNative.bcx_llm_free(h); }
     }
 
+    /// <summary>Unloads every model when the app stops.</summary>
+    /// <remarks>How it works: Stops the timer and frees each model. Purpose: No plain weights left after shutdown.</remarks>
     public void Dispose()
     {
         _reaper.Dispose();
@@ -416,6 +454,8 @@ public sealed class LocalModelHost : IDisposable
 /// <summary>Built-in chat formats. "auto" reads the GGUF's tokenizer.chat_template and picks the matching one.</summary>
 public static class ChatTemplates
 {
+    /// <summary>Chooses a built-in chat format.</summary>
+    /// <remarks>How it works: Uses the preset, else detects it from the GGUF template or special tokens. Purpose: Fallback when Jinja cannot be used.</remarks>
     public static string Resolve(string preset, string? ggufTemplate, Func<string, bool> isSingleToken)
     {
         if (!string.IsNullOrWhiteSpace(preset) && preset != "auto") return preset;
@@ -444,6 +484,8 @@ public static class ChatTemplates
         catch (Exception e) when (e is InvalidCastException or ArgumentException or FormatException or IndexOutOfRangeException or NullReferenceException) { return null; }
     }
 
+    /// <summary>Renders a chat with a compiled Jinja template.</summary>
+    /// <remarks>How it works: Passes messages, BOS/EOS tokens and add_generation_prompt; maps runtime errors to TemplateException. Purpose: Exactly the prompt format the model was trained on.</remarks>
     public static string RenderJinja(MiniJinja j, IReadOnlyList<LocalChatMessage> messages, string bos, string eos)
     {
         try
@@ -460,6 +502,8 @@ public static class ChatTemplates
         }
     }
 
+    /// <summary>Stop sequences for a chat format.</summary>
+    /// <remarks>How it works: End-of-turn markers per format. Purpose: Generation stops at the end of the reply.</remarks>
     public static IEnumerable<string> DefaultStops(string template) => template switch
     {
         "chatml" => new[] { "<|im_end|>", "<|im_start|>" },
@@ -470,6 +514,8 @@ public static class ChatTemplates
         _ => new[] { "\n### User:" }
     };
 
+    /// <summary>Renders a chat in a built-in format.</summary>
+    /// <remarks>How it works: Writes ChatML, Llama 3, Gemma, Phi-3, Mistral or a plain format by hand. Purpose: Works without a Jinja template.</remarks>
     public static string Render(string template, IReadOnlyList<LocalChatMessage> messages)
     {
         var sb = new StringBuilder();

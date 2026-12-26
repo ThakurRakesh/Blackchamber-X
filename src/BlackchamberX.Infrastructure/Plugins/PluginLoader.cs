@@ -27,6 +27,8 @@ public static class PluginLoader
 {
     private static readonly string[] SharedAssemblies = { "BlackchamberX.Application", "BlackchamberX.Domain" };
 
+    /// <summary>Loads tool plugins from the plugins folder.</summary>
+    /// <remarks>How it works: Checks each DLL's hash against the allow-list, loads it in its own context and collects ITool types. Purpose: Extend agents without trusting unknown code.</remarks>
     public static (IReadOnlyList<ITool> Tools, IReadOnlyList<PluginStatus> Status) Load(PluginOptions options)
     {
         var tools = new List<ITool>();
@@ -77,6 +79,8 @@ public static class PluginLoader
     {
         private readonly AssemblyDependencyResolver _resolver = new(mainPath);
 
+        /// <summary>Resolves a plugin dependency.</summary>
+        /// <remarks>How it works: Shares host assemblies, loads the rest from the plugin folder. Purpose: Plugin isolation.</remarks>
         protected override Assembly? Load(AssemblyName name)
         {
             if (SharedAssemblies.Contains(name.Name)) return null;   // fall back to the host's copy

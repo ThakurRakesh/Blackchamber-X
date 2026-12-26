@@ -25,6 +25,8 @@ public sealed class AudioTranscriptionService : IAudioTranscriptionService
     private readonly IngestionOptions _options;
     private readonly Workspace.WhisperTranscriber? _whisper;
 
+    /// <summary>Creates the audio transcription service.</summary>
+    /// <remarks>How it works: Stores its dependencies (processRunner, options, whisper). Purpose: Created by dependency injection or by its owner.</remarks>
     public AudioTranscriptionService(IProcessRunner processRunner, IngestionOptions options, Workspace.WhisperTranscriber? whisper = null)
     {
         _processRunner = processRunner;
@@ -32,6 +34,8 @@ public sealed class AudioTranscriptionService : IAudioTranscriptionService
         _whisper = whisper;
     }
 
+    /// <summary>Transcribes audio to text.</summary>
+    /// <remarks>How it works: Uses the built-in whisper.cpp engine when installed, otherwise reports clearly that no engine is set up. Purpose: Audio knowledge and recordings.</remarks>
     public async Task<AudioTranscriptionResult> TranscribeAsync(Stream audioStream, string filename, CancellationToken ct = default)
     {
         // Read stream to memory
@@ -83,6 +87,8 @@ public sealed class AudioTranscriptionService : IAudioTranscriptionService
         return new AudioTranscriptionResult(fullTextBuilder.ToString().Trim(), segments, duration);
     }
 
+    /// <summary>Estimates audio length.</summary>
+    /// <remarks>How it works: Reads the WAV header or uses a bitrate guess. Purpose: Transcript metadata.</remarks>
     private static TimeSpan EstimateDuration(byte[] bytes, string filename)
     {
         var ext = Path.GetExtension(filename).ToLowerInvariant();
@@ -97,6 +103,8 @@ public sealed class AudioTranscriptionService : IAudioTranscriptionService
         return TimeSpan.FromSeconds(Math.Min(seconds, 3600)); // cap at 1 hr
     }
 
+    /// <summary>Reads channels, sample rate and length from a WAV header.</summary>
+    /// <remarks>How it works: Parses the RIFF chunks. Purpose: Accurate durations.</remarks>
     private static (int Channels, int SampleRate, TimeSpan Duration) ParseWavHeader(byte[] bytes)
     {
         try

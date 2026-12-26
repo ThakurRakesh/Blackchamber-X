@@ -10,6 +10,8 @@ namespace BlackchamberX.UI;
 /// </summary>
 public partial class App : System.Windows.Application
 {
+    /// <summary>Starts the desktop app.</summary>
+    /// <remarks>How it works: Hooks global error handlers, then shows the copyright and sign-in windows. Purpose: The app opens without crashing.</remarks>
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -36,6 +38,8 @@ public partial class App : System.Windows.Application
         }
     }
 
+    /// <summary>Handles any unhandled UI error.</summary>
+    /// <remarks>How it works: Marks it handled and shows a friendly message. Purpose: The app never crashes.</remarks>
     private void OnDispatcherError(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;   // never crash
@@ -43,6 +47,8 @@ public partial class App : System.Windows.Application
             e.Exception is StudioApiException ? MessageBoxImage.Warning : MessageBoxImage.Error);
     }
 
+    /// <summary>Turns an exception into a short message for people.</summary>
+    /// <remarks>How it works: Maps API, network and other errors to plain text. Purpose: Readable error dialogs.</remarks>
     public static string Describe(Exception? ex) => ex switch
     {
         null => "An unexpected error occurred.",

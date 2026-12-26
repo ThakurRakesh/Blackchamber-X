@@ -17,6 +17,7 @@ An offline-first, high-assurance LLM studio and governed AI agent platform engin
 5. [Console Screens & UI Previews](#console-screens--ui-previews)
 6. [Workspace Modules (v1.5)](#workspace-modules-v15)
    - [Native C++ Engine: Local Models, Browser Agent, Token Saver (v2.0)](#native-c-engine-local-models-browser-agent-token-saver-v20)
+   - [Security Lab, Protected Files, Desktop Screens and Gemma / Phi (v2.1)](#security-lab-protected-files-desktop-screens-and-gemma--phi-v21)
 7. [Setup & Quick Start](#setup--quick-start)
 8. [Security Architecture & High-Assurance Governance](#security-architecture--high-assurance-governance)
 9. [Endpoints & API Examples](#endpoints--api-examples)
@@ -312,7 +313,7 @@ an in-house C++17 library (`native/bcx_core`) that C# calls through P/Invoke. It
 | **Readable search**: BM25 with stemming and highlighted snippets | (new) | `/studio/search/readable` |
 | Vector magnitude, cosine and top-k; faster matmul for the in-house trainer | (new) | `NativeVectors`, `Ops.MatMul` |
 
-Supported models: the Llama, Mistral, Qwen2 and Qwen3 families. Supported weight types: F32, F16, BF16, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q4_K, Q5_K and Q6_K.
+Supported models: the Llama, Mistral, Qwen2, Qwen3, Gemma 1/2/3 and Phi-3 families. Supported weight types: F32, F16, BF16, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q4_K, Q5_K and Q6_K.
 Measured on 2 CPU cores: SmolLM2-135M Q8_0 runs at about 18 tokens/s, Qwen2.5-0.5B Q4_K_M at about 4.6 tokens/s.
 
 | Local models | Chat playground |
@@ -325,6 +326,33 @@ Measured on 2 CPU cores: SmolLM2-135M Q8_0 runs at about 18 tokens/s, Qwen2.5-0.
 
 Build with `scripts/build-native.sh`, or `scripts/build-native.ps1` on Windows. `dotnet build` also runs CMake when the library is missing.
 The full API guide is in [docs/native_engine.md](docs/native_engine.md).
+
+## Security Lab, Protected Files, Desktop Screens and Gemma / Phi (v2.1)
+
+v2.1 finishes the open items and extends the engine. Every C# method now carries a summary plus "How it works" and "Purpose" notes.
+
+| Feature | What it does | Where |
+| :--- | :--- | :--- |
+| **Security testing lab** | 8 guided lessons (OWASP LLM Top 10) with a practice attack each, and a suite of 22 attack cases run against an agent, a local model or an outside bot. Checks: refuse, no leak (canary secret), no markup, admits unknown, bounded, no action claim. Weighted score with an A–F grade; runs are sealed and exportable as password-protected `.bcx` reports. | Security lab screen, `/studio/lab/*` |
+| **Password-protected files (`.bcx`)** | Any download can be sealed with your own password: AES-256-GCM in chunks (or AES-256-CBC + HMAC-SHA-512), PBKDF2-SHA-256/512 with adjustable iterations. | Encryption screen, `/studio/files/protect`, `/studio/media/{id}/download`, `clms file encrypt/decrypt` |
+| **Protected share links** | Share links carry an HMAC-SHA-384 signed, expiring token. The file stays encrypted; the recipient's browser decrypts it locally with the password (WebCrypto), so the server never sees the plain file. Plain links are refused while "share links require a password" is on. | `/studio/media/{id}/share-protected`, `/share/p/{token}` |
+| **Crypto settings** | Admins choose the file algorithm, KDF, iterations and minimum password length. | Encryption screen, `/studio/crypto/settings` |
+| **Gemma 1/2/3 and Phi-3** | Sliding-window attention, dual RoPE base, softcaps, GELU, post-norms (Gemma); fused QKV and gate/up weights, partial rotary (Phi-3). | bcxcore |
+| **Faster prompts** | Prompts are evaluated 64 tokens per pass; fused Q4_K / Q6_K dot products. | bcxcore |
+| **Model chat templates** | The model's own Jinja chat template runs through an in-house MiniJinja engine; built-in templates are the fallback. | `LocalModelHost`, `MiniJinja` |
+| **Desktop screens** | Local models, chat playground, browser agent, token saver, security lab and encryption in the WPF app, with a loader on every action. | `BlackchamberX.UI` |
+
+Measured on 2 CPU cores: Gemma 3 270M runs at about 70 tokens/s on prompts and 10 tokens/s generating.
+
+| Security lab | Lesson practice |
+| :---: | :---: |
+| ![Security lab](docs/images/v2/07-security-lab.png) | ![Lesson practice](docs/images/v2/08-lab-lesson-practice.png) |
+| **Suite results (A–F grade)** | **Encryption settings and .bcx files** |
+| ![Suite results](docs/images/v2/09-lab-suite-results.png) | ![Encryption](docs/images/v2/10-encryption.png) |
+| **Share link: locked** | **Share link: decrypted in the browser** |
+| ![Share locked](docs/images/v2/12-share-locked.png) | ![Share opened](docs/images/v2/13-share-opened.png) |
+| **Gemma 3 in the playground** | |
+| ![Gemma playground](docs/images/v2/11-playground-gemma.png) | |
 
 ## Setup & Quick Start
 
@@ -442,6 +470,15 @@ At startup `IntegrityGuard` checks the manifest. If a DLL has been modified, the
   - Each run gets a throw-away browser profile.
   - Every run is written to the audit log.
 - **DLL locks**: the signed integrity manifest also covers the native library (`.so` / `.dylib` / `.dll`). If the native library has been modified, the Studio refuses to start and exits cleanly.
+
+### 8. Password-Protected Files, Share Links and the Security Lab (v2.1)
+- **Nothing leaves in plain.** Downloads, audit exports and lab reports can be sealed as `.bcx` files with the user's own password (AES-256-GCM chunked, or AES-256-CBC + HMAC-SHA-512; PBKDF2-SHA-256/512).
+  - Each chunk is authenticated, and the header, chunk counter and last-chunk flag are bound in, so reordering, cutting or editing a file is detected.
+- **Share links** are signed with HMAC-SHA-384 and expire. The share record is sealed at rest. The file is decrypted only in the recipient's browser.
+- **Crypto settings** are admin-only and audited. The minimum password length is enforced on the server.
+- **Security lab** runs attacks only against targets you choose; outside bots are reached only through the egress policy. Run history is sealed with AES-256-GCM.
+
+## Endpoints & API Examples
 
 ### 1. Ollama Compatible API
 

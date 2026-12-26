@@ -24,12 +24,16 @@ public sealed class StudioKeyRing
     /// <summary>How the key file is protected: passphrase, dpapi, machine, or env (no file).</summary>
     public string Protection { get; private init; } = "memory";
 
+    /// <summary>Creates the key ring from the master key.</summary>
+    /// <remarks>How it works: Keeps a copy of the 256-bit master key for HKDF key derivation. Purpose: Every subsystem gets its own derived key.</remarks>
     public StudioKeyRing(byte[] masterKey)
     {
         if (masterKey.Length != 32) throw new ArgumentException("master key must be 32 bytes");
         _master = masterKey;
     }
 
+    /// <summary>Loads the master key, creating it on first run.</summary>
+    /// <remarks>How it works: Uses BCX_MASTER_KEY, else the key file wrapped by passphrase, DPAPI or machine key, upgrading the wrapping when possible. Purpose: Root of all encryption at rest.</remarks>
     public static StudioKeyRing LoadOrCreate(string keyFilePath)
     {
         var env = BlackchamberX.Domain.Common.Env.Get("MASTER_KEY");
@@ -67,11 +71,17 @@ public sealed class StudioKeyRing
         finally { CryptographicOperations.ZeroMemory(key); }
     }
 
+    /// <summary>Ranks key protections.</summary>
+    /// <remarks>How it works: passphrase &gt; dpapi &gt; machine. Purpose: Automatic upgrades.</remarks>
     private static int Rank(string p) => p switch { "passphrase" => 3, "dpapi" => 2, "machine" => 1, _ => 0 };
 
+    /// <summary>Chooses the best available protection.</summary>
+    /// <remarks>How it works: Passphrase when set, else DPAPI on Windows, else machine-bound. Purpose: Strongest wrapping by default.</remarks>
     private static string PreferredProtection(string? passphrase)
         => !string.IsNullOrEmpty(passphrase) ? "passphrase" : OperatingSystem.IsWindows() ? "dpapi" : "machine";
 
+    /// <summary>Writes the key file with owner-only access.</summary>
+    /// <remarks>How it works: Creates the folder, writes and restricts permissions. Purpose: Key file protection.</remarks>
     private static void WriteKeyFile(string path, string content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
@@ -81,6 +91,8 @@ public sealed class StudioKeyRing
         File.Move(tmp, path, overwrite: true);
     }
 
+    /// <summary>Wraps the master key for storage.</summary>
+    /// <remarks>How it works: AES-256-GCM under a key from PBKDF2-SHA-512, DPAPI or a machine-bound HKDF key. Purpose: The key is never stored in plain.</remarks>
     private static string Wrap(byte[] key, string keyFilePath, string? passphrase, string protection)
     {
         switch (protection)
@@ -101,6 +113,8 @@ public sealed class StudioKeyRing
         }
     }
 
+    /// <summary>Unwraps the master key from the key file.</summary>
+    /// <remarks>How it works: Reads the protection kind and decrypts; old plain files are accepted for upgrade. Purpose: Startup.</remarks>
     private static (byte[] Key, string Protection) Unwrap(string text, string keyFilePath, string? passphrase)
     {
         if (!text.StartsWith(Prefix, StringComparison.Ordinal))
@@ -125,6 +139,8 @@ public sealed class StudioKeyRing
         }
     }
 
+    /// <summary>Seals a key with a key-encryption key.</summary>
+    /// <remarks>How it works: AES-256-GCM; salt, nonce, tag and ciphertext together. Purpose: Key wrapping.</remarks>
     private static string Seal(byte[] key, byte[] kek, byte[] salt)
     {
         var nonce = RandomNumberGenerator.GetBytes(12);
@@ -135,6 +151,8 @@ public sealed class StudioKeyRing
         return Convert.ToBase64String([.. salt, .. nonce, .. tag, .. ct]);
     }
 
+    /// <summary>Opens a sealed key.</summary>
+    /// <remarks>How it works: Splits the parts, derives the KEK and decrypts. Purpose: Key unwrapping.</remarks>
     private static byte[] Open(string body, Func<byte[], byte[]> kekFor, string failure)
     {
         var raw = Convert.FromBase64String(body);
@@ -161,6 +179,8 @@ public sealed class StudioKeyRing
         return HKDF.DeriveKey(HashAlgorithmName.SHA384, ikm, 32, salt, "bcx-machine-kek"u8.ToArray());
     }
 
+    /// <summary>Derives a purpose-specific key.</summary>
+    /// <remarks>How it works: HKDF-SHA-384 from the master key. Purpose: Separate keys for databases, files and signatures.</remarks>
     public byte[] DeriveKey(string purpose, int length = 32)
         => HKDF.DeriveKey(HashAlgorithmName.SHA384, _master, length, info: Encoding.UTF8.GetBytes("clms:" + purpose));
 }
@@ -170,8 +190,12 @@ public sealed class AesGcmSecretProtector : ISecretProtector
 {
     private readonly byte[] _key;
 
+    /// <summary>Creates the aes gcm secret protector.</summary>
+    /// <remarks>How it works: Stores its dependencies (keys, _key). Purpose: Created by dependency injection or by its owner.</remarks>
     public AesGcmSecretProtector(StudioKeyRing keys) => _key = keys.DeriveKey("secret-protector");
 
+    /// <summary>Encrypts a small secret.</summary>
+    /// <remarks>How it works: AES-256-GCM with a derived key; base64 output. Purpose: Sealed settings and records.</remarks>
     public string Protect(string plaintext)
     {
         var data = Encoding.UTF8.GetBytes(plaintext);
@@ -183,6 +207,8 @@ public sealed class AesGcmSecretProtector : ISecretProtector
         return Convert.ToBase64String(nonce.Concat(tag).Concat(cipher).ToArray());
     }
 
+    /// <summary>Decrypts a small secret.</summary>
+    /// <remarks>How it works: Reverses Protect. Purpose: Sealed settings and records.</remarks>
     public string Unprotect(string protectedValue)
     {
         var raw = Convert.FromBase64String(protectedValue);

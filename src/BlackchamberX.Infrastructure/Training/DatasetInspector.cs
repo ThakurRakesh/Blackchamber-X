@@ -26,6 +26,8 @@ public sealed record DatasetReport(
 /// </summary>
 public static class DatasetInspector
 {
+    /// <summary>Patterns for personal data.</summary>
+    /// <remarks>How it works: Regexes for email, phone, card and ID numbers. Purpose: PII checks before training.</remarks>
     private static readonly (Regex Rx, string Name)[] Pii =
     {
         (new Regex(@"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b", RegexOptions.Compiled), "email address"),
@@ -36,6 +38,8 @@ public static class DatasetInspector
         (new Regex(@"\b\d{3}-\d{2}-\d{4}\b", RegexOptions.Compiled), "SSN-like number"),
     };
 
+    /// <summary>Inspects a dataset before training.</summary>
+    /// <remarks>How it works: Counts records, finds PII, injection text, near-duplicates and label problems. Purpose: Only clean data is approved.</remarks>
     public static DatasetReport Inspect(string path, SecurityLabel datasetLabel)
     {
         var records = DatasetReader.ReadRecords(path);
@@ -97,8 +101,12 @@ public static class DatasetInspector
         return new DatasetReport(records.Count, lengths.Min(), lengths.Max(), Math.Round(lengths.Average(), 1), exact, near.Count, verdict, findings);
     }
 
+    /// <summary>Normalises text for comparison.</summary>
+    /// <remarks>How it works: Lower-case and single spaces. Purpose: Duplicate detection.</remarks>
     private static string Norm(string s) => Regex.Replace(s.ToLowerInvariant(), @"\s+", " ").Trim();
 
+    /// <summary>Builds word shingles.</summary>
+    /// <remarks>How it works: Sets of 3-word sequences. Purpose: Near-duplicate detection.</remarks>
     private static HashSet<string> Shingles(string s)
     {
         var set = new HashSet<string>();
@@ -106,6 +114,8 @@ public static class DatasetInspector
         return set;
     }
 
+    /// <summary>Jaccard similarity of two sets.</summary>
+    /// <remarks>How it works: Intersection over union. Purpose: Near-duplicate detection.</remarks>
     private static double Jaccard(HashSet<string> a, HashSet<string> b)
     {
         if (a.Count == 0 && b.Count == 0) return 1;

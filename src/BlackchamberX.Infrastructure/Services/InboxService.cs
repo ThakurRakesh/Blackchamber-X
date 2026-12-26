@@ -21,6 +21,8 @@ public sealed class InboxService
     private readonly ChatGateway _chat;
     private readonly AgentAdminService _agents;
 
+    /// <summary>Creates the inbox service.</summary>
+    /// <remarks>How it works: Stores its dependencies (db, chat, agents). Purpose: Created by dependency injection or by its owner.</remarks>
     public InboxService(StudioDbContext db, ChatGateway chat, AgentAdminService agents)
     {
         _db = db;
@@ -28,6 +30,8 @@ public sealed class InboxService
         _agents = agents;
     }
 
+    /// <summary>Opens a customer chat session.</summary>
+    /// <remarks>How it works: Validates the agent and stores the session. Purpose: Website widget conversations.</remarks>
     public async Task<ConversationSession> CreateSessionAsync(
         StudioPrincipal caller, CreateInboxSessionDto dto, CancellationToken ct = default)
     {
@@ -51,6 +55,8 @@ public sealed class InboxService
         return session;
     }
 
+    /// <summary>Lists chat sessions.</summary>
+    /// <remarks>How it works: Organisation filter, optional status, newest first. Purpose: Inbox screen.</remarks>
     public async Task<IReadOnlyList<ConversationSession>> ListSessionsAsync(
         StudioPrincipal caller, ConversationStatus? status = null, int limit = 50, CancellationToken ct = default)
     {
@@ -67,6 +73,8 @@ public sealed class InboxService
             .ToListAsync(ct);
     }
 
+    /// <summary>Reads one session and its messages.</summary>
+    /// <remarks>How it works: Organisation filter. Purpose: Inbox conversation view.</remarks>
     public async Task<(ConversationSession Session, IReadOnlyList<ConversationMessage> Messages)> GetSessionAsync(
         StudioPrincipal caller, string sessionId, CancellationToken ct = default)
     {
@@ -82,6 +90,8 @@ public sealed class InboxService
         return (session, messages);
     }
 
+    /// <summary>Adds a customer message and the agent's reply.</summary>
+    /// <remarks>How it works: Stores the message, runs the governed chat with history, stores the reply. Purpose: Live widget chat.</remarks>
     public async Task<(ConversationMessage UserMessage, ConversationMessage AssistantMessage)> SendMessageAsync(
         StudioPrincipal caller, string sessionId, string content, CancellationToken ct = default)
     {
@@ -137,6 +147,8 @@ public sealed class InboxService
         return (userMsg, assistantMsg);
     }
 
+    /// <summary>Marks a session resolved.</summary>
+    /// <remarks>How it works: Sets the status and time. Purpose: Inbox workflow.</remarks>
     public async Task<ConversationSession> ResolveSessionAsync(
         StudioPrincipal caller, string sessionId, CancellationToken ct = default)
     {

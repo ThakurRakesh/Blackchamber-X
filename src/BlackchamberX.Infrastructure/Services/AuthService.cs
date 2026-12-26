@@ -13,10 +13,20 @@ public sealed class StudioException(int statusCode, string message) : Exception(
 {
     public int StatusCode { get; } = statusCode;
 
+    /// <summary>Creates a 403 error.</summary>
+    /// <remarks>How it works: Status 403 with the message. Purpose: Access denied.</remarks>
     public static StudioException Forbidden(string m) => new(403, m);
+    /// <summary>Creates a 404 error.</summary>
+    /// <remarks>How it works: Status 404. Purpose: Not found.</remarks>
     public static StudioException NotFound(string m) => new(404, m);
+    /// <summary>Creates a 400 error.</summary>
+    /// <remarks>How it works: Status 400. Purpose: Bad input.</remarks>
     public static StudioException BadRequest(string m) => new(400, m);
+    /// <summary>Creates a 409 error.</summary>
+    /// <remarks>How it works: Status 409. Purpose: Conflicts such as duplicate names.</remarks>
     public static StudioException Conflict(string m) => new(409, m);
+    /// <summary>Creates a 401 error.</summary>
+    /// <remarks>How it works: Status 401. Purpose: Sign-in required.</remarks>
     public static StudioException Unauthorized(string m = "authentication required") => new(401, m);
 }
 
@@ -49,6 +59,8 @@ public sealed class AuthService
     private readonly IAuditSink _audit;
     private readonly SecurityOptions _options;
 
+    /// <summary>Creates the auth service.</summary>
+    /// <remarks>How it works: Stores its dependencies (db, hasher, audit, options). Purpose: Created by dependency injection or by its owner.</remarks>
     public AuthService(StudioDbContext db, IPasswordHasher hasher, IAuditSink audit, SecurityOptions options)
     {
         _db = db;
@@ -57,8 +69,12 @@ public sealed class AuthService
         _options = options;
     }
 
+    /// <summary>Hashes a string with SHA-384.</summary>
+    /// <remarks>How it works: Hex digest. Purpose: Stores session and API-key hashes, not tokens.</remarks>
     public static string Sha384(string s) => Convert.ToHexString(SHA384.HashData(Encoding.UTF8.GetBytes(s)));
 
+    /// <summary>Signs a user in.</summary>
+    /// <remarks>How it works: Checks lockout and the Argon2id hash, counts failures, creates a session token. Purpose: Sign-in.</remarks>
     public async Task<(string Token, DateTime Expires, Account Account)> LoginAsync(string email, string password, CancellationToken ct = default)
     {
         var account = await _db.Accounts.FirstOrDefaultAsync(a => a.Email == email.Trim().ToLowerInvariant(), ct);
@@ -111,6 +127,8 @@ public sealed class AuthService
         return (token, session.ExpiresUtc, account);
     }
 
+    /// <summary>Ends a session.</summary>
+    /// <remarks>How it works: Deletes the session by token hash. Purpose: Sign-out.</remarks>
     public async Task LogoutAsync(string token, CancellationToken ct = default)
     {
         var hash = Sha384(token);
@@ -164,6 +182,8 @@ public sealed class AuthService
         return (secret, key);
     }
 
+    /// <summary>Revokes an API key.</summary>
+    /// <remarks>How it works: Marks it revoked and audits. Purpose: Key rotation.</remarks>
     public async Task RevokeApiKeyAsync(StudioPrincipal caller, string keyId, CancellationToken ct = default)
     {
         var key = await _db.ApiKeys.FirstOrDefaultAsync(k => k.Id == keyId && k.OrganizationId == caller.OrganizationId, ct)
@@ -209,6 +229,8 @@ public sealed class AuthService
         return account;
     }
 
+    /// <summary>Checks a new password's strength.</summary>
+    /// <remarks>How it works: Minimum length and character variety. Purpose: Strong passwords.</remarks>
     public void ValidatePassword(string password)
     {
         if (string.IsNullOrEmpty(password) || password.Length < _options.MinPasswordLength)

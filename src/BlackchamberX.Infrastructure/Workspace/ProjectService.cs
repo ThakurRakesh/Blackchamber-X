@@ -33,12 +33,16 @@ public sealed partial class ProjectService(WorkspaceDbContext db, IAuditSink aud
 {
     [GeneratedRegex("[^a-z0-9]+")] private static partial Regex NonSlug();
 
+    /// <summary>Makes a URL slug.</summary>
+    /// <remarks>How it works: Lower-case, dashes for other characters. Purpose: Project identifiers.</remarks>
     public static string Slugify(string s)
     {
         var slug = NonSlug().Replace(s.Trim().ToLowerInvariant(), "-").Trim('-');
         return slug.Length == 0 ? "project" : slug.Length > 60 ? slug[..60].Trim('-') : slug;
     }
 
+    /// <summary>Creates a project.</summary>
+    /// <remarks>How it works: Validates and stores it with a unique identifier. Purpose: Project tracking.</remarks>
     public async Task<Project> CreateProjectAsync(StudioPrincipal p, ProjectSpec spec, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(spec.Name)) throw StudioException.BadRequest("project name is required");
@@ -59,15 +63,21 @@ public sealed partial class ProjectService(WorkspaceDbContext db, IAuditSink aud
         return project;
     }
 
+    /// <summary>Lists active projects.</summary>
+    /// <remarks>How it works: Organisation filter, not archived. Purpose: Projects screen.</remarks>
     public Task<List<Project>> ListProjectsAsync(StudioPrincipal p, CancellationToken ct = default)
         => db.Projects.AsNoTracking().Where(x => x.OrganizationId == p.OrganizationId && !x.Archived)
             .OrderBy(x => x.Name).ToListAsync(ct);
 
+    /// <summary>Gets a project by id or identifier.</summary>
+    /// <remarks>How it works: Organisation filter or 404. Purpose: Project pages.</remarks>
     public async Task<Project> GetProjectAsync(StudioPrincipal p, string idOrIdentifier, CancellationToken ct = default)
         => await db.Projects.FirstOrDefaultAsync(x => x.OrganizationId == p.OrganizationId
                && (x.Id == idOrIdentifier || x.Identifier == idOrIdentifier), ct)
            ?? throw StudioException.NotFound("project not found");
 
+    /// <summary>Creates a work package.</summary>
+    /// <remarks>How it works: Validates, numbers it within the project, stores it. Purpose: Task tracking.</remarks>
     public async Task<WorkPackage> CreateWorkPackageAsync(StudioPrincipal p, string projectId, WorkPackageSpec spec, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(spec.Subject)) throw StudioException.BadRequest("subject is required");
@@ -97,6 +107,8 @@ public sealed partial class ProjectService(WorkspaceDbContext db, IAuditSink aud
         return wp;
     }
 
+    /// <summary>Lists work packages.</summary>
+    /// <remarks>How it works: Project, status and assignee filters. Purpose: Boards and lists.</remarks>
     public async Task<List<WorkPackage>> ListWorkPackagesAsync(StudioPrincipal p, string projectId, WorkPackageStatus? status, string? assignee, CancellationToken ct = default)
     {
         var project = await GetProjectAsync(p, projectId, ct);
@@ -106,6 +118,8 @@ public sealed partial class ProjectService(WorkspaceDbContext db, IAuditSink aud
         return await q.OrderBy(w => w.Number).ToListAsync(ct);
     }
 
+    /// <summary>Updates a work package.</summary>
+    /// <remarks>How it works: Applies the changed fields. Purpose: Task tracking.</remarks>
     public async Task<WorkPackage> UpdateWorkPackageAsync(StudioPrincipal p, string id, WorkPackagePatch patch, CancellationToken ct = default)
     {
         var wp = await db.WorkPackages.FirstOrDefaultAsync(w => w.Id == id && w.OrganizationId == p.OrganizationId, ct)
@@ -127,6 +141,8 @@ public sealed partial class ProjectService(WorkspaceDbContext db, IAuditSink aud
         return wp;
     }
 
+    /// <summary>Deletes a work package.</summary>
+    /// <remarks>How it works: Organisation filter. Purpose: Clean-up.</remarks>
     public async Task DeleteWorkPackageAsync(StudioPrincipal p, string id, CancellationToken ct = default)
     {
         var wp = await db.WorkPackages.FirstOrDefaultAsync(w => w.Id == id && w.OrganizationId == p.OrganizationId, ct)
@@ -136,6 +152,8 @@ public sealed partial class ProjectService(WorkspaceDbContext db, IAuditSink aud
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Summarises a project.</summary>
+    /// <remarks>How it works: Counts, overdue items, hours and percent done. Purpose: Project dashboard.</remarks>
     public async Task<ProjectSummary> SummaryAsync(StudioPrincipal p, string projectId, CancellationToken ct = default)
     {
         var project = await GetProjectAsync(p, projectId, ct);

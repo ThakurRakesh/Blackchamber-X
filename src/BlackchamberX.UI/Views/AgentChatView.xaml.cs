@@ -14,6 +14,8 @@ public partial class AgentChatView : UserControl
     private readonly List<ChatMessage> _history = new();
     private string? _sessionId;
 
+    /// <summary>Creates the agent chat view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public AgentChatView(MainWindow mainWindow)
     {
         InitializeComponent();
@@ -21,6 +23,8 @@ public partial class AgentChatView : UserControl
         Loaded += async (_, _) => await LoadAgentsAsync();
     }
 
+    /// <summary>Loads the agents the user may chat with.</summary>
+    /// <remarks>How it works: Calls the API and fills the picker. Purpose: Agent chat.</remarks>
     private async Task LoadAgentsAsync()
     {
         await _mainWindow.RunAsync(async () =>
@@ -37,6 +41,8 @@ public partial class AgentChatView : UserControl
         });
     }
 
+    /// <summary>Starts a new conversation when another agent is chosen.</summary>
+    /// <remarks>How it works: Resets with the agent's greeting. Purpose: Agent chat.</remarks>
     private void CmbAgents_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (CmbAgents.SelectedItem is not AgentInfo a) return;
@@ -45,6 +51,8 @@ public partial class AgentChatView : UserControl
         ResetConversation($"Chatting with {a.Name}. {a.Description}");
     }
 
+    /// <summary>Clears the conversation.</summary>
+    /// <remarks>How it works: Empties history and messages, shows a greeting. Purpose: New chat.</remarks>
     private void ResetConversation(string greeting)
     {
         _history.Clear();
@@ -53,16 +61,24 @@ public partial class AgentChatView : UserControl
         AddBotMessage(greeting);
     }
 
+    /// <summary>Starts a new conversation.</summary>
+    /// <remarks>How it works: ResetConversation. Purpose: Clear button.</remarks>
     private void BtnClear_Click(object sender, RoutedEventArgs e)
         => ResetConversation(CmbAgents.SelectedItem is AgentInfo a ? $"New conversation with {a.Name}." : "New conversation.");
 
+    /// <summary>Sends on Enter.</summary>
+    /// <remarks>How it works: Calls SendMessageAsync. Purpose: Keyboard-friendly chat.</remarks>
     private async void TxtPrompt_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && BtnSend.IsEnabled) await SendMessageAsync();
     }
 
+    /// <summary>Sends the message.</summary>
+    /// <remarks>How it works: Calls SendMessageAsync. Purpose: Send button.</remarks>
     private async void BtnSend_Click(object sender, RoutedEventArgs e) => await SendMessageAsync();
 
+    /// <summary>Sends the message and shows the reply.</summary>
+    /// <remarks>How it works: Calls the API with the history and shows the answer with its label and citations. Purpose: Agent chat.</remarks>
     private async Task SendMessageAsync()
     {
         var text = TxtPrompt.Text.Trim();
@@ -88,6 +104,8 @@ public partial class AgentChatView : UserControl
         TxtPrompt.Focus();
     }
 
+    /// <summary>Adds the user's bubble.</summary>
+    /// <remarks>How it works: Builds a styled Border. Purpose: Chat display.</remarks>
     private void AddUserMessage(string text)
     {
         var border = new Border
@@ -110,6 +128,8 @@ public partial class AgentChatView : UserControl
         ChatScroll.ScrollToBottom();
     }
 
+    /// <summary>Adds the agent's bubble.</summary>
+    /// <remarks>How it works: Builds a styled Border. Purpose: Chat display.</remarks>
     private void AddBotMessage(string text)
     {
         var border = new Border
@@ -134,5 +154,7 @@ public partial class AgentChatView : UserControl
         ChatScroll.ScrollToBottom();
     }
 
+    /// <summary>Opens this page's tutorial.</summary>
+    /// <remarks>How it works: ShowTutorial("agents"). Purpose: Help.</remarks>
     private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("agents");
 }

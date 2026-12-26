@@ -26,6 +26,8 @@ public static class AuthExtensions
             await next();
         });
 
+    /// <summary>Returns the signed-in caller for this request.</summary>
+    /// <remarks>How it works: Reads the principal that UseStudioAuthentication stored in HttpContext.Items; throws 401 when there is none. Purpose: Every protected endpoint calls it first, so anonymous requests are refused in one place.</remarks>
     public static StudioPrincipal Principal(this HttpContext ctx)
         => ctx.Items.TryGetValue(Key, out var p) && p is StudioPrincipal sp ? sp : throw StudioException.Unauthorized();
 }

@@ -20,15 +20,21 @@ public sealed record ReadableHit(string Id, string Title, double Score, string S
 /// </summary>
 public static class TokenSaver
 {
+    /// <summary>Estimates the tokens in a text.</summary>
+    /// <remarks>How it works: C++ estimate (about four bytes per token, never fewer than words), managed fallback otherwise. Purpose: Budgets and savings figures.</remarks>
     public static int EstimateTokens(string text)
         => BcxNative.IsAvailable ? BcxNative.bcx_estimate_tokens(BcxNative.Utf8(text)) : ManagedEstimate(text);
 
+    /// <summary>Managed token estimate.</summary>
+    /// <remarks>How it works: max(words, bytes / 4). Purpose: Fallback without the engine.</remarks>
     private static int ManagedEstimate(string text)
     {
         var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
         return Math.Max(words, (Encoding.UTF8.GetByteCount(text) + 3) / 4);
     }
 
+    /// <summary>Keeps only the parts of a context that answer a question.</summary>
+    /// <remarks>How it works: C++ BM25 sentence scoring, near-duplicate removal and a token budget; falls back to a simple cut. Purpose: Fewer tokens, better answers.</remarks>
     public static CompressionResult Compress(string? query, string context, int budgetTokens)
     {
         context ??= "";
@@ -116,6 +122,8 @@ public static class TokenSaver
 /// <summary>Vector magnitude and similarity, native when available.</summary>
 public static class NativeVectors
 {
+    /// <summary>Length (L2 magnitude) of a vector.</summary>
+    /// <remarks>How it works: C++ kernel or a managed loop. Purpose: Vector maths.</remarks>
     public static float Magnitude(float[] v)
     {
         if (v.Length == 0) return 0;
@@ -125,6 +133,8 @@ public static class NativeVectors
         return (float)Math.Sqrt(s);
     }
 
+    /// <summary>Cosine similarity of two vectors.</summary>
+    /// <remarks>How it works: C++ kernel or a managed loop. Purpose: Semantic search.</remarks>
     public static double Cosine(float[] a, float[] b)
     {
         if (a.Length == 0 || a.Length != b.Length) return 0;
