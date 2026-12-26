@@ -127,6 +127,7 @@ app.MapCompatEndpoints();
 app.MapStudioEndpoints();
 app.MapMcpEndpoints();
 app.MapWorkspaceEndpoints();
+app.MapLocalModelEndpoints();
 app.MapGet("/api", () => Results.Text("Blackchamber-X is running"));
 
 app.Run();

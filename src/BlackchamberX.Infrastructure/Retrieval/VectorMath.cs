@@ -5,6 +5,7 @@ public static class VectorMath
     public static double Cosine(float[] a, float[] b)
     {
         if (a.Length == 0 || b.Length == 0 || a.Length != b.Length) return 0;
+        if (a.Length >= 32 && LocalModels.BcxNative.IsAvailable) return LocalModels.BcxNative.bcx_cosine(a, b, a.Length); // C++ kernel
         double dot = 0, na = 0, nb = 0;
         for (var i = 0; i < a.Length; i++)
         {

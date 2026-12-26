@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/*.user
+native/bcx_core/build/
+data/
+**/data/
+*.gguf
+**/node_modules/
+.git/
+docs/videos/

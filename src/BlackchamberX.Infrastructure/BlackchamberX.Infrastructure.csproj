@@ -26,4 +26,21 @@
     <None Include="Skills\routing.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Skills\redteam.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- In-house C++ engine (native/bcx_core). Built with CMake when missing; set BcxSkipNative=true to skip. -->
+  <PropertyGroup>
+    <BcxNativeSrc>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../native/bcx_core'))</BcxNativeSrc>
+    <BcxNativeDir>$(BcxNativeSrc)/build</BcxNativeDir>
+    <BcxNativeFile Condition="'$(OS)' == 'Windows_NT'">$(BcxNativeDir)/Release/bcxcore.dll</BcxNativeFile>
+    <BcxNativeFile Condition="'$(OS)' != 'Windows_NT' and $([MSBuild]::IsOSPlatform('OSX'))">$(BcxNativeDir)/libbcxcore.dylib</BcxNativeFile>
+    <BcxNativeFile Condition="'$(BcxNativeFile)' == ''">$(BcxNativeDir)/libbcxcore.so</BcxNativeFile>
+  </PropertyGroup>
+  <Target Name="BuildBcxNative" BeforeTargets="BeforeBuild" Condition="'$(BcxSkipNative)' != 'true' and !Exists('$(BcxNativeFile)')">
+    <Exec Command="cmake -S &quot;$(BcxNativeSrc)&quot; -B &quot;$(BcxNativeDir)&quot; -DCMAKE_BUILD_TYPE=Release &amp;&amp; cmake --build &quot;$(BcxNativeDir)&quot; --config Release --target bcxcore" ContinueOnError="true" />
+    <ItemGroup>
+      <None Include="$(BcxNativeFile)" Condition="Exists('$(BcxNativeFile)')" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup>
+    <None Include="$(BcxNativeFile)" Condition="Exists('$(BcxNativeFile)')" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
 </Project>

@@ -164,13 +164,25 @@ public class MediaEngineTests : IDisposable
     }
 
     [Fact]
-    public async Task Swapped_model_file_is_ignored_and_delete_needs_admin()
+    public async Task Models_are_stored_encrypted_and_tampering_is_caught()
     {
         var mm = Manager();
         var admin = Principal(AccountType.OrgAdmin);
-        var m = await mm.ImportAsync(admin, MediaModelKind.SpeechToText, "w.bin", new MemoryStream("lmgg"u8.ToArray().Concat(new byte[100]).ToArray()), null);
+        var bytes = "lmgg"u8.ToArray().Concat(new byte[100]).ToArray();
+        var m = await mm.ImportAsync(admin, MediaModelKind.SpeechToText, "w.bin", new MemoryStream(bytes), null);
         await Assert.ThrowsAsync<StudioException>(() => mm.DeleteAsync(Principal(AccountType.User), m.Id));
-        File.WriteAllBytes(m.MainFile, new byte[10]);          // replaced with a different-size file
+        Assert.True(m.Encrypted);
+        Assert.False(File.Exists(m.MainFile));                  // only the AES-256-GCM copy is on disk
+        var enc = m.MainFile + ".enc";
+        Assert.True(File.Exists(enc));
+        var plain = await mm.PlainMainFileAsync(m);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(plain));
+        mm.ReleaseAllPlain();
+        var raw = await File.ReadAllBytesAsync(enc);
+        raw[^5] ^= 0x55;                                         // flip one byte of ciphertext
+        await File.WriteAllBytesAsync(enc, raw);
+        await Assert.ThrowsAnyAsync<System.Security.Cryptography.CryptographicException>(() => mm.PlainMainFileAsync(m));
+        await mm.DeleteAsync(admin, m.Id);
         Assert.Empty(mm.Installed());
     }
 

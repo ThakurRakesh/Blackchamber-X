@@ -10,3 +10,7 @@ obj/
 /artifacts/
 TestResults/
 *.clmsgpt
+
+# native engine build output and model files
+native/bcx_core/build/
+*.gguf

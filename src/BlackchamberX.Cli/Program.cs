@@ -29,6 +29,11 @@ internal static class Cli
           clms run <model.clmsgpt.enc> "<question>" [--max N] [--temp T] [--data-dir DIR]
           clms chat <agent> [--url http://127.0.0.1:5000] [--key clms_...]
                                                         interactive chat with a Studio agent (/exit to quit)
+          clms gguf info <model.gguf>                   GGUF metadata and tensor list (C++ engine)
+          clms gguf run <model.gguf> "<prompt>" [--max N]
+                                                        run a GGUF model in-process (like "ollama run")
+          clms gguf quantize <in.gguf> <out.gguf> Q8_0|Q4_0|F16
+          clms compress "<question>" <file> [--budget N] keep only what answers the question (token saver)
           clms mcp [--url http://127.0.0.1:5000] [--key clms_...]
                                                         MCP stdio server for Claude Desktop / Claude Code
         """;
@@ -48,6 +53,8 @@ internal static class Cli
                 "run" when args.Length >= 3 => await RunModelAsync(args),
                 "chat" when args.Length >= 2 => await ChatAsync(args),
                 "mcp" => await McpAsync(args),
+                "gguf" => Gguf(args),
+                "compress" when args.Length >= 3 => Compress(args),
                 _ => Print(Usage, 1)
             };
         }
@@ -124,6 +131,32 @@ internal static class Cli
                 await Console.Out.FlushAsync();
             }
         }
+        return 0;
+    }
+
+    private static int Gguf(string[] args)
+    {
+        switch (args.ElementAtOrDefault(1))
+        {
+            case "info" when args.Length >= 3:
+                return Print(JsonNode.Parse(BlackchamberX.Infrastructure.LocalModels.BcxNative.GgufInfoJson(args[2]))!.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            case "quantize" when args.Length >= 5:
+                BlackchamberX.Infrastructure.LocalModels.BcxNative.Quantize(args[2], args[3], args[4]);
+                return Print($"wrote {args[3]} ({new FileInfo(args[3]).Length / 1e6:0.0} MB)");
+            case "run" when args.Length >= 4:
+                var tps = BlackchamberX.Infrastructure.LocalModels.LocalModelHost.RunFile(args[2], args[3], int.Parse(Opt(args, "--max", "256")), s => Console.Write(s));
+                Console.Error.WriteLine($"\n[{tps:0.0} tokens/s]");
+                return 0;
+            default:
+                return Print(Usage, 1);
+        }
+    }
+
+    private static int Compress(string[] args)
+    {
+        var r = BlackchamberX.Infrastructure.LocalModels.TokenSaver.Compress(args[1], File.ReadAllText(args[2]), int.Parse(Opt(args, "--budget", "512")));
+        Console.WriteLine(r.Text);
+        Console.Error.WriteLine($"[{r.TokensBefore} -> {r.TokensAfter} tokens, saved {r.PercentSaved}%]");
         return 0;
     }
 

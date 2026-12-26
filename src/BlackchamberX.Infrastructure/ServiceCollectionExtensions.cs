@@ -71,6 +71,8 @@ public static class ServiceCollectionExtensions
         Bind<CacheOptions>("Cache");
         var media = Bind<MediaOptions>("Media");
         Bind<BotProtectionOptions>("BotProtection");
+        Bind<LocalModels.LocalModelOptions>("LocalModels");
+        Bind<Browser.BrowserAgentOptions>("BrowserAgent");
         _ = egress; _ = ollama;
 
         // security primitives: the master key comes first because every database is encrypted with it
@@ -126,6 +128,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<MediaModelManager>();
         services.AddHttpClient("media-models", c => { c.Timeout = Timeout.InfiniteTimeSpan; c.DefaultRequestHeaders.UserAgent.ParseAdd("BlackchamberX-ModelManager/1.6"); });
         services.AddSingleton<WhisperTranscriber>();
+        // in-house C++ engine: Ollama / LM Studio style local GGUF models
+        services.AddSingleton<LocalModels.LocalModelLibrary>();
+        services.AddSingleton<LocalModels.LocalModelHost>();
+        services.AddHttpClient("local-models", c => { c.Timeout = Timeout.InfiniteTimeSpan; c.DefaultRequestHeaders.UserAgent.ParseAdd("BlackchamberX-LocalModels/2.0"); });
+        // Magnitude-style browser agent (in-house Chrome DevTools Protocol client)
+        services.AddSingleton<Browser.BrowserAgentService>();
         services.AddSingleton<IAudioTranscriptionService, AudioTranscriptionService>();
         services.AddScoped<MemoryManager>();
 

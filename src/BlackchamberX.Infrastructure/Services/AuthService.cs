@@ -16,6 +16,7 @@ public sealed class StudioException(int statusCode, string message) : Exception(
     public static StudioException Forbidden(string m) => new(403, m);
     public static StudioException NotFound(string m) => new(404, m);
     public static StudioException BadRequest(string m) => new(400, m);
+    public static StudioException Conflict(string m) => new(409, m);
     public static StudioException Unauthorized(string m = "authentication required") => new(401, m);
 }
 
