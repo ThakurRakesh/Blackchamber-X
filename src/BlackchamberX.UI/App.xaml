@@ -4,14 +4,14 @@
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <!-- Dark Tactical Color Palette -->
-        <SolidColorBrush x:Key="BgDark" Color="#0f172a" />
-        <SolidColorBrush x:Key="BgPanel" Color="#1e293b" />
-        <SolidColorBrush x:Key="BgCard" Color="#1e293b" />
-        <SolidColorBrush x:Key="BorderColor" Color="#334155" />
-        <SolidColorBrush x:Key="PrimaryBlue" Color="#0284c7" />
-        <SolidColorBrush x:Key="PrimaryHover" Color="#0369a1" />
-        <SolidColorBrush x:Key="TextLight" Color="#f8fafc" />
-        <SolidColorBrush x:Key="TextMuted" Color="#94a3b8" />
+        <SolidColorBrush x:Key="BgDark" Color="#0F0C09" />
+        <SolidColorBrush x:Key="BgPanel" Color="#191410" />
+        <SolidColorBrush x:Key="BgCard" Color="#191410" />
+        <SolidColorBrush x:Key="BorderColor" Color="#2E2419" />
+        <SolidColorBrush x:Key="PrimaryBlue" Color="#A97E52" />
+        <SolidColorBrush x:Key="PrimaryHover" Color="#C49A6C" />
+        <SolidColorBrush x:Key="TextLight" Color="#EDE4D5" />
+        <SolidColorBrush x:Key="TextMuted" Color="#8C7B65" />
         <SolidColorBrush x:Key="AccentGreen" Color="#10b981" />
         <SolidColorBrush x:Key="AccentRed" Color="#ef4444" />
 

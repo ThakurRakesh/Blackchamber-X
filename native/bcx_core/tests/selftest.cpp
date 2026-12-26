@@ -121,6 +121,35 @@ int main() {
             bcx_llm_free(m);
         }
         std::remove(path); std::remove(qpath); std::remove("bcx_tiny_test_q4.gguf");
+        // Phi-3 fused tensors give exactly the logits of the same weights stored split (Qwen2 layout, same NeoX rope)
+        CHECK(bcx_gguf_write_tiny_model("t_qwen2.gguf", 77, "qwen2") == 0 && bcx_gguf_write_tiny_model("t_phi3.gguf", 77, "phi3") == 0, "write qwen2 + phi3 twins");
+        void* a = bcx_llm_load("t_qwen2.gguf", 64, 2, err, sizeof err); void* b = bcx_llm_load("t_phi3.gguf", 64, 2, err, sizeof err);
+        CHECK(a && b, "load qwen2 + phi3 twins");
+        if (a && b) {
+            int32_t ids[32]; int n = bcx_llm_tokenize(a, "hello world and the test", 1, 1, ids, 32);
+            bcx_llm_eval(a, ids, n); bcx_llm_eval(b, ids, n);
+            int V = bcx_llm_logits(a, nullptr, 0); std::vector<float> la(V), lb(V); bcx_llm_logits(a, la.data(), V); bcx_llm_logits(b, lb.data(), V);
+            float d = 0; for (int i = 0; i < V; i++) d = std::fmax(d, std::fabs(la[i] - lb[i]));
+            CHECK(d < 1e-4f, "phi3 fused qkv and gate|up match split weights");
+            // batched prompt evaluation equals token-by-token evaluation
+            bcx_llm_truncate(a, 0); for (int i = 0; i < n; i++) bcx_llm_eval(a, ids + i, 1);
+            std::vector<float> lc(V); bcx_llm_logits(a, lc.data(), V);
+            d = 0; for (int i = 0; i < V; i++) d = std::fmax(d, std::fabs(la[i] - lc[i]));
+            CHECK(d < 1e-4f, "batched prompt eval matches one-token-at-a-time");
+        }
+        bcx_llm_free(a); bcx_llm_free(b);
+        CHECK(bcx_gguf_write_tiny_model("t_gemma3.gguf", 5, "gemma3") == 0, "write tiny gemma3");
+        void* gm = bcx_llm_load("t_gemma3.gguf", 64, 2, err, sizeof err); CHECK(gm != nullptr, err[0] ? err : "load tiny gemma3");
+        if (gm) {
+            int32_t ids[32]; int n = bcx_llm_tokenize(gm, "hello world and the test hello world", 1, 1, ids, 32);
+            CHECK(bcx_llm_eval(gm, ids, n) == 0, "gemma3 eval with sliding window shorter than the prompt");
+            int V = bcx_llm_logits(gm, nullptr, 0); std::vector<float> lg(V); bcx_llm_logits(gm, lg.data(), V);
+            bool fin = true; for (float f : lg) if (!std::isfinite(f)) fin = false;
+            CHECK(fin, "gemma3 logits are finite");
+            bcx_llm_free(gm);
+        }
+        CHECK(bcx_gguf_write_tiny_model("t_x.gguf", 1, "mamba") == -2, "unknown tiny arch rejected");
+        std::remove("t_qwen2.gguf"); std::remove("t_phi3.gguf"); std::remove("t_gemma3.gguf");
     }
     std::printf(failures ? "\n%d FAILURE(S)\n" : "\nall bcxcore checks passed\n", failures);
     return failures ? 1 : 0;

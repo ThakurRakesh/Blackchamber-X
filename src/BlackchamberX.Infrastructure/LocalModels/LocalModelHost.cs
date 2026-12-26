@@ -87,6 +87,11 @@ public sealed class LocalModelHost : IDisposable
         public required bool Temporary { get; init; }
         public required JsonObject Info { get; init; }
         public required string Template { get; init; }
+        public MiniJinja? Jinja { get; init; }
+        public string StopFamily { get; init; } = "plain";
+        public string BosText { get; init; } = "";
+        public string EosText { get; init; } = "";
+        public bool AddBos { get; init; }
         public int Context { get; init; }
         public int Threads { get; init; }
         public double LoadMs { get; init; }
@@ -174,10 +179,14 @@ public sealed class LocalModelHost : IDisposable
                 throw StudioException.BadRequest("cannot load model: " + BcxNative.Error(err));
             }
             var info = JsonNode.Parse(BcxNative.ReadString((b, c) => BcxNative.bcx_llm_info_json(h, b, c))) as JsonObject ?? new JsonObject();
+            var ggufTemplate = (string?)info["chatTemplate"];
+            var named = ChatTemplates.Resolve(m.Preset.Template is "jinja" ? "auto" : m.Preset.Template, ggufTemplate, s => Tokenize(h, s, false, true).Length == 1);
+            var jinja = m.Preset.Template is "auto" or "jinja" ? ChatTemplates.TryCompile(ggufTemplate, (string?)info["bosText"] ?? "", (string?)info["eosText"] ?? "") : null;
             var loaded = new Loaded
             {
                 Manifest = m, Handle = h, PlainPath = plain, Temporary = temp, Info = info,
-                Template = ChatTemplates.Resolve(m.Preset.Template, (string?)info["chatTemplate"], s => Tokenize(h, s, false, true).Length == 1),
+                Template = jinja is null ? named : "jinja", Jinja = jinja, StopFamily = named,
+                BosText = (string?)info["bosText"] ?? "", EosText = (string?)info["eosText"] ?? "", AddBos = (bool?)info["addBos"] ?? false,
                 Context = BcxNative.bcx_llm_n_ctx(h), Threads = (int?)info["threads"] ?? 1, LoadMs = sw.Elapsed.TotalMilliseconds
             };
             Touch(loaded, keepAliveMinutes);
@@ -253,7 +262,7 @@ public sealed class LocalModelHost : IDisposable
         try
         {
             if (l.Handle == IntPtr.Zero) throw StudioException.BadRequest("model was unloaded, retry");
-            var stops = opts.Stop.Concat(ChatTemplates.DefaultStops(l.Template)).Distinct().ToList();
+            var stops = opts.Stop.Concat(ChatTemplates.DefaultStops(l.StopFamily)).Distinct().ToList();
             var budget = Math.Max(16, l.Context - Math.Min(opts.NumPredict, l.Context / 2));
             var tokens = BuildPrompt(l, m, messages, rawPrompt, budget);
 
@@ -332,20 +341,35 @@ public sealed class LocalModelHost : IDisposable
         {
             var raw = rawPrompt ?? "";
             if (!string.IsNullOrWhiteSpace(m.Preset.System) && l.Template != "plain")
-                return FitTail(Tokenize(l.Handle, ChatTemplates.Render(l.Template, new[] { new LocalChatMessage("system", m.Preset.System!), new LocalChatMessage("user", raw) }), true, true), budget);
+                return FitTail(Tokenize(l.Handle, RenderChat(l, new[] { new LocalChatMessage("system", m.Preset.System!), new LocalChatMessage("user", raw) }), true, true), budget);
             return FitTail(Tokenize(l.Handle, raw, true, false), budget);
         }
         var list = messages.ToList();
         if (!string.IsNullOrWhiteSpace(m.Preset.System) && !list.Any(x => x.Role == "system")) list.Insert(0, new LocalChatMessage("system", m.Preset.System!));
         while (true)
         {
-            var tokens = Tokenize(l.Handle, ChatTemplates.Render(l.Template, list), true, true);
+            var tokens = Tokenize(l.Handle, RenderChat(l, list), true, true);
             if (tokens.Length <= budget) return tokens;
             // drop the oldest non-system turn; keep the newest message at least
             var idx = list.FindIndex(x => x.Role != "system");
             if (idx < 0 || list.Count(x => x.Role != "system") <= 1) return FitTail(tokens, budget);
             list.RemoveAt(idx);
         }
+    }
+
+    private static string RenderChat(Loaded l, IReadOnlyList<LocalChatMessage> messages)
+    {
+        if (l.Jinja is not null)
+        {
+            try
+            {
+                var text = ChatTemplates.RenderJinja(l.Jinja, messages, l.BosText, l.EosText);
+                // the tokenizer adds BOS itself, so drop a BOS the template printed
+                return l.AddBos && l.BosText.Length > 0 && text.StartsWith(l.BosText, StringComparison.Ordinal) ? text[l.BosText.Length..] : text;
+            }
+            catch (MiniJinja.TemplateException) { /* this conversation shape is not supported by the subset: use the built-in format */ }
+        }
+        return ChatTemplates.Render(l.StopFamily, messages);
     }
 
     private static int[] FitTail(int[] tokens, int budget)
@@ -404,6 +428,36 @@ public static class ChatTemplates
         if (isSingleToken("<|im_start|>")) return "chatml";
         if (isSingleToken("<|start_header_id|>")) return "llama3";
         return "plain";
+    }
+
+    /// <summary>Compiles the model's own Jinja chat template and checks it renders a simple chat.</summary>
+    public static MiniJinja? TryCompile(string? template, string bos, string eos)
+    {
+        if (string.IsNullOrWhiteSpace(template)) return null;
+        try
+        {
+            var j = new MiniJinja(template);
+            var text = RenderJinja(j, new[] { new LocalChatMessage("system", "S"), new LocalChatMessage("user", "Hi"), new LocalChatMessage("assistant", "Hello"), new LocalChatMessage("user", "Bye") }, bos, eos);
+            return text.Contains("Bye", StringComparison.Ordinal) ? j : null;
+        }
+        catch (MiniJinja.TemplateException) { return null; }
+        catch (Exception e) when (e is InvalidCastException or ArgumentException or FormatException or IndexOutOfRangeException or NullReferenceException) { return null; }
+    }
+
+    public static string RenderJinja(MiniJinja j, IReadOnlyList<LocalChatMessage> messages, string bos, string eos)
+    {
+        try
+        {
+            return j.Render(new Dictionary<string, object?>
+            {
+                ["messages"] = messages.Select(m => (object?)new Dictionary<string, object?> { ["role"] = m.Role, ["content"] = m.Content }).ToList(),
+                ["bos_token"] = bos, ["eos_token"] = eos, ["add_generation_prompt"] = true, ["tools"] = null, ["enable_thinking"] = true
+            });
+        }
+        catch (Exception e) when (e is InvalidCastException or ArgumentException or FormatException or IndexOutOfRangeException or NullReferenceException or InvalidOperationException)
+        {
+            throw new MiniJinja.TemplateException(e.Message);
+        }
     }
 
     public static IEnumerable<string> DefaultStops(string template) => template switch

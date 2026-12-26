@@ -1,0 +1,37 @@
+<UserControl x:Class="BlackchamberX.UI.Views.LocalModelsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgDark}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24">
+        <StackPanel MaxWidth="1600" HorizontalAlignment="Stretch">
+            <TextBlock Text="Local models" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,4" />
+            <TextBlock Text="GGUF models run inside Blackchamber-X on the in-house C++ engine. Same API as Ollama and LM Studio; weights are AES-256 encrypted at rest." FontSize="13" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,16" />
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="ENGINE" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<TextBlock x:Name="TxtStatus" Text="Loading…" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="ADD A MODEL" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<TextBlock Text="Pull from Hugging Face (hf.co/user/repo:Q4_K_M) or an https .gguf link" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><TextBox x:Name="TxtSource" Padding="6" /><TextBlock Text="Name (optional)" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><TextBox x:Name="TxtName" Padding="6" /><WrapPanel><Button x:Name="BtnPull" Content="⬇ Pull" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" Margin="0,8,8,0" Click="BtnPull_Click" /><Button x:Name="BtnImport" Content="📂 Import .gguf file" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnImport_Click" /><Button x:Name="BtnDemo" Content="Add tiny demo model" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnDemo_Click" /></WrapPanel><TextBlock x:Name="TxtJobs" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="MODELS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextLight}" Margin="0,0,0,10" />
+<ListView x:Name="ListModels" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextLight}" MinHeight="120">
+                        <ListView.View><GridView>
+                            <GridViewColumn Header="Model" Width="220" DisplayMemberBinding="{Binding Name}" />
+                            <GridViewColumn Header="Family" Width="140" DisplayMemberBinding="{Binding Family}" />
+                            <GridViewColumn Header="Quant" Width="90" DisplayMemberBinding="{Binding Quantization}" />
+                            <GridViewColumn Header="Size" Width="100" DisplayMemberBinding="{Binding Size}" />
+                            <GridViewColumn Header="State" Width="90" DisplayMemberBinding="{Binding State}" />
+                        </GridView></ListView.View>
+                    </ListView><WrapPanel><Button x:Name="BtnLoad" Content="Load" Style="{StaticResource NavButton}" Background="{StaticResource PrimaryBlue}" Margin="0,8,8,0" Click="BtnLoad_Click" /><Button x:Name="BtnUnload" Content="Unload" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnUnload_Click" /><Button x:Name="BtnChat" Content="💬 Chat" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnChat_Click" /><Button x:Name="BtnRefresh" Content="↻ Refresh" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnRefresh_Click" /><Button x:Name="BtnDelete" Content="🗑 Delete" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnDelete_Click" /></WrapPanel><TextBlock Text="Quantize the selected model to" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,2" /><WrapPanel><ComboBox x:Name="CmbQuant" Width="120" Margin="0,8,8,0" SelectedIndex="0"><ComboBoxItem>Q8_0</ComboBoxItem><ComboBoxItem>Q4_0</ComboBoxItem><ComboBoxItem>F16</ComboBoxItem></ComboBox><Button x:Name="BtnQuantize" Content="Quantize (C++)" Style="{StaticResource NavButton}"  Margin="0,8,8,0" Click="BtnQuantize_Click" /></WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -419,8 +419,8 @@ public sealed partial class LocalModelLibrary
     {
         RequireAdmin(p);
         var m = Get(name);
-        if (preset.Template is not ("auto" or "chatml" or "llama3" or "mistral" or "phi3" or "gemma" or "plain"))
-            throw StudioException.BadRequest("template must be auto, chatml, llama3, mistral, phi3, gemma or plain");
+        if (preset.Template is not ("auto" or "jinja" or "chatml" or "llama3" or "mistral" or "phi3" or "gemma" or "plain"))
+            throw StudioException.BadRequest("template must be auto, jinja, chatml, llama3, mistral, phi3, gemma or plain");
         m.Preset = preset;
         await SaveAsync(m);
         await _audit.WriteAsync("LocalModels", "PresetSaved", "Success", $"model={m.Name}", p.AccountId, organizationId: p.OrganizationId, ct: ct);
@@ -470,7 +470,7 @@ public sealed partial class LocalModelLibrary
             {
                 case "FROM": from = arg; break;
                 case "SYSTEM": preset.System = arg; break;
-                case "TEMPLATE": preset.Template = arg.Trim().ToLowerInvariant() is "chatml" or "llama3" or "mistral" or "phi3" or "gemma" or "plain" ? arg.Trim().ToLowerInvariant() : "auto"; break;
+                case "TEMPLATE": preset.Template = arg.Trim().ToLowerInvariant() is "jinja" or "chatml" or "llama3" or "mistral" or "phi3" or "gemma" or "plain" ? arg.Trim().ToLowerInvariant() : "auto"; break;
                 case "PARAMETER":
                     var ps = arg.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
                     if (ps.Length != 2) break;

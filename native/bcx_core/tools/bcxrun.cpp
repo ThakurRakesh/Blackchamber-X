@@ -13,7 +13,11 @@ int main(int argc, char** argv) {
     char err[512] = {0};
     void* m = bcx_llm_load(argv[1], 2048, threads, err, sizeof err);
     if (!m) { std::fprintf(stderr, "load failed: %s\n", err); return 1; }
-    std::string prompt = std::string("<|im_start|>user\n") + argv[2] + "<|im_end|>\n<|im_start|>assistant\n";
+    int need = bcx_llm_info_json(m, nullptr, 0); std::string info(need, '\0'); bcx_llm_info_json(m, &info[0], need);
+    std::string prompt;
+    if (info.find("<start_of_turn>") != std::string::npos) prompt = std::string("<start_of_turn>user\n") + argv[2] + "<end_of_turn>\n<start_of_turn>model\n";
+    else if (info.find("<|user|>") != std::string::npos) prompt = std::string("<|user|>\n") + argv[2] + "<|end|>\n<|assistant|>\n";
+    else prompt = std::string("<|im_start|>user\n") + argv[2] + "<|im_end|>\n<|im_start|>assistant\n";
     std::vector<int32_t> ids(4096);
     int n = bcx_llm_tokenize(m, prompt.c_str(), 1, 1, ids.data(), (int)ids.size()); ids.resize(n);
     auto t0 = std::chrono::steady_clock::now();

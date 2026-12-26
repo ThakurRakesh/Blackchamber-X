@@ -188,6 +188,42 @@ float row_dot(uint32_t type, const uint8_t* row, const float* x, int64_t n, floa
             }
             return s;
         }
+        case T_Q4_K: {
+            float s = 0;
+            for (int64_t b = 0; b < n / 256; b++) {
+                const uint8_t* blk = row + b * 144; float d = f16_to_f32(rd16(blk)), dmin = f16_to_f32(rd16(blk + 2));
+                const uint8_t* sc = blk + 4; const uint8_t* q = blk + 16; const float* xv = x + b * 256; int is = 0;
+                for (int j = 0; j < 256; j += 64) {
+                    uint8_t s1, m1, s2, m2; scale_min_k4(is, sc, s1, m1); scale_min_k4(is + 1, sc, s2, m2);
+                    float a1 = 0, a2 = 0, x1 = 0, x2 = 0;
+                    for (int l = 0; l < 32; l++) { a1 += (q[l] & 0xF) * xv[j + l]; x1 += xv[j + l]; a2 += (q[l] >> 4) * xv[j + 32 + l]; x2 += xv[j + 32 + l]; }
+                    s += d * (s1 * a1 + s2 * a2) - dmin * (m1 * x1 + m2 * x2);
+                    q += 32; is += 2;
+                }
+            }
+            return s;
+        }
+        case T_Q6_K: {
+            float s = 0;
+            for (int64_t b = 0; b < n / 256; b++) {
+                const uint8_t* blk = row + b * 210; const uint8_t* ql = blk; const uint8_t* qh = blk + 128;
+                const int8_t* sc = (const int8_t*)(blk + 192); float d = f16_to_f32(rd16(blk + 208)); const float* xv = x + b * 256;
+                for (int nn = 0; nn < 256; nn += 128) {
+                    float acc[8] = {0};
+                    for (int l = 0; l < 32; l++) {
+                        int is = l / 16;
+                        int q1 = (int8_t)((ql[l] & 0xF) | (((qh[l] >> 0) & 3) << 4)) - 32;
+                        int q2 = (int8_t)((ql[l + 32] & 0xF) | (((qh[l] >> 2) & 3) << 4)) - 32;
+                        int q3 = (int8_t)((ql[l] >> 4) | (((qh[l] >> 4) & 3) << 4)) - 32;
+                        int q4 = (int8_t)((ql[l + 32] >> 4) | (((qh[l] >> 6) & 3) << 4)) - 32;
+                        acc[is] += q1 * xv[l]; acc[is + 2] += q2 * xv[l + 32]; acc[is + 4] += q3 * xv[l + 64]; acc[is + 6] += q4 * xv[l + 96];
+                    }
+                    for (int k = 0; k < 8; k++) s += d * sc[k] * acc[k];
+                    xv += 128; ql += 64; qh += 32; sc += 8;
+                }
+            }
+            return s;
+        }
         default:
             dequantize_row(type, row, scratch, n);
             return dot_f32(scratch, x, n);
