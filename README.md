@@ -16,6 +16,7 @@ An offline-first, high-assurance LLM studio and governed AI agent platform engin
 4. [Startup UI Projects & Running the Studio](#startup-ui-projects--running-the-studio)
 5. [Console Screens & UI Previews](#console-screens--ui-previews)
 6. [Workspace Modules (v1.5)](#workspace-modules-v15)
+   - [Native C++ Engine: Local Models, Browser Agent, Token Saver (v2.0)](#native-c-engine-local-models-browser-agent-token-saver-v20)
 7. [Setup & Quick Start](#setup--quick-start)
 8. [Security Architecture & High-Assurance Governance](#security-architecture--high-assurance-governance)
 9. [Endpoints & API Examples](#endpoints--api-examples)
@@ -294,6 +295,37 @@ Full reference: [docs/workspace_modules.md](docs/workspace_modules.md).
 
 ---
 
+## Native C++ Engine: Local Models, Browser Agent, Token Saver (v2.0)
+
+Blackchamber-X runs GGUF models itself, with no Ollama, LM Studio or llama.cpp install. The engine is **bcxcore**,
+an in-house C++17 library (`native/bcx_core`) that C# calls through P/Invoke. It has no third-party code and no paid parts.
+
+| Feature | Ollama / LM Studio equivalent | Where |
+| :--- | :--- | :--- |
+| Pull from Hugging Face (`hf.co/user/repo:Q4_K_M`), import, copy, create from a Modelfile, delete | `ollama pull/create/cp/rm`, LM Studio model library | `/api/pull`, `/api/create`, `/api/copy`, `/api/delete`, Local models screen |
+| Load / unload, keep-alive, max loaded models, context and thread settings | `ollama ps`, `keep_alive`, LM Studio server | `/api/ps`, `/studio/local-models/{name}/load` |
+| Chat playground: streaming, presets, sampling settings, tokens/s, first-token time, prompt cache | LM Studio chat | Chat playground screen, `/studio/playground/chat` |
+| Quantize to Q8_0 / Q4_0 / F16 in C++ | `llama-quantize` | `/studio/local-models/{name}/quantize`, `clms gguf quantize` |
+| OpenAI and LM Studio REST with `stats` | LM Studio `/v1`, `/api/v0` | `/v1/chat/completions`, `/api/v0/models` |
+| **Browser agent**: plain-English `nav` / act / `check` / `extract` tests | Magnitude | Browser agent screen, `/studio/browser/run` |
+| **Token saver**: keeps only the sentences that answer the question; condenses old chat turns | (new) | `/studio/tokens/compress`, playground switch |
+| **Readable search**: BM25 with stemming and highlighted snippets | (new) | `/studio/search/readable` |
+| Vector magnitude, cosine and top-k; faster matmul for the in-house trainer | (new) | `NativeVectors`, `Ops.MatMul` |
+
+Supported models: the Llama, Mistral, Qwen2 and Qwen3 families. Supported weight types: F32, F16, BF16, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q4_K, Q5_K and Q6_K.
+Measured on 2 CPU cores: SmolLM2-135M Q8_0 runs at about 18 tokens/s, Qwen2.5-0.5B Q4_K_M at about 4.6 tokens/s.
+
+| Local models | Chat playground |
+| :---: | :---: |
+| ![Local models](docs/images/v2/02-local-models.png) | ![Chat playground](docs/images/v2/04-playground.png) |
+| **Browser agent (0 model tokens)** | **Token saver and readable search** |
+| ![Browser agent](docs/images/v2/05-browser-agent.png) | ![Token saver](docs/images/v2/06-token-saver.png) |
+| **Model details, preset, quantize** | **Day theme (Cool Mist)** |
+| ![Model details](docs/images/v2/03-model-details.png) | ![Day theme](docs/images/v2/02-local-models-day.png) |
+
+Build with `scripts/build-native.sh`, or `scripts/build-native.ps1` on Windows. `dotnet build` also runs CMake when the library is missing.
+The full API guide is in [docs/native_engine.md](docs/native_engine.md).
+
 ## Setup & Quick Start
 
 ### Prerequisites
@@ -396,6 +428,20 @@ Built only from free, in-house tooling: no paid certificate is needed. `scripts/
 4. **In-house signed integrity manifest**: SHA-256 of every DLL, signed with ECDSA P-384 (`clms integrity keygen` / `sign`). Set `CLMS_INTEGRITY_PUBLIC_KEY` on the server.
 
 At startup `IntegrityGuard` checks the manifest. If a DLL has been modified, the Studio refuses to run and exits cleanly. It never deletes or corrupts files.
+
+### 7. Native Engine Security (v2.0)
+- **Model weights are AES-256-GCM encrypted at rest.** Each file is stored once under its SHA-256 hash, and its manifest is signed with HMAC-SHA256.
+  - If a manifest has been tampered with, that model is hidden.
+  - The plain copy exists only while the model is loaded, in a private 0700 temp folder, and it is shredded on unload.
+- **Access**:
+  - Only administrators can manage the library and run the browser agent.
+  - By default only administrators can chat with raw models (`Studio:LocalModels:RawModelAccess`).
+  - A governed agent always wins over a raw model with the same name.
+- **Browser agent**:
+  - It opens only http(s) URLs on `Studio:BrowserAgent:AllowedHosts` (localhost by default).
+  - Each run gets a throw-away browser profile.
+  - Every run is written to the audit log.
+- **DLL locks**: the signed integrity manifest also covers the native library (`.so` / `.dylib` / `.dll`). If the native library has been modified, the Studio refuses to start and exits cleanly.
 
 ### 1. Ollama Compatible API
 

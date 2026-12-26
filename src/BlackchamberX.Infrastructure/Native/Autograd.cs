@@ -99,13 +99,27 @@ public static class Ops
         return m;
     }
 
+    /// <summary>Multiply-adds above which MatMul uses the C++ kernels (when bcxcore is installed).</summary>
+    public static long NativeThreshold { get; set; } = 32_768;
+
     public static Mat MatMul(Mat a, Mat b)
     {
         if (a.Cols != b.Rows) throw new ArgumentException($"matmul shape mismatch {a.Rows}x{a.Cols} * {b.Rows}x{b.Cols}");
         int n = a.Rows, k = a.Cols, m = b.Cols;
         Mat? outM = null;
+        var useNative = (long)n * k * m >= NativeThreshold && LocalModels.BcxNative.IsAvailable;
         outM = Node(n, m, new[] { a, b }, () =>
         {
+            if (useNative)
+            {
+                // dA += dO · Bᵀ ; dB += Aᵀ · dO  (C++ kernels, multi-threaded)
+                var tmp = new float[n * k];
+                LocalModels.BcxNative.bcx_matmul_bt_f32(outM!.G, b.Data, tmp, n, m, k, 0);
+                var ga = a.G;
+                for (var i = 0; i < tmp.Length; i++) ga[i] += tmp[i];
+                LocalModels.BcxNative.bcx_matmul_at_acc_f32(a.Data, outM.G, b.G, n, k, m, 0);
+                return;
+            }
             var dO = outM!.G;
             var dA = a.G;
             var dB = b.G;
@@ -129,6 +143,11 @@ public static class Ops
             }
         });
         var o = outM.Data;
+        if (useNative)
+        {
+            LocalModels.BcxNative.bcx_matmul_f32(a.Data, b.Data, o, n, k, m, 0);
+            return outM;
+        }
         for (var i = 0; i < n; i++)
         {
             var oRow = i * m;

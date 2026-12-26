@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using BlackchamberX.Application.Abstractions;
 using BlackchamberX.Application.Chat;
+using BlackchamberX.Infrastructure.LocalModels;
 using BlackchamberX.Infrastructure.Services;
 
 namespace BlackchamberX.Api.Endpoints;
@@ -24,12 +25,17 @@ public static class CompatEndpoints
         // ------------------------------------------------------------------ Ollama
         app.MapGet("/api/version", () => Results.Json(new { version = Version }));
 
-        app.MapGet("/api/tags", async (HttpContext ctx, AgentAdminService agents) =>
+        app.MapGet("/api/tags", async (HttpContext ctx, AgentAdminService agents, LocalModelHost host) =>
         {
             var list = await agents.ListUsableAsync(ctx.Principal(), ctx.RequestAborted);
+            var local = host.Library.List().Select(m => (object)new
+            {
+                name = m.Name, model = m.Name, modified_at = m.ModifiedUtc.ToString("O"), size = m.SizeBytes, digest = m.Blob,
+                details = new { format = "gguf", family = m.Family, families = new[] { m.Family }, parameter_size = m.ParameterSize, quantization_level = m.Quantization, runtime = "bcxcore" }
+            });
             return Results.Json(new
             {
-                models = list.Select(a => new
+                models = list.Select(a => (object)new
                 {
                     name = a.Agent.Slug + ":latest",
                     model = a.Agent.Slug + ":latest",
@@ -45,15 +51,40 @@ public static class CompatEndpoints
                         classification = a.Version.Ceiling.Marking,
                         scope = a.Version.ScopeMode.ToString()
                     }
+                }).Concat(local)
+            });
+        });
+
+        app.MapGet("/api/ps", (HttpContext ctx, LocalModelHost host) =>
+        {
+            _ = ctx.Principal();
+            return Results.Json(new
+            {
+                models = host.Running().Select(r => new
+                {
+                    name = r.Name, model = r.Name, size = r.SizeBytes, digest = host.Library.Find(r.Name)?.Blob ?? "",
+                    details = new { format = "gguf", family = r.Family, parameter_size = host.Library.Find(r.Name)?.ParameterSize ?? "", quantization_level = r.Quantization },
+                    expires_at = (r.ExpiresUtc ?? DateTime.MaxValue).ToString("O"), size_vram = 0, context_length = r.Context
                 })
             });
         });
 
-        app.MapGet("/api/ps", () => Results.Json(new { models = Array.Empty<object>() }));
-
-        app.MapPost("/api/show", async (HttpContext ctx, AgentAdminService agents, JsonObject body) =>
+        app.MapPost("/api/show", async (HttpContext ctx, AgentAdminService agents, LocalModelHost host, JsonObject body) =>
         {
             var name = (string?)body["model"] ?? (string?)body["name"] ?? throw StudioException.BadRequest("model is required");
+            if (await LocalModelEndpoints.IsLocalAsync(ctx, name, host, agents))
+            {
+                var m = host.Library.Get(name);
+                return Results.Json(new
+                {
+                    modelfile = LocalModelLibrary.ToModelfile(m),
+                    parameters = string.Join("\n", m.Preset.Parameters.Select(kv => $"{kv.Key} {kv.Value}")),
+                    template = m.Preset.Template, system = m.Preset.System ?? "",
+                    details = new { format = "gguf", family = m.Family, parameter_size = m.ParameterSize, quantization_level = m.Quantization },
+                    model_info = new Dictionary<string, object> { ["general.architecture"] = m.Family, ["general.parameter_count"] = m.Parameters, [m.Family + ".context_length"] = m.ContextTrain },
+                    capabilities = new[] { "completion" }
+                });
+            }
             var a = await agents.ResolveForChatAsync(ctx.Principal(), name, ctx.RequestAborted);
             return Results.Json(new
             {
@@ -72,9 +103,10 @@ public static class CompatEndpoints
             });
         });
 
-        app.MapPost("/api/chat", async (HttpContext ctx, ChatGateway gateway, JsonObject body) =>
+        app.MapPost("/api/chat", async (HttpContext ctx, ChatGateway gateway, AgentAdminService agents, LocalModelHost host, JsonObject body) =>
         {
             var model = Required(body, "model");
+            if (await LocalModelEndpoints.IsLocalAsync(ctx, model, host, agents)) return await LocalModelEndpoints.OllamaAsync(ctx, body, host, chat: true);
             var messages = ReadMessages(body["messages"]);
             var opts = body["options"] as JsonObject;
             var stream = (bool?)body["stream"] ?? true;
@@ -93,9 +125,10 @@ public static class CompatEndpoints
             return Results.Empty;
         });
 
-        app.MapPost("/api/generate", async (HttpContext ctx, ChatGateway gateway, JsonObject body) =>
+        app.MapPost("/api/generate", async (HttpContext ctx, ChatGateway gateway, AgentAdminService agents, LocalModelHost host, JsonObject body) =>
         {
             var model = Required(body, "model");
+            if (await LocalModelEndpoints.IsLocalAsync(ctx, model, host, agents)) return await LocalModelEndpoints.OllamaAsync(ctx, body, host, chat: false);
             var prompt = (string?)body["prompt"] ?? "";
             var opts = body["options"] as JsonObject;
             var stream = (bool?)body["stream"] ?? true;
@@ -137,19 +170,21 @@ public static class CompatEndpoints
         });
 
         // ------------------------------------------------------------------ OpenAI / LM Studio
-        app.MapGet("/v1/models", async (HttpContext ctx, AgentAdminService agents) =>
+        app.MapGet("/v1/models", async (HttpContext ctx, AgentAdminService agents, LocalModelHost host) =>
         {
             var list = await agents.ListUsableAsync(ctx.Principal(), ctx.RequestAborted);
             return Results.Json(new
             {
                 @object = "list",
                 data = list.Select(a => new { id = a.Agent.Slug, @object = "model", created = new DateTimeOffset(a.Agent.CreatedUtc).ToUnixTimeSeconds(), owned_by = "blackchamberx" })
+                    .Concat(host.Library.List().Select(m => new { id = m.Name, @object = "model", created = new DateTimeOffset(m.CreatedUtc).ToUnixTimeSeconds(), owned_by = "local" }))
             });
         });
 
-        app.MapPost("/v1/chat/completions", async (HttpContext ctx, ChatGateway gateway, JsonObject body) =>
+        app.MapPost("/v1/chat/completions", async (HttpContext ctx, ChatGateway gateway, AgentAdminService agents, LocalModelHost host, JsonObject body) =>
         {
             var model = Required(body, "model");
+            if (await LocalModelEndpoints.IsLocalAsync(ctx, model, host, agents)) return await LocalModelEndpoints.OpenAiChatAsync(ctx, body, host, chat: true);
             var messages = ReadMessages(body["messages"]);
             var stream = (bool?)body["stream"] ?? false;
             var maxTokens = (int?)body["max_tokens"] ?? (int?)body["max_completion_tokens"];
@@ -179,9 +214,10 @@ public static class CompatEndpoints
             return Results.Empty;
         });
 
-        app.MapPost("/v1/completions", async (HttpContext ctx, ChatGateway gateway, JsonObject body) =>
+        app.MapPost("/v1/completions", async (HttpContext ctx, ChatGateway gateway, AgentAdminService agents, LocalModelHost host, JsonObject body) =>
         {
             var model = Required(body, "model");
+            if (await LocalModelEndpoints.IsLocalAsync(ctx, model, host, agents)) return await LocalModelEndpoints.OpenAiChatAsync(ctx, body, host, chat: false);
             var prompt = body["prompt"] is JsonArray pa ? string.Join("\n", pa.Select(x => (string?)x)) : (string?)body["prompt"] ?? "";
             var (result, agent) = await gateway.ChatAsync(ctx.Principal(), model, new[] { new ChatTurn("user", prompt) },
                 (int?)body["max_tokens"], (double?)body["temperature"], (int?)body["seed"], SessionId(ctx, body), ctx.RequestAborted);

@@ -28,6 +28,7 @@ public static class IntegrityGuard
     public static IEnumerable<string> Binaries(string dir)
         => Directory.EnumerateFiles(dir, "*.*", SearchOption.TopDirectoryOnly)
             .Where(f => f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                        || f.EndsWith(".so", StringComparison.Ordinal) || f.EndsWith(".dylib", StringComparison.Ordinal)   // native engine (bcxcore)
                         || Path.GetFileName(f) == Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? ""))
             .OrderBy(f => f, StringComparer.Ordinal);
 

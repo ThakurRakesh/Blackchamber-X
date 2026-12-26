@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0] - 2026-12-26
+
+### Added
+- **In-house C++ engine (bcxcore)** in `native/bcx_core`, called from C# by P/Invoke:
+  - Reads and writes GGUF files, with 11 weight formats.
+  - Runs Llama, Mistral, Qwen2 and Qwen3 models with a KV cache and a thread pool.
+  - Tokenizes with SentencePiece and byte-level BPE.
+  - Samples with temperature, top-k, top-p, min-p, repeat penalty and a seed.
+  - Quantizes to Q8_0, Q4_0 and F16.
+  - Has fast kernels, vector math, BM25 search, highlighted snippets and a token saver.
+  - A 33-check C++ self-test runs on every native build.
+- **Ollama / LM Studio features** for local GGUF models:
+  - Pull from Hugging Face, import, copy, create from a Modelfile, quantize, delete.
+  - Load and unload, keep-alive, a limit on loaded models, presets, prompt cache.
+  - `/api/ps`, `/api/pull`, `/api/create`, `/api/copy`, `/api/delete`, `/api/v0/*`.
+  - Local models also work through `/api/chat`, `/api/generate` and `/v1/*`.
+- **Browser agent (Magnitude style)**:
+  - Plain-English `nav` / act / `check` / `extract` test suites.
+  - Uses the Chrome, Edge or Chromium already installed, through an in-house DevTools Protocol client.
+  - Built-in rules run steps with zero model tokens. A local model is the fallback.
+- **Token saver**: query-aware context compression, and condensing of older chat turns in the playground.
+- **Readable search**: results with highlighted snippets.
+- Console screens: Local models, Model details, Chat playground, Browser agent, Token saver & search.
+  - Loaders while work runs.
+  - Warm Linen colours.
+  - Larger layouts for 4K and 8K screens.
+- CLI: `clms gguf info|run|quantize`, `clms compress`.
+- Build and deploy: `scripts/build-native.sh|ps1`. The Dockerfile has a native build stage, and Chromium is optional (`INSTALL_CHROMIUM=true`). New `.dockerignore`.
+- Docs: `docs/native_engine.md` and the engineering log entry `docs/changes/2026-12-26-01-native-engine.md`.
+
+### Changed
+- `Ops.MatMul` (the in-house trainer) and `VectorMath.Cosine` use the C++ kernels when they are available.
+- The integrity manifest also covers native libraries.
+- The media engine test now checks encrypted storage and AES-GCM tamper detection.
+
+### Security
+- Local model weights are AES-256-GCM encrypted at rest, and their manifests are signed with HMAC.
+- Raw model chat is admin-only by default, and a governed agent always wins over a raw model with the same name.
+- The browser agent only opens hosts on its allow-list.
+
+---
+
 ## [1.7.0] - 2026-11-14
 
 ### Changed
