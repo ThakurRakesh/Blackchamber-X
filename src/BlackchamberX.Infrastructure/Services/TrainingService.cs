@@ -54,6 +54,8 @@ public sealed class TrainingService
 
     private readonly DatasetVault? _vault;
 
+    /// <summary>Creates the training service.</summary>
+    /// <remarks>How it works: Stores its dependencies (db, audit, paths, queue, vault). Purpose: Created by dependency injection or by its owner.</remarks>
     public TrainingService(StudioDbContext db, IAuditSink audit, StudioPaths paths, TrainingQueue queue, DatasetVault? vault = null)
     {
         _db = db;
@@ -63,6 +65,8 @@ public sealed class TrainingService
         _vault = vault;
     }
 
+    /// <summary>Uploads a training dataset.</summary>
+    /// <remarks>How it works: Validates it in a private temp folder, inspects it for PII and duplicates, seals it with AES-256-GCM. Purpose: Datasets are never stored in plain.</remarks>
     public async Task<TrainingDataset> UploadDatasetAsync(StudioPrincipal caller, string name, string fileName, Stream content,
         string format, ClassificationLevel level, List<string>? compartments, CancellationToken ct = default)
     {
@@ -114,6 +118,8 @@ public sealed class TrainingService
         return ds;
     }
 
+    /// <summary>Approves or rejects a dataset.</summary>
+    /// <remarks>How it works: Admins only; recorded and audited. Purpose: Dual approval before training.</remarks>
     public async Task ReviewDatasetAsync(StudioPrincipal caller, string datasetId, bool approve, string? comment, CancellationToken ct = default)
     {
         if (!caller.IsPrivileged) throw StudioException.Forbidden("only administrators review datasets");
@@ -131,6 +137,8 @@ public sealed class TrainingService
             caller.AccountId, organizationId: caller.OrganizationId, ct: ct);
     }
 
+    /// <summary>Creates a training job.</summary>
+    /// <remarks>How it works: Checks rights, dataset approval and labels, then queues the job. Purpose: Training pipeline.</remarks>
     public async Task<TrainingJob> CreateJobAsync(StudioPrincipal caller, TrainingJobSpec spec, CancellationToken ct = default)
     {
         if (!caller.Account.CanAuthorAgents) throw StudioException.Forbidden("this account cannot start training");
@@ -216,10 +224,14 @@ public sealed class TrainingService
         return version;
     }
 
+    /// <summary>Lists training jobs.</summary>
+    /// <remarks>How it works: Organisation filter, newest first. Purpose: Training screen.</remarks>
     public async Task<IReadOnlyList<TrainingJob>> ListJobsAsync(StudioPrincipal caller, CancellationToken ct = default)
         => await _db.TrainingJobs.AsNoTracking().Where(j => j.OrganizationId == caller.OrganizationId)
             .OrderByDescending(j => j.CreatedUtc).ToListAsync(ct);
 
+    /// <summary>Lists datasets the caller may see.</summary>
+    /// <remarks>How it works: Organisation and label filters. Purpose: Training screen.</remarks>
     public async Task<IReadOnlyList<TrainingDataset>> ListDatasetsAsync(StudioPrincipal caller, CancellationToken ct = default)
         => (await _db.Datasets.AsNoTracking().Where(d => d.OrganizationId == caller.OrganizationId).ToListAsync(ct))
             .Where(d => MandatoryAccess.CanRead(caller.Clearance, d.Label)).ToList();
@@ -229,7 +241,11 @@ public sealed class TrainingService
 public sealed class TrainingQueue
 {
     private readonly Channel<string> _channel = Channel.CreateUnbounded<string>();
+    /// <summary>Queues a job id.</summary>
+    /// <remarks>How it works: Writes to the channel. Purpose: Background training.</remarks>
     public ValueTask EnqueueAsync(string jobId, CancellationToken ct = default) => _channel.Writer.WriteAsync(jobId, ct);
+    /// <summary>Reads queued job ids.</summary>
+    /// <remarks>How it works: Reads the channel until cancelled. Purpose: Background training.</remarks>
     public IAsyncEnumerable<string> ReadAllAsync(CancellationToken ct) => _channel.Reader.ReadAllAsync(ct);
 }
 
@@ -240,6 +256,8 @@ public sealed class TrainingWorker : BackgroundService
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<TrainingWorker> _log;
 
+    /// <summary>Creates the training worker.</summary>
+    /// <remarks>How it works: Stores its dependencies (queue, scopes, log). Purpose: Created by dependency injection or by its owner.</remarks>
     public TrainingWorker(TrainingQueue queue, IServiceScopeFactory scopes, ILogger<TrainingWorker> log)
     {
         _queue = queue;
@@ -247,6 +265,8 @@ public sealed class TrainingWorker : BackgroundService
         _log = log;
     }
 
+    /// <summary>Runs queued jobs in the background.</summary>
+    /// <remarks>How it works: Resumes pending jobs, then processes the queue. Purpose: Training never blocks requests.</remarks>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // jobs left Pending/Running by a previous process are re-queued (Running ones restart from scratch)
@@ -266,6 +286,8 @@ public sealed class TrainingWorker : BackgroundService
         }
     }
 
+    /// <summary>Runs one training job.</summary>
+    /// <remarks>How it works: Opens a plain copy of the dataset, checks its hash, runs the trainer, registers the model and shreds the copy. Purpose: Produces a scoped model.</remarks>
     public async Task RunJobAsync(string jobId, CancellationToken ct)
     {
         using var scope = _scopes.CreateScope();

@@ -18,6 +18,8 @@ public static class ReAct
     private static readonly Regex InputRx = new(@"^\s*Action Input\s*:\s*(.+?)(?=^\s*(Observation|Thought|Action|Final Answer)\s*:|\z)", RegexOptions.Multiline | RegexOptions.Singleline | RegexOptions.IgnoreCase);
     private static readonly Regex FinalRx = new(@"^\s*Final Answer\s*:\s*(.+)\z", RegexOptions.Multiline | RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
+    /// <summary>Writes the ReAct tool-use instructions for the model.</summary>
+    /// <remarks>How it works: Lists the allowed tools and the Thought/Action/Observation format. Purpose: Teaches the model how to call tools.</remarks>
     public static string Instructions(IEnumerable<ITool> tools)
     {
         var sb = new StringBuilder();
@@ -32,6 +34,8 @@ public static class ReAct
         return sb.ToString();
     }
 
+    /// <summary>Parses a ReAct step from model output.</summary>
+    /// <remarks>How it works: Cuts at any invented Observation and reads Action, Action Input or Final Answer. Purpose: Turns free text into a tool call or an answer.</remarks>
     public static ReActStep Parse(string modelText)
     {
         // a hallucinated Observation means the model is trying to answer for the tool: cut it off

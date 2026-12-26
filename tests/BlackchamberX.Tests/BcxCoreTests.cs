@@ -12,6 +12,8 @@ namespace BlackchamberX.Tests;
 /// <summary>The in-house C++ engine (bcxcore) and the C# bridge: kernels, token saver, search, browser rules.</summary>
 public class BcxCoreTests
 {
+    /// <summary>Test: Native engine is built and loads.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Native_engine_is_built_and_loads()
     {
@@ -20,6 +22,8 @@ public class BcxCoreTests
         Assert.True(BcxNative.HardwareThreads >= 1);
     }
 
+    /// <summary>Test: Native matmul matches managed forward and backward.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Native_matmul_matches_managed_forward_and_backward()
     {
@@ -46,6 +50,8 @@ public class BcxCoreTests
         finally { Ops.NativeThreshold = old; }
     }
 
+    /// <summary>Test: Vector magnitude cosine and topk.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Vector_magnitude_cosine_and_topk()
     {
@@ -57,6 +63,8 @@ public class BcxCoreTests
         Assert.Equal(1.0, NativeVectors.Cosine(rows[4], rows[4]), 4);
     }
 
+    /// <summary>Test: Token saver keeps the answer and saves tokens.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Token_saver_keeps_the_answer_and_saves_tokens()
     {
@@ -71,6 +79,8 @@ public class BcxCoreTests
         Assert.True(r.PercentSaved > 80, $"saved {r.PercentSaved}%");
     }
 
+    /// <summary>Test: Token saver condenses old chat turns but keeps recent ones.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Token_saver_condenses_old_chat_turns_but_keeps_recent_ones()
     {
@@ -88,6 +98,8 @@ public class BcxCoreTests
         Assert.True(stats!.TokensAfter < stats.TokensBefore / 2);
     }
 
+    /// <summary>Test: Readable search ranks with stemming and highlights safely.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Readable_search_ranks_with_stemming_and_highlights_safely()
     {
@@ -104,6 +116,8 @@ public class BcxCoreTests
         Assert.DoesNotContain("<prompt>", hits[0].SnippetHtml);
     }
 
+    /// <summary>Test: Modelfile round trip.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Modelfile_round_trip()
     {
@@ -117,6 +131,8 @@ public class BcxCoreTests
         Assert.Throws<BlackchamberX.Infrastructure.Services.StudioException>(() => LocalModelLibrary.NormalizeName("../../etc:passwd"));
     }
 
+    /// <summary>Test: Chat templates detect and render.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Chat_templates_detect_and_render()
     {
@@ -127,6 +143,8 @@ public class BcxCoreTests
         Assert.Equal("<|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant\n", s);
     }
 
+    /// <summary>Test: Keep alive parses like ollama.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Theory]
     [InlineData("1h", 60.0)]
     [InlineData("30s", 0.5)]
@@ -139,6 +157,8 @@ public class BcxCoreTests
 /// <summary>Magnitude-style browser agent: zero-token rules, suite parsing, and a run on a fake page.</summary>
 public class BrowserAgentTests
 {
+    /// <summary>Builds a fake login page snapshot.</summary>
+    /// <remarks>How it works: Fixed elements and text. Purpose: Rule tests.</remarks>
     private static PageSnapshot LoginPage(string text = "Welcome to Acme. Sign in to continue.\nOrder total: $42.50") => new("http://localhost/login", "Acme Login", text, new List<PageElement>
     {
         new(1, "a", "", "Home", "", ""),
@@ -148,6 +168,8 @@ public class BrowserAgentTests
         new(5, "a", "", "Forgot password?", "", "")
     });
 
+    /// <summary>Test: Parses line and json suites.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Parses_line_and_json_suites()
     {
@@ -159,6 +181,8 @@ public class BrowserAgentTests
         Assert.Equal(BrowserStepType.Check, j.Steps[1].Type);
     }
 
+    /// <summary>Test: Rules plan common actions without a model.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Theory]
     [InlineData("type 'ana' into the username field", "type", 2, "ana")]
     [InlineData("fill password with \"s3cret\"", "type", 3, "s3cret")]
@@ -176,10 +200,14 @@ public class BrowserAgentTests
         Assert.Equal(text, plan.Text);
     }
 
+    /// <summary>Test: Rules return null when nothing matches.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Rules_return_null_when_nothing_matches()
         => Assert.Null(BrowserAgentService.Rules.Plan("click the purple elephant", LoginPage()));
 
+    /// <summary>Test: Rules check assertions.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Theory]
     [InlineData("page shows Welcome", true)]
     [InlineData("page shows \"Goodbye\"", false)]
@@ -190,10 +218,14 @@ public class BrowserAgentTests
     public void Rules_check_assertions(string assertion, bool expected)
         => Assert.Equal(expected, BrowserAgentService.Rules.Check(assertion, LoginPage())!.Value.ok);
 
+    /// <summary>Test: Rules extract label values.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Rules_extract_label_values()
         => Assert.Equal("$42.50", BrowserAgentService.Rules.Extract("the order total", LoginPage()));
 
+    /// <summary>Test: Model answers are parsed safely.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Model_answers_are_parsed_safely()
     {
@@ -207,16 +239,34 @@ public class BrowserAgentTests
         public string Url = "about:blank";
         public bool SignedIn;
         public readonly List<string> Log = new();
+        /// <summary>Fake navigation.</summary>
+        /// <remarks>How it works: Records the URL. Purpose: Browser tests without Chrome.</remarks>
         public Task NavigateAsync(string url, CancellationToken ct) { Url = url; Log.Add("nav " + url); return Task.CompletedTask; }
+        /// <summary>Fake page snapshot.</summary>
+        /// <remarks>How it works: Login page before sign-in, dashboard after. Purpose: Browser tests without Chrome.</remarks>
         public Task<PageSnapshot> SnapshotAsync(CancellationToken ct) => Task.FromResult(SignedIn ? new PageSnapshot(Url, "Dashboard", "Hello ana", Array.Empty<PageElement>()) : LoginPage() with { Url = Url });
+        /// <summary>Fake click.</summary>
+        /// <remarks>How it works: Records it; clicking Sign in signs in. Purpose: Browser tests without Chrome.</remarks>
         public Task ClickAsync(int id, CancellationToken ct) { Log.Add("click " + id); if (id == 4) SignedIn = true; return Task.CompletedTask; }
+        /// <summary>Fake typing.</summary>
+        /// <remarks>How it works: Records it. Purpose: Browser tests without Chrome.</remarks>
         public Task TypeAsync(int id, string text, CancellationToken ct) { Log.Add($"type {id} {text}"); return Task.CompletedTask; }
+        /// <summary>Fake key press.</summary>
+        /// <remarks>How it works: Records it. Purpose: Browser tests without Chrome.</remarks>
         public Task PressAsync(string key, CancellationToken ct) { Log.Add("press " + key); return Task.CompletedTask; }
+        /// <summary>Fake scroll.</summary>
+        /// <remarks>How it works: Does nothing. Purpose: Browser tests without Chrome.</remarks>
         public Task ScrollAsync(int d, CancellationToken ct) => Task.CompletedTask;
+        /// <summary>Fake screenshot.</summary>
+        /// <remarks>How it works: Returns three bytes. Purpose: Browser tests without Chrome.</remarks>
         public Task<byte[]> ScreenshotAsync(CancellationToken ct) => Task.FromResult(new byte[] { 1, 2, 3 });
+        /// <summary>Fake close.</summary>
+        /// <remarks>How it works: Does nothing. Purpose: Browser tests without Chrome.</remarks>
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
+    /// <summary>Builds a browser agent with a fake browser.</summary>
+    /// <remarks>How it works: Creates the library, host and service and swaps the session factory. Purpose: Browser tests without Chrome.</remarks>
     private static (BrowserAgentService svc, FakeSession fake) Service(BrowserAgentOptions? o = null)
     {
         var fake = new FakeSession();
@@ -229,8 +279,12 @@ public class BrowserAgentTests
         return (svc, fake);
     }
 
+    /// <summary>Creates a signed-in administrator.</summary>
+    /// <remarks>How it works: Signs in with the bootstrap admin (or builds an admin principal). Purpose: Admin-only features in tests.</remarks>
     private static BlackchamberX.Infrastructure.Services.StudioPrincipal Admin() => new(new BlackchamberX.Domain.Identity.Account { Email = "a@b.c", AccountType = BlackchamberX.Domain.Identity.AccountType.SuperAdmin }, null);
 
+    /// <summary>Test: Runs a suite with zero model tokens.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Runs_a_suite_with_zero_model_tokens()
     {
@@ -245,6 +299,8 @@ public class BrowserAgentTests
         Assert.NotNull(run.ScreenshotPngBase64);
     }
 
+    /// <summary>Test: Stops at the first failing step.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Stops_at_the_first_failing_step()
     {
@@ -255,6 +311,8 @@ public class BrowserAgentTests
         Assert.Equal("fail", run.Steps[1].Status);
     }
 
+    /// <summary>Test: Blocks hosts outside the allow list and non admins.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Blocks_hosts_outside_the_allow_list_and_non_admins()
     {
@@ -265,6 +323,8 @@ public class BrowserAgentTests
         await Assert.ThrowsAsync<BlackchamberX.Infrastructure.Services.StudioException>(() => svc.RunAsync(user, BrowserAgentService.Parse("nav: http://localhost/")));
     }
 
+    /// <summary>Test: Drives a real headless browser when one is installed.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Drives_a_real_headless_browser_when_one_is_installed()
     {
@@ -301,6 +361,8 @@ public class BrowserAgentTests
     internal sealed class NoHttpFactory : IHttpClientFactory { public HttpClient CreateClient(string name) => throw new InvalidOperationException("no network in tests"); }
     internal sealed class NullAudit : BlackchamberX.Application.Abstractions.IAuditSink
     {
+        /// <summary>Ignores audit events.</summary>
+        /// <remarks>How it works: Returns a completed task. Purpose: Unit tests without a database.</remarks>
         public Task WriteAsync(string category, string action, string outcome, string? detail = null, string? accountId = null, string? agentId = null, string? organizationId = null, CancellationToken ct = default) => Task.CompletedTask;
     }
 }
@@ -309,6 +371,8 @@ public class BrowserAgentTests
 [Collection("api")]
 public class LocalModelApiTests(StudioFactory factory)
 {
+    /// <summary>Creates a signed-in administrator.</summary>
+    /// <remarks>How it works: Signs in with the bootstrap admin (or builds an admin principal). Purpose: Admin-only features in tests.</remarks>
     private async Task<HttpClient> Admin()
     {
         var c = factory.CreateClient();
@@ -318,6 +382,8 @@ public class LocalModelApiTests(StudioFactory factory)
         return c;
     }
 
+    /// <summary>Asserts a response succeeded and parses its JSON.</summary>
+    /// <remarks>How it works: Fails with the status and body otherwise. Purpose: Clear failure messages.</remarks>
     private static async Task<JsonNode> Ok(HttpResponseMessage r)
     {
         var body = await r.Content.ReadAsStringAsync();
@@ -325,6 +391,8 @@ public class LocalModelApiTests(StudioFactory factory)
         return string.IsNullOrEmpty(body) ? new JsonObject() : JsonNode.Parse(body)!;
     }
 
+    /// <summary>Test: Full local model lifecycle over ollama openai and lmstudio apis.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Full_local_model_lifecycle_over_ollama_openai_and_lmstudio_apis()
     {
@@ -390,6 +458,8 @@ public class LocalModelApiTests(StudioFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync("/api/chat", new { model = "local/nope", stream = false, messages = new[] { new { role = "user", content = "x" } } })).StatusCode);
     }
 
+    /// <summary>Test: Token saver and readable search endpoints.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Token_saver_and_readable_search_endpoints()
     {
@@ -402,6 +472,8 @@ public class LocalModelApiTests(StudioFactory factory)
         Assert.Equal("a", (string?)s[0]!["id"]);
     }
 
+    /// <summary>Test: Anonymous callers are refused.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Anonymous_callers_are_refused()
     {
@@ -414,11 +486,17 @@ public class LocalModelApiTests(StudioFactory factory)
 /// <summary>In-house Jinja subset for GGUF chat templates.</summary>
 public class MiniJinjaTests
 {
+    /// <summary>Renders a template string.</summary>
+    /// <remarks>How it works: MiniJinja.Render with optional variables. Purpose: Short template tests.</remarks>
     private static string R(string t, Dictionary<string, object?>? vars = null) => MiniJinja.Render(t, vars ?? new());
 
+    /// <summary>Builds a messages list for templates.</summary>
+    /// <remarks>How it works: Role/content dictionaries. Purpose: Template tests.</remarks>
     private static List<object?> Msgs(params (string role, string content)[] m)
         => m.Select(x => (object?)new Dictionary<string, object?> { ["role"] = x.role, ["content"] = x.content }).ToList();
 
+    /// <summary>Test: Renders a chatml loop with whitespace control.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Renders_a_chatml_loop_with_whitespace_control()
     {
@@ -427,6 +505,8 @@ public class MiniJinjaTests
         Assert.Equal("<|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant\nyo<|im_end|>\n<|im_start|>assistant\n", s);
     }
 
+    /// <summary>Test: Evaluates expressions.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Theory]
     [InlineData("{{ 1 + 2 * 3 }}", "7")]
     [InlineData("{{ 'a' ~ 1 ~ true }}", "a1True")]
@@ -442,6 +522,8 @@ public class MiniJinjaTests
     [InlineData("{{ {'k': 'v'} | tojson }}", "{\"k\":\"v\"}")]
     public void Evaluates_expressions(string template, string expected) => Assert.Equal(expected, R(template));
 
+    /// <summary>Test: Unsupported features throw so the caller can fall back.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Unsupported_features_throw_so_the_caller_can_fall_back()
     {

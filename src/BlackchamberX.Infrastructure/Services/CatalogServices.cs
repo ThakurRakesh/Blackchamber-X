@@ -19,6 +19,8 @@ public sealed class KnowledgeService
     private readonly IVectorStore _vectors;
     private readonly IAuditSink _audit;
 
+    /// <summary>Creates the knowledge service.</summary>
+    /// <remarks>How it works: Stores its dependencies (db, pipeline, vectors, audit). Purpose: Created by dependency injection or by its owner.</remarks>
     public KnowledgeService(StudioDbContext db, IIngestionPipeline pipeline, IVectorStore vectors, IAuditSink audit)
     {
         _db = db;
@@ -27,6 +29,8 @@ public sealed class KnowledgeService
         _audit = audit;
     }
 
+    /// <summary>Creates a knowledge collection with a label.</summary>
+    /// <remarks>How it works: Caps the label at the caller's clearance. Purpose: Labelled knowledge.</remarks>
     public async Task<KnowledgeCollection> CreateCollectionAsync(StudioPrincipal caller, string name, ClassificationLevel level,
         List<string>? compartments, CancellationToken ct = default)
     {
@@ -48,6 +52,8 @@ public sealed class KnowledgeService
         return c;
     }
 
+    /// <summary>Lists collections the caller may see.</summary>
+    /// <remarks>How it works: Organisation filter, then label check. Purpose: Clearance-aware listing.</remarks>
     public async Task<IReadOnlyList<KnowledgeCollection>> ListAsync(StudioPrincipal caller, CancellationToken ct = default)
         => (await _db.Collections.AsNoTracking().Where(c => c.OrganizationId == caller.OrganizationId).ToListAsync(ct))
             .Where(c => MandatoryAccess.CanRead(caller.Clearance, c.Label)).ToList();
@@ -79,10 +85,14 @@ public sealed class KnowledgeService
         return doc;
     }
 
+    /// <summary>Lists a collection's documents.</summary>
+    /// <remarks>How it works: Organisation and label filters. Purpose: Knowledge screens.</remarks>
     public async Task<IReadOnlyList<Document>> ListDocumentsAsync(StudioPrincipal caller, string collectionId, CancellationToken ct = default)
         => (await _db.Documents.AsNoTracking().Where(d => d.CollectionId == collectionId && d.OrganizationId == caller.OrganizationId).ToListAsync(ct))
             .Where(d => MandatoryAccess.CanRead(caller.Clearance, d.Label)).ToList();
 
+    /// <summary>Deletes a document and its chunks.</summary>
+    /// <remarks>How it works: Checks ownership, removes vectors and the row. Purpose: Knowledge clean-up.</remarks>
     public async Task DeleteDocumentAsync(StudioPrincipal caller, string documentId, CancellationToken ct = default)
     {
         var doc = await _db.Documents.FirstOrDefaultAsync(d => d.Id == documentId && d.OrganizationId == caller.OrganizationId, ct)
@@ -103,6 +113,8 @@ public sealed class ModelService
     private readonly IModelValidator _validator;
     private readonly IAuditSink _audit;
 
+    /// <summary>Creates the model service.</summary>
+    /// <remarks>How it works: Stores its dependencies (db, validator, audit). Purpose: Created by dependency injection or by its owner.</remarks>
     public ModelService(StudioDbContext db, IModelValidator validator, IAuditSink audit)
     {
         _db = db;
@@ -110,6 +122,8 @@ public sealed class ModelService
         _audit = audit;
     }
 
+    /// <summary>Lists models and versions.</summary>
+    /// <remarks>How it works: Organisation filter. Purpose: Models screen.</remarks>
     public async Task<IReadOnlyList<(ModelArtifact Artifact, ModelVersion Version)>> ListAsync(StudioPrincipal caller, CancellationToken ct = default)
     {
         var artifacts = await _db.ModelArtifacts.AsNoTracking().Where(a => a.OrganizationId == caller.OrganizationId).ToListAsync(ct);
@@ -153,6 +167,8 @@ public sealed class ModelService
         return version;
     }
 
+    /// <summary>Promotes an imported model version.</summary>
+    /// <remarks>How it works: Admins only; marks it usable by agents. Purpose: Release control for models.</remarks>
     public async Task PromoteImportedAsync(StudioPrincipal caller, string versionId, CancellationToken ct = default)
     {
         if (!caller.IsPrivileged) throw StudioException.Forbidden("only administrators promote models");
@@ -166,6 +182,8 @@ public sealed class ModelService
         await _audit.WriteAsync("Model", "Promote", "Success", artifact.Name, caller.AccountId, organizationId: caller.OrganizationId, ct: ct);
     }
 
+    /// <summary>Creates a model artifact and version record.</summary>
+    /// <remarks>How it works: Fills ids, names, runtime and format. Purpose: Registration.</remarks>
     internal static (ModelArtifact, ModelVersion) NewVersion(StudioPrincipal caller, string name, string purpose, string runtime, ModelFormat format, string reference)
     {
         var artifact = new ModelArtifact { OrganizationId = caller.OrganizationId, Name = name, Purpose = purpose };
@@ -189,6 +207,8 @@ public sealed class DatabaseService
     private readonly ISecretProtector _secrets;
     private readonly IAuditSink _audit;
 
+    /// <summary>Creates the database service.</summary>
+    /// <remarks>How it works: Stores its dependencies (db, secrets, audit). Purpose: Created by dependency injection or by its owner.</remarks>
     public DatabaseService(StudioDbContext db, ISecretProtector secrets, IAuditSink audit)
     {
         _db = db;
@@ -196,6 +216,8 @@ public sealed class DatabaseService
         _audit = audit;
     }
 
+    /// <summary>Registers a SQLite database for agents.</summary>
+    /// <remarks>How it works: Checks the file, labels it, stores the connection. Purpose: Governed data access.</remarks>
     public async Task<DatabaseConnection> RegisterSqliteAsync(StudioPrincipal caller, string name, string filePath,
         ClassificationLevel level, List<string>? compartments, CancellationToken ct = default)
     {
@@ -223,6 +245,8 @@ public sealed class DatabaseService
         return conn;
     }
 
+    /// <summary>Adds a parameterised query template.</summary>
+    /// <remarks>How it works: Validates read-only SQL and limits rows. Purpose: Agents query data only through approved SQL.</remarks>
     public async Task<QueryTemplate> AddTemplateAsync(StudioPrincipal caller, string connectionId, string name, string description,
         string sql, List<string>? parameters, int maxRows, CancellationToken ct = default)
     {
@@ -249,6 +273,8 @@ public sealed class DatabaseService
         return t;
     }
 
+    /// <summary>Lists database connections.</summary>
+    /// <remarks>How it works: Organisation filter. Purpose: Data screens.</remarks>
     public async Task<IReadOnlyList<DatabaseConnection>> ListAsync(StudioPrincipal caller, CancellationToken ct = default)
         => (await _db.DatabaseConnections.AsNoTracking().Where(c => c.OrganizationId == caller.OrganizationId).ToListAsync(ct))
             .Where(c => MandatoryAccess.CanRead(caller.Clearance, c.Label)).ToList();
@@ -256,6 +282,8 @@ public sealed class DatabaseService
 
 internal static class FileHash
 {
+    /// <summary>Hashes a file with SHA-384.</summary>
+    /// <remarks>How it works: Streams the file. Purpose: Integrity records.</remarks>
     public static async Task<string> Sha384Async(string path, CancellationToken ct)
     {
         await using var fs = File.OpenRead(path);

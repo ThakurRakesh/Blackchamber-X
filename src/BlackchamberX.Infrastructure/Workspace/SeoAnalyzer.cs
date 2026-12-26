@@ -60,6 +60,8 @@ public static partial class SeoAnalyzer
         "about","into","more","most","also","just","only","out","up","use","using","may","one","two","new"
     };
 
+    /// <summary>Reads an HTML tag's attributes.</summary>
+    /// <remarks>How it works: Regex for name=value pairs. Purpose: SEO parsing.</remarks>
     private static Dictionary<string, string> Attrs(string tag)
     {
         var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -68,8 +70,12 @@ public static partial class SeoAnalyzer
         return d;
     }
 
+    /// <summary>Turns HTML into plain text.</summary>
+    /// <remarks>How it works: Removes tags, decodes entities, collapses spaces. Purpose: Word counts and readability.</remarks>
     private static string Clean(string html) => WebUtility.HtmlDecode(TagRx().Replace(html, " ")).Trim() is var s ? Regex.Replace(s, @"\s+", " ") : "";
 
+    /// <summary>Counts syllables in a word.</summary>
+    /// <remarks>How it works: Vowel groups with simple rules. Purpose: Readability score.</remarks>
     public static int CountSyllables(string word)
     {
         var w = word.ToLowerInvariant();
@@ -78,6 +84,8 @@ public static partial class SeoAnalyzer
         return Math.Max(1, VowelGroupRx().Matches(w).Count);
     }
 
+    /// <summary>Audits a page's on-page SEO.</summary>
+    /// <remarks>How it works: Checks title, meta, headings, images, links, keyword use and readability, and scores them. Purpose: SEO audit screen and tool.</remarks>
     public static SeoReport Analyze(string html, string? focusKeyword = null, string? siteHost = null)
     {
         html ??= string.Empty;
@@ -180,6 +188,8 @@ public sealed class SeoAuditTool : ITool
     public string Name => "seo.audit";
     public string Description => "Audits on-page SEO of HTML pasted in the message: title, meta, headings, alt text, links, keywords, readability.";
 
+    /// <summary>Runs the SEO audit as an agent tool.</summary>
+    /// <remarks>How it works: Reads HTML from the message and returns the report. Purpose: Agents can audit pages.</remarks>
     public Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default)
     {
         var msg = invocation.Message;

@@ -25,14 +25,20 @@ public sealed class SqliteVectorStore : IVectorStore
     private const double Bm25Saturation = 4.0;
     private const double HybridZeroKeywordCosineFloor = 0.45;
     private readonly StudioDbContext _db;
+    /// <summary>Creates the sqlite vector store.</summary>
+    /// <remarks>How it works: Stores its dependencies (db). Purpose: Created by dependency injection or by its owner.</remarks>
     public SqliteVectorStore(StudioDbContext db) => _db = db;
 
+    /// <summary>Stores knowledge chunks.</summary>
+    /// <remarks>How it works: Adds the rows and saves. Purpose: Indexing.</remarks>
     public async Task UpsertAsync(IEnumerable<KnowledgeChunk> chunks, CancellationToken ct = default)
     {
         await _db.Chunks.AddRangeAsync(chunks, ct);
         await _db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Finds the chunks that answer a query.</summary>
+    /// <remarks>How it works: Hybrid BM25 and cosine ranking over the active collection version, filtered by the caller's label. Purpose: Grounded answers within clearance.</remarks>
     public async Task<IReadOnlyList<RetrievedChunk>> SearchAsync(RetrievalQuery q, CancellationToken ct = default)
     {
         var activeVersion = await _db.Collections.Where(c => c.Id == q.CollectionId)
@@ -78,6 +84,8 @@ public sealed class SqliteVectorStore : IVectorStore
         }).ToList();
     }
 
+    /// <summary>Deletes a document's chunks.</summary>
+    /// <remarks>How it works: Bulk delete by document id. Purpose: Re-indexing and removal.</remarks>
     public async Task DeleteDocumentAsync(string documentId, CancellationToken ct = default)
         => await _db.Chunks.Where(c => c.DocumentId == documentId).ExecuteDeleteAsync(ct);
 }

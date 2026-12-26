@@ -53,6 +53,8 @@ public sealed partial class BrowserAgentService
     /// <summary>Creates browser sessions; tests swap in a fake.</summary>
     public Func<CancellationToken, Task<IBrowserSession>> SessionFactory { get; set; }
 
+    /// <summary>Creates the browser agent service.</summary>
+    /// <remarks>How it works: Stores its dependencies (options, host, audit). Purpose: Created by dependency injection or by its owner.</remarks>
     public BrowserAgentService(BrowserAgentOptions options, LocalModelHost host, IAuditSink audit)
     {
         _o = options;
@@ -68,7 +70,11 @@ public sealed partial class BrowserAgentService
 
     public BrowserAgentOptions Options => _o;
     public string? BrowserPath => CdpBrowserSession.FindBrowser(_o.BrowserPath);
+    /// <summary>Lists recent browser runs, newest first.</summary>
+    /// <remarks>How it works: Reverses the in-memory queue. Purpose: Run history.</remarks>
     public IReadOnlyList<BrowserRun> Runs() => _runs.Reverse().ToList();
+    /// <summary>Finds one browser run.</summary>
+    /// <remarks>How it works: Searches the in-memory queue by id. Purpose: Run details.</remarks>
     public BrowserRun? Run(string id) => _runs.FirstOrDefault(r => r.Id == id);
 
     // ------------------------------------------------------------------ parsing
@@ -99,6 +105,8 @@ public sealed partial class BrowserAgentService
         return new BrowserSuite(title ?? "suite", null, list);
     }
 
+    /// <summary>Maps a step keyword to a step type.</summary>
+    /// <remarks>How it works: nav/check/extract aliases; anything else is an action. Purpose: Suite parsing.</remarks>
     private static BrowserStepType ToType(string t) => t switch
     {
         "nav" or "navigate" or "goto" or "open" => BrowserStepType.Nav,
@@ -107,6 +115,8 @@ public sealed partial class BrowserAgentService
         _ => BrowserStepType.Act
     };
 
+    /// <summary>Parses one suite line.</summary>
+    /// <remarks>How it works: Reads an optional prefix (nav:, check:, extract:), a bare URL becomes nav, other text is an action. Purpose: Plain-English test suites.</remarks>
     private static BrowserStep ParseLine(string line)
     {
         line = line.TrimStart('-', '*', ' ');
@@ -116,10 +126,14 @@ public sealed partial class BrowserAgentService
         return new BrowserStep(BrowserStepType.Act, line);
     }
 
+    /// <summary>Regex for the optional step prefix.</summary>
+    /// <remarks>How it works: Matches keyword and colon. Purpose: Suite parsing.</remarks>
     [GeneratedRegex(@"^(nav|navigate|goto|open|act|do|check|assert|expect|extract|get|read)\s*:\s*(.+)$", RegexOptions.IgnoreCase)]
     private static partial Regex PrefixRx();
 
     // ------------------------------------------------------------------ running
+    /// <summary>Runs a browser test suite.</summary>
+    /// <remarks>How it works: Checks access and URLs, opens a browser session, runs each step (rules first, model only when needed), stops at the first failure, saves the run and a screenshot. Purpose: Magnitude-style web testing with almost no model tokens.</remarks>
     public async Task<BrowserRun> RunAsync(StudioPrincipal p, BrowserSuite suite, string? model = null, Func<BrowserStepResult, Task>? onStep = null, CancellationToken ct = default)
     {
         if (!_o.Enabled) throw StudioException.Forbidden("the browser agent is disabled (Studio:BrowserAgent:Enabled)");
@@ -182,6 +196,8 @@ public sealed partial class BrowserAgentService
         return run;
     }
 
+    /// <summary>Checks that a URL may be opened.</summary>
+    /// <remarks>How it works: Allows only http(s) on the configured host allow-list. Purpose: Stops the agent being used against arbitrary sites.</remarks>
     private void CheckUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps))
@@ -191,6 +207,8 @@ public sealed partial class BrowserAgentService
             throw StudioException.Forbidden($"host '{u.Host}' is not in Studio:BrowserAgent:AllowedHosts");
     }
 
+    /// <summary>Runs one step.</summary>
+    /// <remarks>How it works: nav opens the URL; check, extract and act use the zero-token rules, then the fallback model if set. Purpose: Core of the browser agent.</remarks>
     private async Task<(string status, string detail, string engine, int tokens, string? value)> ExecuteAsync(
         StudioPrincipal p, IBrowserSession s, BrowserStep step, PageSnapshot? snap, string? model, CancellationToken ct)
     {
@@ -241,15 +259,21 @@ public sealed partial class BrowserAgentService
         }
     }
 
+    /// <summary>Finds the URL in a nav step.</summary>
+    /// <remarks>How it works: Regex for the first http(s) link. Purpose: Lets steps contain extra words.</remarks>
     private static string NavUrl(string text)
     {
         var m = Regex.Match(text, @"https?://\S+");
         return m.Success ? m.Value.TrimEnd('.', ',', ')') : text.Trim();
     }
 
+    /// <summary>Shrinks page text for a model prompt.</summary>
+    /// <remarks>How it works: Runs the token saver with the step as the query. Purpose: Fewer tokens for the fallback model.</remarks>
     private static string Compact(PageSnapshot snap, string query)
         => TokenSaver.Compress(query, $"Title: {snap.Title}\nURL: {snap.Url}\n{snap.Text}", 600).Text;
 
+    /// <summary>Asks the fallback local model a question.</summary>
+    /// <remarks>How it works: Generates with temperature 0 and a small token limit and counts tokens used. Purpose: Used only when rules fail.</remarks>
     private async Task<(string text, int tokens)> AskAsync(StudioPrincipal p, string model, string prompt, CancellationToken ct)
     {
         var r = await _host.GenerateAsync(p, model, new[] { new LocalChatMessage("user", prompt) }, null,
@@ -257,6 +281,8 @@ public sealed partial class BrowserAgentService
         return (r.Text, r.PromptTokens + r.EvalTokens);
     }
 
+    /// <summary>Carries out a planned action in the browser.</summary>
+    /// <remarks>How it works: click, type (with optional Enter), press, scroll or nav. Purpose: Turns a plan into browser input.</remarks>
     private async Task ApplyAsync(IBrowserSession s, Plan plan, CancellationToken ct)
     {
         switch (plan.Action)
@@ -279,6 +305,8 @@ public sealed partial class BrowserAgentService
 
     public sealed record Plan(string Action, int Id, string Text, bool Submit = false)
     {
+        /// <summary>Describes what a plan did.</summary>
+        /// <remarks>How it works: Names the element and action. Purpose: Readable step results.</remarks>
         public string Describe(PageSnapshot snap)
         {
             var el = snap.Elements.FirstOrDefault(e => e.Id == Id);
@@ -296,25 +324,45 @@ public sealed partial class BrowserAgentService
     /// <summary>Zero-token instruction rules. Public for unit tests.</summary>
     public static partial class Rules
     {
+        /// <summary>Regex for 'type "x" into field'.</summary>
+        /// <remarks>How it works: Captures the text, target and optional submit. Purpose: Zero-token rules.</remarks>
         [GeneratedRegex(@"^(?:type|enter|write|input)\s+[""'“](.+?)[""'”]\s+(?:in|into|on)\s+(?:the\s+)?(.+?)(?:\s+(?:field|box|input|textbox))?(\s+and\s+(?:submit|press enter))?$", RegexOptions.IgnoreCase)]
         private static partial Regex TypeRx();
+        /// <summary>Regex for 'fill field with "x"'.</summary>
+        /// <remarks>How it works: Captures the target, text and optional submit. Purpose: Zero-token rules.</remarks>
         [GeneratedRegex(@"^fill(?:\s+in)?\s+(?:the\s+)?(.+?)(?:\s+(?:field|box|input))?\s+with\s+[""'“](.+?)[""'”](\s+and\s+(?:submit|press enter))?$", RegexOptions.IgnoreCase)]
         private static partial Regex FillRx();
+        /// <summary>Regex for click-style actions.</summary>
+        /// <remarks>How it works: Captures the target and optional element kind. Purpose: Zero-token rules.</remarks>
         [GeneratedRegex(@"^(?:click|press|tap|hit|select|choose|open|follow)\s+(?:on\s+)?(?:the\s+)?[""'“]?(.+?)[""'”]?(?:\s+(button|link|tab|menu|item|checkbox))?$", RegexOptions.IgnoreCase)]
         private static partial Regex ClickRx();
+        /// <summary>Regex for 'go to URL'.</summary>
+        /// <remarks>How it works: Captures the URL. Purpose: Zero-token rules.</remarks>
         [GeneratedRegex(@"^(?:go to|navigate to|open|visit)\s+(https?://\S+)$", RegexOptions.IgnoreCase)]
         private static partial Regex NavRx();
+        /// <summary>Regex for 'press key'.</summary>
+        /// <remarks>How it works: Captures Enter, Tab, Escape or Backspace. Purpose: Zero-token rules.</remarks>
         [GeneratedRegex(@"^press\s+(enter|return|tab|escape|esc|backspace)(?:\s+key)?$", RegexOptions.IgnoreCase)]
         private static partial Regex KeyRx();
+        /// <summary>Regex for 'scroll up/down'.</summary>
+        /// <remarks>How it works: Captures the direction. Purpose: Zero-token rules.</remarks>
         [GeneratedRegex(@"^scroll\s+(down|up)", RegexOptions.IgnoreCase)]
         private static partial Regex ScrollRx();
+        /// <summary>Regex for 'page shows X' checks (and negations).</summary>
+        /// <remarks>How it works: Captures the negation and the text. Purpose: Zero-token checks.</remarks>
         [GeneratedRegex(@"^(?:the\s+)?(?:page|it|screen)?\s*(does\s*n[o']t|doesn't|does not|should not|shouldn't|must not)?\s*(?:show|shows|contain|contains|has|have|display|displays|include|includes|say|says)\s+(?:the\s+)?(?:text\s+)?[""'“]?(.+?)[""'”]?$", RegexOptions.IgnoreCase)]
         private static partial Regex ShowsRx();
+        /// <summary>Regex for title and URL checks.</summary>
+        /// <remarks>How it works: Captures the field and expected text. Purpose: Zero-token checks.</remarks>
         [GeneratedRegex(@"^(?:the\s+)?(title|url|address)\s+(?:is|equals|contains|includes|has)\s+[""'“]?(.+?)[""'”]?$", RegexOptions.IgnoreCase)]
         private static partial Regex TitleRx();
+        /// <summary>Regex for 'there is a X button' checks.</summary>
+        /// <remarks>How it works: Captures the name and element kind. Purpose: Zero-token checks.</remarks>
         [GeneratedRegex(@"^(?:there\s+is\s+an?|i\s+see\s+an?|has\s+an?)\s+[""'“]?(.+?)[""'”]?\s+(button|link|field|input)$", RegexOptions.IgnoreCase)]
         private static partial Regex ElementRx();
 
+        /// <summary>Turns an instruction into a browser action without a model.</summary>
+        /// <remarks>How it works: Tries nav, key, scroll, type, fill, submit and click rules and finds the target element by name. Purpose: Most steps cost zero tokens.</remarks>
         public static Plan? Plan(string instruction, PageSnapshot snap)
         {
             var t = instruction.Trim().TrimEnd('.');
@@ -371,9 +419,13 @@ public sealed partial class BrowserAgentService
 
         private static readonly HashSet<string> Stop = new(StringComparer.OrdinalIgnoreCase) { "the", "a", "an", "on", "in", "to", "button", "link", "field", "box", "input", "tab" };
 
+        /// <summary>Splits text into meaningful lower-case words.</summary>
+        /// <remarks>How it works: Regex words minus filler such as 'the' and 'button'. Purpose: Element matching.</remarks>
         private static HashSet<string> Words(string s)
             => Regex.Matches(s.ToLowerInvariant(), @"[\p{L}\p{N}]+").Select(m => m.Value).Where(w => !Stop.Contains(w)).ToHashSet();
 
+        /// <summary>Evaluates a check without a model.</summary>
+        /// <remarks>How it works: Handles title/URL, element-exists and page-shows checks (with negation). Purpose: Zero-token assertions.</remarks>
         public static (bool ok, string detail)? Check(string assertion, PageSnapshot snap)
         {
             var t = assertion.Trim().TrimEnd('.');
@@ -402,6 +454,8 @@ public sealed partial class BrowserAgentService
             return null;
         }
 
+        /// <summary>Extracts a value from the page without a model.</summary>
+        /// <remarks>How it works: Title and URL directly, then 'Label: value' lines, then the best matching sentence. Purpose: Zero-token extraction.</remarks>
         public static string? Extract(string what, PageSnapshot snap)
         {
             var key = Regex.Replace(what.Trim().TrimEnd('.'), @"^(?:the|a|an)\s+", "", RegexOptions.IgnoreCase);
@@ -420,6 +474,8 @@ public sealed partial class BrowserAgentService
             return c.Length == 0 || Words(key).All(w => !c.Contains(w, StringComparison.OrdinalIgnoreCase)) ? null : c;
         }
 
+        /// <summary>Reads a browser action from a model's JSON reply.</summary>
+        /// <remarks>How it works: Finds the JSON object and accepts only known actions. Purpose: Safe use of model output.</remarks>
         public static Plan? FromModel(string answer)
         {
             var start = answer.IndexOf('{');

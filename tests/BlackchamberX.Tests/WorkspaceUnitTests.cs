@@ -5,9 +5,13 @@ namespace BlackchamberX.Tests;
 
 public class WorkspaceUnitTests
 {
+    /// <summary>Builds a bot protection service.</summary>
+    /// <remarks>How it works: With the given or default options and a test clock. Purpose: Bot protection tests.</remarks>
     private static BotProtectionService Bots(BotProtectionOptions? o = null)
         => new(o ?? new BotProtectionOptions { ProofOfWorkDifficulty = 8 }, new StudioKeyRing(new byte[32]));
 
+    /// <summary>Test: Proof of work verifies once and rejects forgery.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Proof_of_work_verifies_once_and_rejects_forgery()
     {
@@ -20,6 +24,8 @@ public class WorkspaceUnitTests
         Assert.False(bots.VerifyProofOfWork(BotProtectionService.Solve(forged, difficulty)));
     }
 
+    /// <summary>Test: Rate limit and honeypot penalty box.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Rate_limit_and_honeypot_penalty_box()
     {
@@ -32,6 +38,8 @@ public class WorkspaceUnitTests
         Assert.Equal(BotVerdict.Allow, bots.Evaluate("5.5.5.5", "/healthz", "Mozilla/5.0", BotProtectionService.Tier.General, null, out _));
     }
 
+    /// <summary>Test: Srt parser reads whisper output.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Srt_parser_reads_whisper_output()
     {
@@ -41,11 +49,15 @@ public class WorkspaceUnitTests
         Assert.Equal(TimeSpan.FromSeconds(4), segs[1].End);
     }
 
+    /// <summary>Test: Availability windows parse.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Theory]
     [InlineData("Mon 09:00-17:00", DayOfWeek.Monday)]
     [InlineData("saturday 10:30-11:00", DayOfWeek.Saturday)]
     public void Availability_windows_parse(string text, DayOfWeek day) => Assert.Equal(day, SchedulingService.ParseWindow(text).Day);
 
+    /// <summary>Test: Seo counts syllables and flags noindex.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Seo_counts_syllables_and_flags_noindex()
     {

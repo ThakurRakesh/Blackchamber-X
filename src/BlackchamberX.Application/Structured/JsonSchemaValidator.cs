@@ -12,6 +12,8 @@ namespace BlackchamberX.Application.Structured;
 /// </summary>
 public static class JsonSchemaValidator
 {
+    /// <summary>Validates JSON against a JSON Schema subset.</summary>
+    /// <remarks>How it works: Walks the instance and schema and collects error paths. Purpose: Enforces structured-output agents.</remarks>
     public static IReadOnlyList<string> Validate(JsonNode? instance, JsonNode schema, string path = "$")
     {
         var errors = new List<string>();
@@ -36,6 +38,8 @@ public static class JsonSchemaValidator
         return null;
     }
 
+    /// <summary>Checks one node against one schema node.</summary>
+    /// <remarks>How it works: Handles type, enum, required, properties, items, min/max and nesting depth. Purpose: Core of the validator.</remarks>
     private static void Check(JsonNode? node, JsonNode schema, string path, List<string> errors, int depth)
     {
         if (depth > 32) { errors.Add($"{path}: schema too deep"); return; }
@@ -85,6 +89,8 @@ public static class JsonSchemaValidator
         }
     }
 
+    /// <summary>Checks a node's JSON type.</summary>
+    /// <remarks>How it works: Compares against string, number, integer, boolean, object, array or null. Purpose: Type keyword support.</remarks>
     private static bool Is(JsonNode? node, string? type) => type switch
     {
         "object" => node is JsonObject,
@@ -97,6 +103,8 @@ public static class JsonSchemaValidator
         _ => true
     };
 
+    /// <summary>Names a node's JSON type.</summary>
+    /// <remarks>How it works: Returns the schema type name for error messages. Purpose: Readable errors.</remarks>
     private static string Kind(JsonNode? node) => node switch
     {
         null => "null",
@@ -106,6 +114,8 @@ public static class JsonSchemaValidator
         _ => "unknown"
     };
 
+    /// <summary>Reads a JSON value as a number.</summary>
+    /// <remarks>How it works: Tries double, long and decimal. Purpose: Numeric keyword checks.</remarks>
     private static bool TryNumber(JsonValue v, out double d)
     {
         d = 0;

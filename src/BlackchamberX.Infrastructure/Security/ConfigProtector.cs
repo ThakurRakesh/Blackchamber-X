@@ -16,6 +16,8 @@ public static class ConfigProtector
     public const string KeyVariable = "CLMS_CONFIG_KEY";
     private static ReadOnlySpan<byte> Aad => "clms-config-v1"u8;
 
+    /// <summary>Reads the config key from the environment.</summary>
+    /// <remarks>How it works: Base64 CLMS_CONFIG_KEY, 32 bytes. Purpose: Key never stored in the repo.</remarks>
     public static byte[]? KeyFromEnvironment()
     {
         var b64 = Environment.GetEnvironmentVariable(KeyVariable);
@@ -25,6 +27,8 @@ public static class ConfigProtector
         return key;
     }
 
+    /// <summary>Encrypts a config value to enc:...</summary>
+    /// <remarks>How it works: AES-256-GCM with a random nonce. Purpose: Secrets in appsettings stay encrypted.</remarks>
     public static string Encrypt(string plaintext, byte[] key)
     {
         var data = Encoding.UTF8.GetBytes(plaintext);
@@ -36,6 +40,8 @@ public static class ConfigProtector
         return Prefix + Convert.ToBase64String(nonce.Concat(tag).Concat(cipher).ToArray());
     }
 
+    /// <summary>Decrypts an enc:... config value.</summary>
+    /// <remarks>How it works: Splits nonce, tag and ciphertext and decrypts. Purpose: Startup secret loading.</remarks>
     public static string Decrypt(string value, byte[] key)
     {
         var raw = Convert.FromBase64String(value[Prefix.Length..]);

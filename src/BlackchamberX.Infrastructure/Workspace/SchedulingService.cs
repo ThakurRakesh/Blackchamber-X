@@ -31,6 +31,8 @@ public sealed class SchedulingService(WorkspaceDbContext db, IAuditSink audit, T
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private static readonly SemaphoreSlim BookingLock = new(1, 1);
 
+    /// <summary>Parses an availability window.</summary>
+    /// <remarks>How it works: 'Mon-Fri 09:00-17:00' style text. Purpose: Event type availability.</remarks>
     public static AvailabilityWindow ParseWindow(string text)
     {
         // "Mon 09:00-17:00"
@@ -51,12 +53,16 @@ public sealed class SchedulingService(WorkspaceDbContext db, IAuditSink audit, T
         return new AvailabilityWindow(day, from, to);
     }
 
+    /// <summary>Finds a time zone.</summary>
+    /// <remarks>How it works: System lookup, UTC fallback. Purpose: Correct slot times.</remarks>
     public static TimeZoneInfo ResolveZone(string id)
     {
         try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
         catch (Exception) { return TimeZoneInfo.Utc; }
     }
 
+    /// <summary>Creates an event type.</summary>
+    /// <remarks>How it works: Validates duration, buffers, notice and availability. Purpose: Booking pages.</remarks>
     public async Task<EventType> CreateEventTypeAsync(StudioPrincipal p, EventTypeSpec spec, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(spec.Title)) throw StudioException.BadRequest("title is required");
@@ -86,9 +92,13 @@ public sealed class SchedulingService(WorkspaceDbContext db, IAuditSink audit, T
         return et;
     }
 
+    /// <summary>Lists event types.</summary>
+    /// <remarks>How it works: Organisation filter. Purpose: Scheduling screen.</remarks>
     public Task<List<EventType>> ListEventTypesAsync(StudioPrincipal p, CancellationToken ct = default)
         => db.EventTypes.AsNoTracking().Where(e => e.OrganizationId == p.OrganizationId).OrderBy(e => e.Title).ToListAsync(ct);
 
+    /// <summary>Gets an active event type for public booking.</summary>
+    /// <remarks>How it works: 404 when inactive. Purpose: Public booking page.</remarks>
     public async Task<EventType> GetPublicEventTypeAsync(string id, CancellationToken ct = default)
         => await db.EventTypes.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id && e.Active, ct)
            ?? throw StudioException.NotFound("event type not found");
@@ -133,6 +143,8 @@ public sealed class SchedulingService(WorkspaceDbContext db, IAuditSink audit, T
         return slots.Distinct().OrderBy(s => s).ToList();
     }
 
+    /// <summary>Books a slot.</summary>
+    /// <remarks>How it works: Validates the request, re-checks the slot is free and stores the booking. Purpose: No double bookings.</remarks>
     public async Task<Booking> BookAsync(string eventTypeId, BookingRequest req, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(req.Name) || req.Name.Length > 200) throw StudioException.BadRequest("name is required");
@@ -165,13 +177,19 @@ public sealed class SchedulingService(WorkspaceDbContext db, IAuditSink audit, T
         finally { BookingLock.Release(); }
     }
 
+    /// <summary>Shortens a string.</summary>
+    /// <remarks>How it works: Cuts to the limit. Purpose: Bounded fields.</remarks>
     private static string Truncate(string s, int max) => s.Length > max ? s[..max] : s;
 
+    /// <summary>Lists bookings.</summary>
+    /// <remarks>How it works: Organisation filter, optionally with cancelled ones. Purpose: Scheduling screen.</remarks>
     public Task<List<Booking>> ListBookingsAsync(StudioPrincipal p, bool includeCancelled, CancellationToken ct = default)
         => db.Bookings.AsNoTracking()
             .Where(b => b.OrganizationId == p.OrganizationId && (includeCancelled || b.Status == BookingStatus.Confirmed))
             .OrderBy(b => b.StartUtc).ToListAsync(ct);
 
+    /// <summary>Cancels a booking.</summary>
+    /// <remarks>How it works: Sets the cancelled flag. Purpose: Scheduling.</remarks>
     public async Task<Booking> CancelAsync(StudioPrincipal p, string id, CancellationToken ct = default)
     {
         var b = await db.Bookings.FirstOrDefaultAsync(x => x.Id == id && x.OrganizationId == p.OrganizationId, ct)
@@ -182,6 +200,8 @@ public sealed class SchedulingService(WorkspaceDbContext db, IAuditSink audit, T
         return b;
     }
 
+    /// <summary>Exports a booking as an .ics calendar file.</summary>
+    /// <remarks>How it works: Loads the booking and event type, builds the iCalendar text. Purpose: Add to any calendar.</remarks>
     public async Task<string> ToIcsAsync(StudioPrincipal p, string bookingId, CancellationToken ct = default)
     {
         var b = await db.Bookings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == bookingId && x.OrganizationId == p.OrganizationId, ct)
@@ -190,6 +210,8 @@ public sealed class SchedulingService(WorkspaceDbContext db, IAuditSink audit, T
         return BuildIcs(b, et);
     }
 
+    /// <summary>Builds iCalendar text.</summary>
+    /// <remarks>How it works: VEVENT with escaped fields. Purpose: Calendar export.</remarks>
     public static string BuildIcs(Booking b, EventType et)
     {
         static string Esc(string s) => s.Replace("\\", "\\\\").Replace(";", "\\;").Replace(",", "\\,").Replace("\r", "").Replace("\n", "\\n");

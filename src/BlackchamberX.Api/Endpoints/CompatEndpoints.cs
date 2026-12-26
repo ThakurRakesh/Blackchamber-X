@@ -20,6 +20,8 @@ public static class CompatEndpoints
     public const string Version = "0.9.0-clms";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Maps the Ollama, OpenAI, LM Studio and Anthropic compatible endpoints.</summary>
+    /// <remarks>How it works: Registers minimal-API routes; a request naming a governed agent goes through ChatGateway, one naming a local GGUF model goes to the C++ runner. Purpose: Lets existing tools and SDKs talk to Studio agents and local models without code changes.</remarks>
     public static void MapCompatEndpoints(this WebApplication app)
     {
         // ------------------------------------------------------------------ Ollama
@@ -295,12 +297,18 @@ public static class CompatEndpoints
 
     // ------------------------------------------------------------------ helpers
 
+    /// <summary>Reads a required string field from a JSON body.</summary>
+    /// <remarks>How it works: Returns the value when it is a non-empty string, otherwise throws 400. Purpose: Gives clients a clear error instead of a null-reference failure.</remarks>
     private static string Required(JsonObject body, string name)
         => (string?)body[name] is { Length: > 0 } v ? v : throw StudioException.BadRequest($"'{name}' is required");
 
+    /// <summary>Finds the chat session id for memory and the inbox.</summary>
+    /// <remarks>How it works: Uses body.session_id, then the X-Session-Id header. Purpose: Keeps multi-turn conversations together across calls.</remarks>
     private static string? SessionId(HttpContext ctx, JsonObject body)
         => (string?)body["session_id"] ?? ctx.Request.Headers["X-Session-Id"].FirstOrDefault();
 
+    /// <summary>Converts an OpenAI/Ollama messages array into chat turns.</summary>
+    /// <remarks>How it works: Validates the array, maps role and content (text parts of multimodal content are joined). Purpose: Shared by every compatible chat endpoint.</remarks>
     internal static List<ChatTurn> ReadMessages(JsonNode? node)
     {
         if (node is not JsonArray arr || arr.Count == 0) throw StudioException.BadRequest("'messages' must be a non-empty array");
@@ -324,18 +332,24 @@ public static class CompatEndpoints
     internal static IEnumerable<string> Chunks(string text)
         => Regex.Matches(text, @"\S+\s*|\s+").Select(m => m.Value);
 
+    /// <summary>Writes one NDJSON line and flushes it.</summary>
+    /// <remarks>How it works: Serialises the payload with web JSON options, appends a newline, flushes the response body. Purpose: Streams Ollama-style responses chunk by chunk.</remarks>
     private static async Task WriteLine(HttpContext ctx, object payload)
     {
         await ctx.Response.WriteAsync(JsonSerializer.Serialize(payload, Json) + "\n", ctx.RequestAborted);
         await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
     }
 
+    /// <summary>Writes one Server-Sent Events message and flushes it.</summary>
+    /// <remarks>How it works: Sends 'data: {json}' followed by a blank line. Purpose: Streams OpenAI-style responses chunk by chunk.</remarks>
     private static async Task Sse(HttpContext ctx, object payload)
     {
         await ctx.Response.WriteAsync("data: " + JsonSerializer.Serialize(payload, Json) + "\n\n", ctx.RequestAborted);
         await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
     }
 
+    /// <summary>Builds the final Ollama response object.</summary>
+    /// <remarks>How it works: Fills model, timestamps, done flags and duration counters from the chat result. Purpose: Matches what Ollama clients expect at the end of a reply.</remarks>
     private static Dictionary<string, object?> OllamaFinal(string model, ChatResult r, object? message)
     {
         var d = new Dictionary<string, object?>
@@ -353,6 +367,8 @@ public static class CompatEndpoints
         return d;
     }
 
+    /// <summary>Estimates token usage for an OpenAI usage block.</summary>
+    /// <remarks>How it works: Uses roughly four characters per token for prompt and answer. Purpose: Gives SDKs the usage fields they read, even though agents count characters.</remarks>
     private static object Usage(ChatResult r)
         => new { prompt_tokens = r.PromptChars / 4, completion_tokens = r.Text.Length / 4, total_tokens = (r.PromptChars + r.Text.Length) / 4 };
 
@@ -367,6 +383,8 @@ public static class CompatEndpoints
         tools = r.ToolCalls.Select(t => new { t.Tool, t.Success })
     };
 
+    /// <summary>Adds security headers that describe the answer.</summary>
+    /// <remarks>How it works: Sets X-Classification and related headers from the chat result. Purpose: Lets callers see the classification label of every governed answer.</remarks>
     private static void Stamp(HttpContext ctx, ChatResult r)
     {
         ctx.Response.Headers["X-Classification"] = r.OutputLabel.Marking;

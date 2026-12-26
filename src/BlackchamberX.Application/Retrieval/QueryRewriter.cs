@@ -21,6 +21,8 @@ public static class QueryRewriter
         "i need to know", "do you know", "help me understand", "quick question", "hey", "hi", "hello", "thanks", "thank you"
     };
 
+    /// <summary>Normalises a search query.</summary>
+    /// <remarks>How it works: Trims, lower-cases and collapses spaces. Purpose: Gives stable retrieval input.</remarks>
     public static string Normalize(string query)
     {
         if (string.IsNullOrEmpty(query)) return string.Empty;
@@ -33,6 +35,8 @@ public static class QueryRewriter
         return Regex.Replace(s, @"\s+", " ").Trim();
     }
 
+    /// <summary>Guesses what a query wants.</summary>
+    /// <remarks>How it works: Keyword rules for definition, how-to, comparison and lookup. Purpose: Lets retrieval tune ranking per intent.</remarks>
     public static QueryIntent ClassifyIntent(string query)
     {
         var q = query.ToLowerInvariant();
@@ -43,6 +47,8 @@ public static class QueryRewriter
         return QueryIntent.Factual;
     }
 
+    /// <summary>Removes filler words from a query.</summary>
+    /// <remarks>How it works: Drops polite and filler phrases and reports what was removed. Purpose: Improves keyword retrieval.</remarks>
     public static (string Cleaned, IReadOnlyList<string> Removed) StripFiller(string query)
     {
         var removed = new List<string>();
@@ -74,6 +80,8 @@ public static class QueryRewriter
         return Regex.Replace(output, @"\s+", " ").Trim();
     }
 
+    /// <summary>Rewrites a query for retrieval.</summary>
+    /// <remarks>How it works: Normalises, strips filler, expands acronyms and classifies intent. Purpose: Better recall from the same question.</remarks>
     public static RewrittenQuery Rewrite(string query, IEnumerable<string>? acronyms = null)
     {
         var normalized = Normalize(query);

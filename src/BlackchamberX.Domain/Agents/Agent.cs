@@ -17,6 +17,8 @@ public sealed class Agent : TenantEntity
     public string? CurrentVersionId { get; set; }
     public bool Disabled { get; set; }
 
+    /// <summary>Turns a name into a URL slug.</summary>
+    /// <remarks>How it works: Lower-cases, keeps letters and digits, joins the rest with dashes. Purpose: Stable agent ids for APIs.</remarks>
     public static string ToSlug(string name)
     {
         var chars = name.Trim().ToLowerInvariant()

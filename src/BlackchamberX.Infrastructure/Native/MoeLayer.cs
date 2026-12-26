@@ -18,6 +18,8 @@ public sealed class MoeExpert
 
     public IEnumerable<Mat> Params => new[] { W1, B1, W2, B2 };
 
+    /// <summary>Creates the moe expert.</summary>
+    /// <remarks>How it works: Stores its dependencies (index, c, rng, std, projStd). Purpose: Created by dependency injection or by its owner.</remarks>
     public MoeExpert(int index, int c, Random rng, float std, float projStd)
     {
         Index = index;
@@ -27,6 +29,8 @@ public sealed class MoeExpert
         B2 = Mat.Filled(1, c, 0f);
     }
 
+    /// <summary>Creates the moe expert.</summary>
+    /// <remarks>How it works: Stores its dependencies (index, w1, b1, w2, b2). Purpose: Created by dependency injection or by its owner.</remarks>
     public MoeExpert(int index, Mat w1, Mat b1, Mat w2, Mat b2)
     {
         Index = index;
@@ -36,6 +40,8 @@ public sealed class MoeExpert
         B2 = b2;
     }
 
+    /// <summary>Runs one expert's feed-forward network.</summary>
+    /// <remarks>How it works: Two matmuls with GELU in between. Purpose: Mixture-of-Experts.</remarks>
     public Mat Forward(Mat x)
     {
         var h1 = Ops.AddBias(Ops.MatMul(x, W1), B1);
@@ -56,6 +62,8 @@ public sealed class MoeRouter
 
     public IEnumerable<Mat> Params => new[] { Wg };
 
+    /// <summary>Creates the moe router.</summary>
+    /// <remarks>How it works: Stores its dependencies (c, numExperts, topK, rng, std). Purpose: Created by dependency injection or by its owner.</remarks>
     public MoeRouter(int c, int numExperts, int topK, Random rng, float std)
     {
         NumExperts = Math.Max(1, numExperts);
@@ -63,6 +71,8 @@ public sealed class MoeRouter
         Wg = Mat.Randn(c, NumExperts, rng, std);
     }
 
+    /// <summary>Creates the moe router.</summary>
+    /// <remarks>How it works: Stores its dependencies (wg, topK). Purpose: Created by dependency injection or by its owner.</remarks>
     public MoeRouter(Mat wg, int topK)
     {
         Wg = wg;
@@ -72,6 +82,8 @@ public sealed class MoeRouter
 
     public sealed record RouteSelection(int ExpertIndex, float Weight);
 
+    /// <summary>Chooses experts for each token.</summary>
+    /// <remarks>How it works: Softmax over gate logits, keeps the top-k with weights. Purpose: Sparse routing.</remarks>
     public IReadOnlyList<RouteSelection>[] Route(Mat x)
     {
         // Gating logits: [T x NumExperts]
@@ -123,11 +135,15 @@ public sealed class MemoryMappedExpertStore : IDisposable
     private MemoryMappedFile? _mmf;
     private readonly object _lock = new();
 
+    /// <summary>Creates the memory mapped expert store.</summary>
+    /// <remarks>How it works: Stores its dependencies (filePath). Purpose: Created by dependency injection or by its owner.</remarks>
     public MemoryMappedExpertStore(string filePath)
     {
         _filePath = filePath;
     }
 
+    /// <summary>Writes experts to a memory-mapped file.</summary>
+    /// <remarks>How it works: Serialises every expert's weights at fixed offsets. Purpose: Run large MoE models with little RAM.</remarks>
     public static MemoryMappedExpertStore Create(string filePath, IReadOnlyList<MoeExpert> experts)
     {
         var dir = Path.GetDirectoryName(filePath);
@@ -161,6 +177,8 @@ public sealed class MemoryMappedExpertStore : IDisposable
         return new MemoryMappedExpertStore(filePath);
     }
 
+    /// <summary>Loads one expert from the mapped file.</summary>
+    /// <remarks>How it works: Reads its weights on demand, with caching. Purpose: Streaming experts.</remarks>
     public MoeExpert LoadExpert(int targetIndex)
     {
         lock (_lock)
@@ -200,6 +218,8 @@ public sealed class MemoryMappedExpertStore : IDisposable
         }
     }
 
+    /// <summary>Closes the mapped file.</summary>
+    /// <remarks>How it works: Disposes the view and map. Purpose: Clean shutdown.</remarks>
     public void Dispose()
     {
         lock (_lock)
@@ -223,6 +243,8 @@ public sealed class MoeLayer : IDisposable
     public IEnumerable<Mat> Params =>
         Router.Params.Concat(Experts.SelectMany(e => e.Params));
 
+    /// <summary>Creates the moe layer.</summary>
+    /// <remarks>How it works: Stores its dependencies (c, numExperts, topK, rng, std, projStd). Purpose: Created by dependency injection or by its owner.</remarks>
     public MoeLayer(int c, int numExperts, int topK, Random rng, float std, float projStd)
     {
         Router = new MoeRouter(c, numExperts, topK, rng, std);
@@ -234,12 +256,16 @@ public sealed class MoeLayer : IDisposable
         Experts = expList;
     }
 
+    /// <summary>Creates the moe layer.</summary>
+    /// <remarks>How it works: Stores its dependencies (router, experts). Purpose: Created by dependency injection or by its owner.</remarks>
     public MoeLayer(MoeRouter router, IReadOnlyList<MoeExpert> experts)
     {
         Router = router;
         Experts = experts;
     }
 
+    /// <summary>Runs the MoE layer.</summary>
+    /// <remarks>How it works: Routes each token, runs the chosen experts and mixes their outputs by weight. Purpose: Mixture-of-Experts forward pass.</remarks>
     public Mat Forward(Mat x)
     {
         int t = x.Rows;
@@ -303,6 +329,8 @@ public sealed class MoeLayer : IDisposable
         return output;
     }
 
+    /// <summary>Releases the expert store.</summary>
+    /// <remarks>How it works: Disposes the offload store. Purpose: Clean shutdown.</remarks>
     public void Dispose()
     {
         OffloadStore?.Dispose();

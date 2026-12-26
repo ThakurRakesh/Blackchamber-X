@@ -11,12 +11,16 @@ public partial class TokenSaverView : UserControl
 {
     private readonly MainWindow _w;
 
+    /// <summary>Creates the token saver view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public TokenSaverView(MainWindow w)
     {
         InitializeComponent();
         _w = w;
     }
 
+    /// <summary>Compresses the context for the question.</summary>
+    /// <remarks>How it works: Calls the API and shows the text and savings. Purpose: Token saver.</remarks>
     private async void BtnCompress_Click(object sender, RoutedEventArgs e)
     {
         var budget = int.TryParse(TxtBudget.Text, out var b) ? b : 256;
@@ -28,6 +32,8 @@ public partial class TokenSaverView : UserControl
         });
     }
 
+    /// <summary>Searches the context with highlights.</summary>
+    /// <remarks>How it works: Splits paragraphs into documents, calls the API and shows the hits. Purpose: Readable search.</remarks>
     private async void BtnSearch_Click(object sender, RoutedEventArgs e)
     {
         var docs = TxtContext.Text.Replace("\r", "").Split("\n\n", StringSplitOptions.RemoveEmptyEntries)

@@ -28,6 +28,8 @@ public sealed class OllamaModelRuntime : IModelRuntime
     private readonly OllamaOptions _options;
     private readonly IEgressPolicy _egress;
 
+    /// <summary>Creates the ollama model runtime.</summary>
+    /// <remarks>How it works: Stores its dependencies (http, options, egress). Purpose: Created by dependency injection or by its owner.</remarks>
     public OllamaModelRuntime(HttpClient http, OllamaOptions options, IEgressPolicy egress)
     {
         _http = http;
@@ -39,6 +41,8 @@ public sealed class OllamaModelRuntime : IModelRuntime
 
     public string Name => RuntimeNames.Ollama;
 
+    /// <summary>Checks an external Ollama server is reachable.</summary>
+    /// <remarks>How it works: Respects the egress policy, calls /api/tags. Purpose: Optional external runtime.</remarks>
     public async Task<bool> IsAvailableAsync(CancellationToken ct = default)
     {
         if (!_egress.IsAllowed(_http.BaseAddress!)) return false;
@@ -53,6 +57,8 @@ public sealed class OllamaModelRuntime : IModelRuntime
         }
     }
 
+    /// <summary>Generates text through an external Ollama server.</summary>
+    /// <remarks>How it works: Posts /api/chat and streams the message deltas. Purpose: Optional external runtime.</remarks>
     public async IAsyncEnumerable<string> GenerateAsync(
         GenerationRequest request, [EnumeratorCancellation] CancellationToken ct = default)
     {
@@ -129,6 +135,8 @@ public sealed class EmbeddingProvider : IEmbeddingProvider
     private readonly IEgressPolicy _egress;
     private DateTime _retryAfter = DateTime.MinValue;
 
+    /// <summary>Creates the embedding provider.</summary>
+    /// <remarks>How it works: Stores its dependencies (http, options, egress). Purpose: Created by dependency injection or by its owner.</remarks>
     public EmbeddingProvider(HttpClient http, OllamaOptions options, IEgressPolicy egress)
     {
         _http = http;
@@ -142,6 +150,8 @@ public sealed class EmbeddingProvider : IEmbeddingProvider
 
     public string Name => UseOllama ? $"ollama:{_options.EmbeddingModel}" : "hashing";
 
+    /// <summary>Embeds text.</summary>
+    /// <remarks>How it works: Ollama embeddings when enabled and reachable, otherwise the in-house hashing embedder. Purpose: Retrieval always works offline.</remarks>
     public async Task<float[]> EmbedAsync(string text, CancellationToken ct = default)
     {
         if (UseOllama && DateTime.UtcNow >= _retryAfter && _egress.IsAllowed(_http.BaseAddress!))
@@ -174,6 +184,8 @@ public sealed class RuntimeRouter : IRuntimeRouter
 {
     private readonly Dictionary<string, IModelRuntime> _byName;
 
+    /// <summary>Creates the runtime router.</summary>
+    /// <remarks>How it works: Stores its dependencies (runtimes). Purpose: Created by dependency injection or by its owner.</remarks>
     public RuntimeRouter(IEnumerable<IModelRuntime> runtimes)
     {
         All = runtimes.ToList();
@@ -182,6 +194,8 @@ public sealed class RuntimeRouter : IRuntimeRouter
 
     public IReadOnlyList<IModelRuntime> All { get; }
 
+    /// <summary>Picks the runtime for a model.</summary>
+    /// <remarks>How it works: By the model's runtime name. Purpose: Agents use the right engine.</remarks>
     public IModelRuntime Resolve(ModelVersion model)
         => _byName.TryGetValue(model.Runtime, out var r)
             ? r

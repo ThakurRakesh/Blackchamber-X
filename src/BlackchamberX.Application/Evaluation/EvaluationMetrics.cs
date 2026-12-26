@@ -10,6 +10,8 @@ public static class EvaluationMetrics
 {
     private static readonly Regex TokenRegex = new(@"\w+", RegexOptions.Compiled);
 
+    /// <summary>Normalises text for comparison.</summary>
+    /// <remarks>How it works: Lower-cases, strips punctuation and collapses spaces. Purpose: Makes evaluation scores robust to formatting.</remarks>
     public static string Normalize(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return string.Empty;
@@ -17,15 +19,21 @@ public static class EvaluationMetrics
         return string.Join(" ", words);
     }
 
+    /// <summary>Splits text into normalised words.</summary>
+    /// <remarks>How it works: Normalises then splits on spaces. Purpose: Used by overlap metrics.</remarks>
     public static string[] Tokenize(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return Array.Empty<string>();
         return TokenRegex.Matches(text.ToLowerInvariant()).Select(m => m.Value).ToArray();
     }
 
+    /// <summary>Checks whether a prediction equals the reference.</summary>
+    /// <remarks>How it works: Compares normalised strings, ignoring case. Purpose: Strict accuracy metric.</remarks>
     public static bool ExactMatch(string prediction, string reference)
         => string.Equals(Normalize(prediction), Normalize(reference), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Checks whether a prediction contains the reference.</summary>
+    /// <remarks>How it works: Compares normalised strings. Purpose: Lenient accuracy metric.</remarks>
     public static bool ContainsMatch(string prediction, string reference)
     {
         var normPred = Normalize(prediction);

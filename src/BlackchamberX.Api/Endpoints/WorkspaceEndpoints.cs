@@ -19,6 +19,8 @@ public sealed record OpenAiImageDto(string Prompt, string? Model, int? N, string
 /// </summary>
 public static class WorkspaceEndpoints
 {
+    /// <summary>Maps workspace endpoints: projects, scheduling, SEO, voice, images, recordings, media and OpenAI audio/image APIs.</summary>
+    /// <remarks>How it works: Registers minimal-API routes over the workspace services. Purpose: Daily work tools inside the same security boundary.</remarks>
     public static void MapWorkspaceEndpoints(this WebApplication app)
     {
         var g = app.MapGroup("/studio");
@@ -269,6 +271,8 @@ public static class WorkspaceEndpoints
         });
     }
 
+    /// <summary>Shapes a media asset for API output.</summary>
+    /// <remarks>How it works: Projects metadata and the authenticated content URL. Purpose: Used by media and recordings lists.</remarks>
     private static object MediaView(MediaAsset a) => new
     {
         a.Id, kind = a.Kind.ToString(), a.Title, a.FileName, a.ContentType, a.SizeBytes, a.Sha384, a.Prompt, a.Transcript,

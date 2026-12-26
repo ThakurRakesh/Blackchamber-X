@@ -9,6 +9,8 @@ namespace BlackchamberX.Infrastructure.Browser;
 
 public sealed record PageElement(int Id, string Tag, string Role, string Name, string Placeholder, string Label)
 {
+    /// <summary>Describes an element for prompts and logs.</summary>
+    /// <remarks>How it works: Formats id, tag, role, name, placeholder and label. Purpose: Compact element lists.</remarks>
     public string Describe() => $"[{Id}] {Tag}{(Role.Length > 0 && Role != Tag ? "/" + Role : "")} \"{Name}\"{(Placeholder.Length > 0 ? $" placeholder=\"{Placeholder}\"" : "")}{(Label.Length > 0 && Label != Name ? $" label=\"{Label}\"" : "")}";
 }
 
@@ -42,8 +44,12 @@ public sealed class CdpBrowserSession : IBrowserSession
     private int _nextId;
     private Task? _reader;
 
+    /// <summary>Wraps a started Chrome process.</summary>
+    /// <remarks>How it works: Stores the process and its temporary profile folder. Purpose: Use Launch to start a session.</remarks>
     private CdpBrowserSession(Process process, string profile) { _process = process; _profile = profile; }
 
+    /// <summary>Finds an installed Chrome, Edge or Chromium.</summary>
+    /// <remarks>How it works: Checks the configured path, BCX_CHROME, then the usual install folders. Purpose: No bundled browser needed.</remarks>
     public static string? FindBrowser(string? configured)
     {
         var candidates = new List<string?> { configured, BlackchamberX.Domain.Common.Env.Get("CHROME") };
@@ -71,6 +77,8 @@ public sealed class CdpBrowserSession : IBrowserSession
         return candidates.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c) && File.Exists(c));
     }
 
+    /// <summary>Starts a headless browser and connects to it.</summary>
+    /// <remarks>How it works: Launches with a throw-away profile and a random debugging port, then opens the page's DevTools WebSocket. Purpose: In-house automation without Playwright or Selenium.</remarks>
     public static async Task<CdpBrowserSession> LaunchAsync(string browserPath, int width, int height, CancellationToken ct)
     {
         var profile = Training.DatasetVault.PrivateTempDirectory();
@@ -122,6 +130,8 @@ public sealed class CdpBrowserSession : IBrowserSession
         }
     }
 
+    /// <summary>Reads DevTools messages in the background.</summary>
+    /// <remarks>How it works: Assembles WebSocket frames and completes the matching pending call. Purpose: Request/response over one socket.</remarks>
     private async Task ReadLoop()
     {
         var buf = new byte[1 << 16];
@@ -144,6 +154,8 @@ public sealed class CdpBrowserSession : IBrowserSession
         foreach (var t in _pending.Values) t.TrySetException(new IOException("browser connection closed"));
     }
 
+    /// <summary>Sends a DevTools command and waits for its result.</summary>
+    /// <remarks>How it works: Assigns an id, sends JSON, waits up to 30 s and raises DevTools errors. Purpose: Basis of every browser action.</remarks>
     private async Task<JsonObject> SendAsync(string method, JsonObject? parameters, CancellationToken ct)
     {
         var id = Interlocked.Increment(ref _nextId);
@@ -161,6 +173,8 @@ public sealed class CdpBrowserSession : IBrowserSession
         return res["result"] as JsonObject ?? new JsonObject();
     }
 
+    /// <summary>Runs JavaScript in the page and returns the value.</summary>
+    /// <remarks>How it works: Runtime.evaluate with returnByValue and awaitPromise. Purpose: Snapshots and actions.</remarks>
     private async Task<JsonNode?> EvalAsync(string expression, CancellationToken ct)
     {
         var r = await SendAsync("Runtime.evaluate", new JsonObject { ["expression"] = expression, ["returnByValue"] = true, ["awaitPromise"] = true }, ct);
@@ -168,6 +182,8 @@ public sealed class CdpBrowserSession : IBrowserSession
         return r["result"]?["value"];
     }
 
+    /// <summary>Waits for the page to finish loading.</summary>
+    /// <remarks>How it works: Polls document.readyState, then waits briefly. Purpose: Stable steps after navigation.</remarks>
     private async Task SettleAsync(CancellationToken ct)
     {
         for (var i = 0; i < 100; i++)
@@ -179,6 +195,8 @@ public sealed class CdpBrowserSession : IBrowserSession
         await Task.Delay(250, ct);
     }
 
+    /// <summary>Opens a URL.</summary>
+    /// <remarks>How it works: Page.navigate then waits for the load. Purpose: nav steps.</remarks>
     public async Task NavigateAsync(string url, CancellationToken ct)
     {
         await SendAsync("Page.navigate", new JsonObject { ["url"] = url }, ct);
@@ -205,6 +223,8 @@ public sealed class CdpBrowserSession : IBrowserSession
         })()
         """;
 
+    /// <summary>Takes a snapshot of the page.</summary>
+    /// <remarks>How it works: Runs a script that tags visible interactive elements and returns them with the page text. Purpose: What the rules and the model see.</remarks>
     public async Task<PageSnapshot> SnapshotAsync(CancellationToken ct)
     {
         var json = (string?)await EvalAsync(SnapshotScript, ct) ?? "{}";
@@ -215,8 +235,12 @@ public sealed class CdpBrowserSession : IBrowserSession
         return new PageSnapshot((string?)o["url"] ?? "", (string?)o["title"] ?? "", (string?)o["text"] ?? "", els);
     }
 
+    /// <summary>Builds a selector for a tagged element.</summary>
+    /// <remarks>How it works: Uses the data-bcx-id attribute. Purpose: Actions on snapshot elements.</remarks>
     private static string Q(int id) => $"document.querySelector('[data-bcx-id=\"{id}\"]')";
 
+    /// <summary>Clicks an element.</summary>
+    /// <remarks>How it works: Scrolls it into view, clicks it, waits for the page. Purpose: Click steps.</remarks>
     public async Task ClickAsync(int elementId, CancellationToken ct)
     {
         var ok = await EvalAsync($"(() => {{ const e = {Q(elementId)}; if (!e) return false; e.scrollIntoView({{block:'center'}}); e.click(); return true; }})()", ct);
@@ -224,6 +248,8 @@ public sealed class CdpBrowserSession : IBrowserSession
         await SettleAsync(ct);
     }
 
+    /// <summary>Types text into an element.</summary>
+    /// <remarks>How it works: Sets the value with the native setter and fires input and change events. Purpose: Works with React-style forms.</remarks>
     public async Task TypeAsync(int elementId, string text, CancellationToken ct)
     {
         var value = JsonSerializer.Serialize(text);
@@ -237,6 +263,8 @@ public sealed class CdpBrowserSession : IBrowserSession
         if (ok?.GetValue<bool>() != true) throw new InvalidOperationException($"element {elementId} is gone");
     }
 
+    /// <summary>Presses a key.</summary>
+    /// <remarks>How it works: Sends keyDown and keyUp through Input.dispatchKeyEvent. Purpose: Enter, Tab, Escape, Backspace.</remarks>
     public async Task PressAsync(string key, CancellationToken ct)
     {
         var (k, code, vk, text) = key.ToLowerInvariant() switch
@@ -256,14 +284,20 @@ public sealed class CdpBrowserSession : IBrowserSession
         await SettleAsync(ct);
     }
 
+    /// <summary>Scrolls the page.</summary>
+    /// <remarks>How it works: window.scrollBy. Purpose: Scroll steps.</remarks>
     public async Task ScrollAsync(int deltaY, CancellationToken ct) => await EvalAsync($"window.scrollBy(0, {deltaY}); true", ct);
 
+    /// <summary>Captures a PNG screenshot.</summary>
+    /// <remarks>How it works: Page.captureScreenshot. Purpose: Run reports.</remarks>
     public async Task<byte[]> ScreenshotAsync(CancellationToken ct)
     {
         var r = await SendAsync("Page.captureScreenshot", new JsonObject { ["format"] = "png" }, ct);
         return Convert.FromBase64String((string?)r["data"] ?? "");
     }
 
+    /// <summary>Closes the browser and deletes its profile.</summary>
+    /// <remarks>How it works: Closes politely, kills the process if needed and removes the temp profile. Purpose: No traces left on the server.</remarks>
     public async ValueTask DisposeAsync()
     {
         try { if (_ws.State == WebSocketState.Open) await SendAsync("Browser.close", null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(3)); }

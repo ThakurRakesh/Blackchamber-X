@@ -58,6 +58,8 @@ public static class MediaModelCatalog
             Piper + "vits-piper-en_US-ljspeech-medium.tar.bz2", "vits-piper-en_US-ljspeech-medium.tar.bz2", "3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba", 67169893, true),
     };
 
+    /// <summary>Finds a catalogue entry.</summary>
+    /// <remarks>How it works: Case-insensitive id lookup. Purpose: Installs.</remarks>
     public static MediaModelEntry? Find(string id) => All.FirstOrDefault(e => e.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 }
 
@@ -82,6 +84,8 @@ public sealed class MediaModelManager
     private readonly ICryptoProvider _crypto;
     private readonly ConcurrentDictionary<string, Lazy<Task<string>>> _plain = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Creates the media model manager.</summary>
+    /// <remarks>How it works: Stores its dependencies (paths, options, http, audit, keys, crypto). Purpose: Created by dependency injection or by its owner.</remarks>
     public MediaModelManager(StudioPaths paths, MediaOptions options, IHttpClientFactory http, IAuditSink audit, StudioKeyRing keys, ICryptoProvider? crypto = null)
     {
         _root = Path.GetFullPath(string.IsNullOrWhiteSpace(options.ModelDirectory) ? Path.Combine(paths.DataDirectory, "models", "media") : options.ModelDirectory);
@@ -111,9 +115,13 @@ public sealed class MediaModelManager
         public string Mac { get; set; } = "";
     }
 
+    /// <summary>Signs a media model manifest.</summary>
+    /// <remarks>How it works: HMAC-SHA-256 over its fields. Purpose: Tampered manifests are ignored.</remarks>
     private string Mac(Manifest m)
         => Convert.ToHexString(HMACSHA256.HashData(_macKey, Encoding.UTF8.GetBytes($"{m.Id}|{m.Kind}|{m.MainFile}|{m.SizeBytes}|{m.Sha256}|{m.Source}" + (m.Encrypted ? "|enc" : ""))));
 
+    /// <summary>Lists installed media models.</summary>
+    /// <remarks>How it works: Reads manifests, checks signatures and files. Purpose: Media models screen.</remarks>
     public IReadOnlyList<InstalledMediaModel> Installed()
     {
         var list = new List<InstalledMediaModel>();
@@ -159,8 +167,12 @@ public sealed class MediaModelManager
                ?? (requestedId is null ? installed[0] : null);
     }
 
+    /// <summary>Lists install jobs.</summary>
+    /// <remarks>How it works: Newest first. Purpose: Progress display.</remarks>
     public IReadOnlyCollection<InstallProgress> Jobs() => _jobs.Values.OrderByDescending(j => j.StartedUtc).ToList();
 
+    /// <summary>Starts installing a catalogue model.</summary>
+    /// <remarks>How it works: Admins only; checks the download switch and hosts, then downloads in the background. Purpose: One-click installs.</remarks>
     public InstallProgress StartInstall(StudioPrincipal p, string id)
     {
         if (!p.IsPrivileged) throw StudioException.Forbidden("only an administrator can install models");
@@ -197,11 +209,15 @@ public sealed class MediaModelManager
         return job;
     }
 
+    /// <summary>Cancels an install.</summary>
+    /// <remarks>How it works: Cancels its token. Purpose: Stop a download.</remarks>
     public void Cancel(string id)
     {
         if (_cancels.TryGetValue(id, out var cts)) cts.Cancel();
     }
 
+    /// <summary>Downloads and installs a model.</summary>
+    /// <remarks>How it works: Downloads to staging, checks the pinned SHA-256, then finalises. Purpose: Verified downloads.</remarks>
     private async Task DownloadAsync(MediaModelEntry entry, CancellationToken ct)
     {
         var staging = Path.Combine(_root, ".staging-" + entry.Id + "-" + Guid.NewGuid().ToString("N")[..8]);
@@ -297,6 +313,8 @@ public sealed class MediaModelManager
         }
     }
 
+    /// <summary>Removes a media model.</summary>
+    /// <remarks>How it works: Admins only; releases engines and deletes files; audited. Purpose: Clean-up.</remarks>
     public async Task DeleteAsync(StudioPrincipal p, string id, CancellationToken ct = default)
     {
         if (!p.IsPrivileged) throw StudioException.Forbidden("only an administrator can remove models");
@@ -307,6 +325,8 @@ public sealed class MediaModelManager
         await _audit.WriteAsync("MediaModels", "Removed", "Success", $"model={id}", p.AccountId, organizationId: p.OrganizationId, ct: ct);
     }
 
+    /// <summary>Finishes an install.</summary>
+    /// <remarks>How it works: Extracts archives, encrypts every file to .enc, writes the signed manifest. Purpose: Models are encrypted at rest.</remarks>
     private async Task<InstalledMediaModel> FinalizeAsync(string id, MediaModelKind kind, string name, string language, string staging, string file, string sha256, string source, bool archive, CancellationToken ct)
     {
         var target = Path.Combine(_root, id);
@@ -379,6 +399,8 @@ public sealed class MediaModelManager
         catch { _plain.TryRemove(m.Id, out _); throw; }
     }
 
+    /// <summary>Releases a decrypted model copy.</summary>
+    /// <remarks>How it works: Evicts the engine and shreds the plain files. Purpose: No plain weights left.</remarks>
     private async Task ReleasePlainAsync(InstalledMediaModel m)
     {
         if (!_plain.TryRemove(m.Id, out var lazy) || !lazy.IsValueCreated) { MediaEngines.Evict(m.MainFile); return; }
@@ -400,6 +422,8 @@ public sealed class MediaModelManager
             }
     }
 
+    /// <summary>Deletes a temporary folder tree.</summary>
+    /// <remarks>How it works: Only inside the system temp folder. Purpose: Safe clean-up.</remarks>
     private static void WipeTempTree(string fileInside)
     {
         var tmpRoot = Path.GetFullPath(Path.GetTempPath());
@@ -434,6 +458,8 @@ public sealed class MediaModelManager
         }
     }
 
+    /// <summary>Checks a file's magic bytes.</summary>
+    /// <remarks>How it works: Reads the first bytes and compares. Purpose: Import validation.</remarks>
     private static async Task<bool> HasMagicAsync(string file, byte[] magic, CancellationToken ct)
     {
         var head = new byte[magic.Length];
@@ -441,6 +467,8 @@ public sealed class MediaModelManager
         return await f.ReadAtLeastAsync(head, head.Length, false, ct) == head.Length && head.AsSpan().SequenceEqual(magic);
     }
 
+    /// <summary>Checks for a ggml/whisper model.</summary>
+    /// <remarks>How it works: Looks for the ggml magic. Purpose: Import validation.</remarks>
     private static async Task<bool> LooksLikeGgmlAsync(string file, CancellationToken ct)
     {
         // whisper.cpp ggml files start with 0x67676d6c ("ggml" little-endian = "lmgg") or "GGUF"

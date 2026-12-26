@@ -38,12 +38,16 @@ public sealed class PersonaService
         .IgnoreUnmatchedProperties()
         .Build();
 
+    /// <summary>Creates the persona service.</summary>
+    /// <remarks>How it works: Stores its dependencies (db, agents). Purpose: Created by dependency injection or by its owner.</remarks>
     public PersonaService(StudioDbContext db, AgentAdminService agents)
     {
         _db = db;
         _agents = agents;
     }
 
+    /// <summary>Splits a persona file into front matter and body.</summary>
+    /// <remarks>How it works: Regex for the --- block, parses the YAML. Purpose: Agent persona import.</remarks>
     public static (PersonaFrontMatter Meta, string Body) ParseMarkdown(string markdown)
     {
         var match = Regex.Match(markdown, @"^---\r?\n(.*?)\r?\n---\r?\n(.*)$", RegexOptions.Singleline);
@@ -59,6 +63,8 @@ public sealed class PersonaService
         return (meta, body);
     }
 
+    /// <summary>Imports a persona template.</summary>
+    /// <remarks>How it works: Parses and validates the Markdown, stores the template. Purpose: Ready-made agent personalities.</remarks>
     public async Task<PersonaTemplate> ImportAsync(string markdown, StudioPrincipal caller, CancellationToken ct = default)
     {
         var (meta, body) = ParseMarkdown(markdown);
@@ -123,6 +129,8 @@ public sealed class PersonaService
         return template;
     }
 
+    /// <summary>Lists persona templates.</summary>
+    /// <remarks>How it works: Organisation and built-in templates. Purpose: Persona picker.</remarks>
     public async Task<IReadOnlyList<PersonaTemplate>> ListAsync(StudioPrincipal caller, CancellationToken ct = default)
     {
         var list = await _db.Personas.AsNoTracking()
@@ -133,6 +141,8 @@ public sealed class PersonaService
         return list.Where(p => MandatoryAccess.CanRead(caller.Clearance, p.CeilingLabel)).ToList();
     }
 
+    /// <summary>Creates an agent from a persona.</summary>
+    /// <remarks>How it works: Uses the persona's prompt, tools and topics with the chosen model and knowledge. Purpose: Quick agent set-up.</remarks>
     public async Task<(Agent Agent, AgentVersion Version)> InstallAsync(
         string templateId, string modelVersionId, List<string>? knowledgeCollectionIds, StudioPrincipal caller, CancellationToken ct = default)
     {

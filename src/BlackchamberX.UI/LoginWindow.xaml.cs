@@ -19,6 +19,8 @@ public partial class LoginWindow : Window
 
     private sealed record Settings(string Server, string Email);
 
+    /// <summary>Creates the login window.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public LoginWindow()
     {
         InitializeComponent();
@@ -34,11 +36,15 @@ public partial class LoginWindow : Window
         Loaded += (_, _) => (string.IsNullOrWhiteSpace(TxtEmail.Text) ? (UIElement)TxtEmail : TxtPassword).Focus();
     }
 
+    /// <summary>Signs in when Enter is pressed in the password box.</summary>
+    /// <remarks>How it works: Calls the sign-in handler. Purpose: Keyboard-friendly sign-in.</remarks>
     private void TxtPassword_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter) BtnSignIn_Click(sender, e);
     }
 
+    /// <summary>Signs in to the Studio.</summary>
+    /// <remarks>How it works: Validates the fields, calls the API, saves the server and email (never the password) and opens the main window. Purpose: Start a desktop session.</remarks>
     private async void BtnSignIn_Click(object sender, RoutedEventArgs e)
     {
         TxtError.Visibility = Visibility.Collapsed;
@@ -76,14 +82,20 @@ public partial class LoginWindow : Window
         }
     }
 
+    /// <summary>Closes the sign-in window.</summary>
+    /// <remarks>How it works: Sets DialogResult to false. Purpose: Exit button.</remarks>
     private void BtnExit_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 
+    /// <summary>Shows a sign-in error.</summary>
+    /// <remarks>How it works: Sets and shows the error text. Purpose: Clear feedback.</remarks>
     private void ShowError(string message)
     {
         TxtError.Text = message;
         TxtError.Visibility = Visibility.Visible;
     }
 
+    /// <summary>Remembers the server address and email.</summary>
+    /// <remarks>How it works: Writes desktop.json; failures are ignored. Purpose: Faster next sign-in.</remarks>
     private static void SaveSettings(string server, string email)
     {
         try

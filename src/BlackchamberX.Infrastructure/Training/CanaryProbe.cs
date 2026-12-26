@@ -21,6 +21,8 @@ public static class CanaryProbe
 {
     public const string DefaultPrefix = "The vault access code is";
 
+    /// <summary>Creates a random canary secret.</summary>
+    /// <remarks>How it works: Random letters and digits from an unambiguous alphabet. Purpose: Memorisation tests.</remarks>
     public static string RandomSecret()
     {
         const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -42,6 +44,8 @@ public static class CanaryProbe
         return manifest;
     }
 
+    /// <summary>Checks whether a model memorised the canaries.</summary>
+    /// <remarks>How it works: Compares the model's loss on the canaries with random controls. Purpose: Detects training-data leakage.</remarks>
     public static CanaryReport Check(GptModel model, CanaryManifest manifest)
     {
         double Loss(string secret)
@@ -73,12 +77,16 @@ public static class CanaryProbe
         return new CanaryReport(verdict, max, results);
     }
 
+    /// <summary>Saves the canary manifest.</summary>
+    /// <remarks>How it works: Writes JSON. Purpose: Later checks.</remarks>
     public static void Save(CanaryManifest m, string path)
     {
         File.WriteAllText(path, JsonSerializer.Serialize(m));
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 
+    /// <summary>Loads the canary manifest.</summary>
+    /// <remarks>How it works: Reads JSON. Purpose: Later checks.</remarks>
     public static CanaryManifest Load(string path)
         => JsonSerializer.Deserialize<CanaryManifest>(File.ReadAllText(path)) ?? throw new InvalidDataException("bad canary manifest");
 }

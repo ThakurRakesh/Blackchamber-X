@@ -15,18 +15,28 @@ public sealed class NativeTrainer : ITrainingBackend
 {
     private readonly NativeModelStore _store;
 
+    /// <summary>Creates the native trainer.</summary>
+    /// <remarks>How it works: Stores its dependencies (store). Purpose: Created by dependency injection or by its owner.</remarks>
     public NativeTrainer(NativeModelStore store) => _store = store;
 
     public string Name => "native";
 
+    /// <summary>Says which methods this trainer handles.</summary>
+    /// <remarks>How it works: Training from scratch only. Purpose: Trainer selection.</remarks>
     public bool Supports(TrainingMethod method) => method == TrainingMethod.Scratch;
 
+    /// <summary>Reports the trainer as available.</summary>
+    /// <remarks>How it works: Always true: pure .NET. Purpose: Trainer selection.</remarks>
     public Task<bool> IsAvailableAsync(CancellationToken ct = default) => Task.FromResult(true);
 
+    /// <summary>Starts training on a worker thread.</summary>
+    /// <remarks>How it works: Wraps TrainAsync in Task.Run. Purpose: Training never blocks the caller.</remarks>
     public Task<TrainingOutput> RunAsync(TrainingJob job, TrainingDataset dataset, string? baseModelRef, string outputDir,
         IProgress<string>? log = null, CancellationToken ct = default)
         => Task.Run(() => TrainAsync(job, dataset, outputDir, log, ct), ct);
 
+    /// <summary>Trains a new GPT from random weights on one dataset.</summary>
+    /// <remarks>How it works: Trains a tokenizer, builds the model, runs AdamW steps, adds canary checks and saves it encrypted. Purpose: A model that knows only the approved data.</remarks>
     private async Task<TrainingOutput> TrainAsync(TrainingJob job, TrainingDataset dataset, string outputDir,
         IProgress<string>? log, CancellationToken ct)
     {
@@ -112,6 +122,8 @@ public sealed class NativeTrainer : ITrainingBackend
             $"scratch GPT {model.ParameterCount:N0} params, final loss {finalLoss:F4}");
     }
 
+    /// <summary>Makes a safe file name.</summary>
+    /// <remarks>How it works: Keeps letters, digits, - and _. Purpose: Output file names.</remarks>
     private static string Sanitize(string name)
     {
         var s = new string(name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '-').ToArray()).Trim('-');

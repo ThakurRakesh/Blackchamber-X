@@ -13,6 +13,8 @@ namespace BlackchamberX.Infrastructure.Workspace;
 /// </summary>
 public sealed class WorkspaceDbContext : DbContext
 {
+    /// <summary>Creates the workspace db context.</summary>
+    /// <remarks>How it works: Stores its dependencies (options, options). Purpose: Created by dependency injection or by its owner.</remarks>
     public WorkspaceDbContext(DbContextOptions<WorkspaceDbContext> options) : base(options) { }
 
     public DbSet<Project> Projects => Set<Project>();
@@ -21,6 +23,8 @@ public sealed class WorkspaceDbContext : DbContext
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
 
+    /// <summary>Configures the workspace database model.</summary>
+    /// <remarks>How it works: Keys, indexes and list converters. Purpose: EF Core schema.</remarks>
     protected override void OnModelCreating(ModelBuilder b)
     {
         var strings = new ValueConverter<List<string>, string>(

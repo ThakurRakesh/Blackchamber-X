@@ -10,6 +10,8 @@ public partial class AuditView : UserControl
 {
     private readonly MainWindow _mainWindow;
 
+    /// <summary>Creates the audit view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public AuditView(MainWindow mainWindow)
     {
         InitializeComponent();
@@ -17,6 +19,8 @@ public partial class AuditView : UserControl
         Loaded += async (_, _) => await LoadAsync();
     }
 
+    /// <summary>Loads the audit log.</summary>
+    /// <remarks>How it works: Admins only; calls the API and fills the list. Purpose: Audit screen.</remarks>
     private async Task LoadAsync()
     {
         if (_mainWindow.Client.Account?.IsPrivileged != true)
@@ -34,6 +38,8 @@ public partial class AuditView : UserControl
         await VerifyAsync(quiet: true);
     }
 
+    /// <summary>Verifies the audit hash chain.</summary>
+    /// <remarks>How it works: Calls the API and shows the result. Purpose: Tamper check.</remarks>
     private async Task VerifyAsync(bool quiet)
     {
         await _mainWindow.RunAsync(async () =>
@@ -49,7 +55,11 @@ public partial class AuditView : UserControl
         });
     }
 
+    /// <summary>Verifies the chain on request.</summary>
+    /// <remarks>How it works: VerifyAsync(false). Purpose: Verify button.</remarks>
     private async void BtnVerify_Click(object sender, RoutedEventArgs e) => await VerifyAsync(quiet: false);
 
+    /// <summary>Opens this page's tutorial.</summary>
+    /// <remarks>How it works: ShowTutorial("audit"). Purpose: Help.</remarks>
     private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("audit");
 }

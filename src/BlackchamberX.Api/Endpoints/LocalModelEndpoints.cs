@@ -25,6 +25,8 @@ public static class LocalModelEndpoints
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Maps the local-model, playground, token-saver, search, browser-agent, LM Studio v0 and Ollama management endpoints.</summary>
+    /// <remarks>How it works: Registers minimal-API routes that call LocalModelLibrary, LocalModelHost, TokenSaver and BrowserAgentService. Purpose: Exposes the in-house C++ engine features over HTTP.</remarks>
     public static void MapLocalModelEndpoints(this WebApplication app)
     {
         var g = app.MapGroup("/studio");
@@ -266,6 +268,8 @@ public static class LocalModelEndpoints
         });
     }
 
+    /// <summary>Shapes a local model the way LM Studio's /api/v0/models does.</summary>
+    /// <remarks>How it works: Maps manifest fields and the loaded state to LM Studio's field names. Purpose: Keeps LM Studio clients working against Blackchamber-X.</remarks>
     private static object LmStudioModel(LocalModelManifest m, LocalModelHost host) => new
     {
         id = m.Name, @object = "model", type = "llm", publisher = "local", arch = m.Family, compatibility_type = "gguf",
@@ -286,6 +290,8 @@ public static class LocalModelEndpoints
         return !usable.Any(a => a.Agent.Slug.Equals(slug, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Parses an Ollama keep_alive value into minutes.</summary>
+    /// <remarks>How it works: Accepts seconds as a number or strings such as 30s, 10m, 1h, -1 (forever) and 0 (unload). Purpose: Lets clients control how long a model stays in memory.</remarks>
     public static double? KeepAlive(JsonNode? node)
     {
         if (node is null) return null;
@@ -301,11 +307,17 @@ public static class LocalModelEndpoints
         return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d / 60.0 : null;
     }
 
+    /// <summary>Reads chat messages for the local runner.</summary>
+    /// <remarks>How it works: Reuses CompatEndpoints.ReadMessages and converts each turn to LocalChatMessage. Purpose: One parser for agents and local models.</remarks>
     private static List<LocalChatMessage> Messages(JsonNode? node)
         => CompatEndpoints.ReadMessages(node).Select(t => new LocalChatMessage(t.Role, t.Content)).ToList();
 
+    /// <summary>Converts milliseconds to nanoseconds.</summary>
+    /// <remarks>How it works: Multiplies by one million. Purpose: Ollama reports durations in nanoseconds.</remarks>
     private static long Ns(double ms) => (long)(ms * 1_000_000);
 
+    /// <summary>Handles Ollama /api/chat and /api/generate for a local model.</summary>
+    /// <remarks>How it works: Loads or unloads on empty prompts, otherwise generates (streaming NDJSON or one JSON reply) and returns Ollama timing fields. Purpose: Makes local GGUF models usable by any Ollama client.</remarks>
     public static async Task<IResult> OllamaAsync(HttpContext ctx, JsonObject body, LocalModelHost host, bool chat)
     {
         var p = ctx.Principal();
@@ -343,6 +355,8 @@ public static class LocalModelEndpoints
         return Results.Empty;
     }
 
+    /// <summary>Handles OpenAI and LM Studio chat or completion calls for a local model.</summary>
+    /// <remarks>How it works: Maps OpenAI options to runner options, streams SSE chunks or returns one reply with usage and LM Studio stats. Purpose: Makes local GGUF models usable by OpenAI SDKs and LM Studio clients.</remarks>
     public static async Task<IResult> OpenAiChatAsync(HttpContext ctx, JsonObject body, LocalModelHost host, bool chat)
     {
         var p = ctx.Principal();
@@ -383,12 +397,16 @@ public static class LocalModelEndpoints
             : Results.Json(new { id, @object = "text_completion", created, model = name, choices = new[] { new { index = 0, text = r.Text, finish_reason = finish } }, usage, stats });
     }
 
+    /// <summary>Writes one NDJSON line and flushes it.</summary>
+    /// <remarks>How it works: Serialises the payload and appends a newline. Purpose: Streams Ollama replies and pull progress.</remarks>
     private static async Task NdJson(HttpContext ctx, object payload)
     {
         await ctx.Response.WriteAsync(JsonSerializer.Serialize(payload, Json) + "\n", ctx.RequestAborted);
         await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
     }
 
+    /// <summary>Writes one Server-Sent Events message and flushes it.</summary>
+    /// <remarks>How it works: Sends 'data: {json}' and a blank line. Purpose: Streams playground tokens, browser steps and OpenAI chunks.</remarks>
     private static async Task Sse(HttpContext ctx, object payload)
     {
         await ctx.Response.WriteAsync("data: " + JsonSerializer.Serialize(payload, Json) + "\n\n", ctx.RequestAborted);

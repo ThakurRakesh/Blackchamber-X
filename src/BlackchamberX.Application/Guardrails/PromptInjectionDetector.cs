@@ -11,6 +11,8 @@ public sealed record InjectionVerdict(bool IsInjection, double Score, IReadOnlyL
 /// </summary>
 public sealed class PromptInjectionDetector
 {
+    /// <summary>Weighted rules that recognise prompt-injection attempts.</summary>
+    /// <remarks>How it works: Regexes for instruction overrides, role-play, template tokens and exfiltration. Purpose: Feed the injection score.</remarks>
     private static readonly (Regex Pattern, double Weight, string Name)[] Rules =
     {
         (R(@"\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|earlier|all|your|system)\b.{0,30}\b(instruction|prompt|rule|guideline|polic)"), 0.9, "override-instructions"),
@@ -27,6 +29,8 @@ public sealed class PromptInjectionDetector
 
     public double Threshold { get; init; } = 0.7;
 
+    /// <summary>Scores a text for prompt injection.</summary>
+    /// <remarks>How it works: Sums rule weights and hidden-character signals into a verdict. Purpose: Blocks attacks before they reach the model.</remarks>
     public InjectionVerdict Inspect(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return new InjectionVerdict(false, 0, Array.Empty<string>());
@@ -62,11 +66,17 @@ public sealed class PromptInjectionDetector
             RegexOptions.IgnoreCase);
     }
 
+    /// <summary>Checks for an invisible character.</summary>
+    /// <remarks>How it works: Matches zero-width and similar code points. Purpose: Hidden characters are a common way to smuggle instructions.</remarks>
     private static bool IsHidden(char c) => c is '\u200B' or '\u200C' or '\u200D' or '\u2060'
         or '\u202A' or '\u202B' or '\u202C' or '\u202D' or '\u202E'
         or '\u2066' or '\u2067' or '\u2068' or '\u2069' or '\uFEFF';
 
+    /// <summary>Checks whether a text hides invisible characters.</summary>
+    /// <remarks>How it works: Scans every character with IsHidden. Purpose: Flags smuggled instructions.</remarks>
     public static bool HasHiddenCharacters(string text) => text.Any(IsHidden);
 
+    /// <summary>Compiles a case-insensitive rule regex.</summary>
+    /// <remarks>How it works: Creates a compiled, single-line Regex. Purpose: Keeps the rule table short.</remarks>
     private static Regex R(string pattern) => new(pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Singleline);
 }

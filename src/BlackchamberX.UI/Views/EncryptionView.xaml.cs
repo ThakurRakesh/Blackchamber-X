@@ -11,6 +11,8 @@ public partial class EncryptionView : UserControl
 {
     private readonly MainWindow _w;
 
+    /// <summary>Creates the encryption view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public EncryptionView(MainWindow w)
     {
         InitializeComponent();
@@ -31,6 +33,8 @@ public partial class EncryptionView : UserControl
         };
     }
 
+    /// <summary>Protects a chosen file.</summary>
+    /// <remarks>How it works: Asks for the file and where to save, uploads with the password and saves the .bcx. Purpose: Password-protect files.</remarks>
     private async void BtnProtect_Click(object sender, RoutedEventArgs e)
     {
         var open = new OpenFileDialog();
@@ -41,6 +45,8 @@ public partial class EncryptionView : UserControl
             TxtFileResult.Text = "Saved " + save.FileName;
     }
 
+    /// <summary>Opens a .bcx file.</summary>
+    /// <remarks>How it works: Asks for the file and where to save, uploads with the password and saves the original. Purpose: Read protected files.</remarks>
     private async void BtnOpen_Click(object sender, RoutedEventArgs e)
     {
         var open = new OpenFileDialog { Filter = "Protected files (*.bcx)|*.bcx" };
@@ -51,6 +57,8 @@ public partial class EncryptionView : UserControl
             TxtFileResult.Text = "Saved " + save.FileName;
     }
 
+    /// <summary>Saves encryption settings.</summary>
+    /// <remarks>How it works: Validates the numbers and calls the API. Purpose: Admins tune file protection.</remarks>
     private async void BtnSave_Click(object sender, RoutedEventArgs e)
     {
         if (!int.TryParse(TxtIter.Text, out var iter) || !int.TryParse(TxtMin.Text, out var min)) { MessageBox.Show("Iterations and minimum length must be numbers."); return; }
@@ -58,6 +66,8 @@ public partial class EncryptionView : UserControl
         if (await _w.RunAsync(() => _w.Client.SaveCryptoSettingsAsync(s))) MessageBox.Show("Settings saved.");
     }
 
+    /// <summary>Exports the audit log as .bcx.</summary>
+    /// <remarks>How it works: Asks where to save and calls the API. Purpose: Protected audit exports.</remarks>
     private async void BtnAudit_Click(object sender, RoutedEventArgs e)
     {
         var save = new SaveFileDialog { FileName = $"audit-{DateTime.Now:yyyyMMdd}.json.bcx", Filter = "Protected files (*.bcx)|*.bcx" };

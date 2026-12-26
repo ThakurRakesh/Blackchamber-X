@@ -18,6 +18,8 @@ namespace BlackchamberX.Tests;
 
 public class NativeEngineTests
 {
+    /// <summary>Test: Bpe roundtrips any text.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Bpe_roundtrips_any_text()
     {
@@ -29,6 +31,8 @@ public class NativeEngineTests
         Assert.True(tok.Encode("the radar").Count < Encoding.UTF8.GetByteCount("the radar"));
     }
 
+    /// <summary>Test: Gradients match finite differences.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Gradients_match_finite_differences()
     {
@@ -65,6 +69,8 @@ public class NativeEngineTests
         Assert.True(checkedCount > 5);
     }
 
+    /// <summary>Test: Scratch training reduces loss and model is encrypted at rest.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Scratch_training_reduces_loss_and_model_is_encrypted_at_rest()
     {
@@ -91,6 +97,8 @@ public class NativeEngineTests
         await Assert.ThrowsAsync<InvalidDataException>(() => store.LoadAsync(tampered));
     }
 
+    /// <summary>Test: Dataset reader formats.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Dataset_reader_formats()
     {
@@ -112,12 +120,16 @@ public class NativeEngineTests
 
     private sealed class SyncProgress(Action<string> a) : IProgress<string>
     {
+        /// <summary>Forwards a progress message.</summary>
+        /// <remarks>How it works: Calls the callback. Purpose: Collect training logs.</remarks>
         public void Report(string value) => a(value);
     }
 }
 
 public class MemoryTests
 {
+    /// <summary>Test: Extracts facts not questions.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Extracts_facts_not_questions()
     {
@@ -127,6 +139,8 @@ public class MemoryTests
         Assert.DoesNotContain(facts, f => f.Contains("voltage"));
     }
 
+    /// <summary>Test: Mem0 decisions.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Mem0_decisions()
     {
@@ -137,6 +151,8 @@ public class MemoryTests
         Assert.Equal(MemoryOperation.Add, MemoryManager.Decide("my rank is major", new RecalledMemory("1", "radar volts", MemoryKind.Fact, 0.1)).Operation);
     }
 
+    /// <summary>Test: Hashing embedder is deterministic and lexical.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Hashing_embedder_is_deterministic_and_lexical()
     {
@@ -147,6 +163,8 @@ public class MemoryTests
         Assert.True(near > far + 0.2, $"near {near} far {far}");
     }
 
+    /// <summary>Test: Chunker respects size.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Chunker_respects_size()
     {
@@ -159,6 +177,8 @@ public class MemoryTests
 
 public class ToolTests
 {
+    /// <summary>Test: Calculator evaluates expressions correctly.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Theory]
     [InlineData("2+3*4", 14)]
     [InlineData("(2+3)*4", 20)]
@@ -166,12 +186,16 @@ public class ToolTests
     [InlineData("-3 + 10 % 4", -1)]
     public void Calculator(string expr, double expected) => Assert.Equal(expected, CalculatorTool.Evaluate(expr), 6);
 
+    /// <summary>Test: Calculator rejects.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Theory]
     [InlineData("1/0")]
     [InlineData("2+")]
     [InlineData("abc")]
     public void Calculator_rejects(string expr) => Assert.ThrowsAny<Exception>(() => CalculatorTool.Evaluate(expr));
 
+    /// <summary>Test: Sql template safety.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Theory]
     [InlineData("SELECT * FROM t WHERE a = $a", true)]
     [InlineData("with x as (select 1) select * from x", true)]
@@ -181,6 +205,8 @@ public class ToolTests
     [InlineData("PRAGMA table_info(t)", false)]
     public void Sql_template_safety(string sql, bool ok) => Assert.Equal(ok, SqlTemplateTool.IsSafeSelect(sql));
 
+    /// <summary>Test: Skill router only routes allowed tools.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Skill_router_only_routes_allowed_tools()
     {
@@ -204,6 +230,8 @@ public class SoupTests
     private sealed class FakeRunner : IProcessRunner
     {
         public readonly List<string> Calls = new();
+        /// <summary>Fake process runner.</summary>
+        /// <remarks>How it works: Returns a canned result. Purpose: Trainer tests without external tools.</remarks>
         public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> args, string workingDir,
             IReadOnlyDictionary<string, string>? env, IProgress<string>? log, CancellationToken ct)
         {
@@ -215,6 +243,8 @@ public class SoupTests
         }
     }
 
+    /// <summary>Test: Config uses documented keys.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Config_uses_documented_keys()
     {
@@ -227,6 +257,8 @@ public class SoupTests
         Assert.Contains("format: dpo", yaml);
     }
 
+    /// <summary>Test: Runs train export and registers with ollama.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Runs_train_export_and_registers_with_ollama()
     {
@@ -243,6 +275,8 @@ public class SoupTests
             c => Assert.StartsWith("ollama create clms-maint-bot:latest -f", c));
     }
 
+    /// <summary>Test: Air gapped rejects hub ids.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Air_gapped_rejects_hub_ids()
     {
@@ -254,6 +288,8 @@ public class SoupTests
 
 public class EvaluationTests
 {
+    /// <summary>Test: Token f1 unit test computes correct harmonic mean.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Token_f1_unit_test_computes_correct_harmonic_mean()
     {
@@ -266,6 +302,8 @@ public class EvaluationTests
         Assert.Equal(0.6, f1, 4);
     }
 
+    /// <summary>Test: Exact and contains match.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void Exact_and_contains_match()
     {
@@ -277,6 +315,8 @@ public class EvaluationTests
 
 public class RetrievalRegressionTests
 {
+    /// <summary>Test: Hybrid retrieval suppresses weak cosine scores without keyword matches.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task Hybrid_retrieval_suppresses_weak_cosine_scores_without_keyword_matches()
     {
@@ -316,6 +356,8 @@ public class RetrievalRegressionTests
 
 public class CodeKnowledgeTests
 {
+    /// <summary>Test: CodeParser extracts csharp symbols and edges.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void CodeParser_extracts_csharp_symbols_and_edges()
     {
@@ -323,11 +365,15 @@ public class CodeKnowledgeTests
             namespace Demo;
             public class RadarController
             {
+                /// <summary>Fake warm-up.</summary>
+                /// <remarks>How it works: Does nothing. Purpose: Interface stub.</remarks>
                 public void WarmUp()
                 {
                     CheckPower();
                 }
 
+                /// <summary>Fake power check.</summary>
+                /// <remarks>How it works: Returns true. Purpose: Interface stub.</remarks>
                 public bool CheckPower() => true;
             }
             """;
@@ -338,6 +384,8 @@ public class CodeKnowledgeTests
         Assert.Contains(edges, e => e.FromSymbol == "RadarController" && e.ToSymbol == "CheckPower");
     }
 
+    /// <summary>Test: CodeParser extracts python and ts symbols.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void CodeParser_extracts_python_and_ts_symbols()
     {
@@ -364,6 +412,8 @@ public class CodeKnowledgeTests
         Assert.Contains(tsSymbols, s => s.Name == "sendTelemetry" && s.Kind == BlackchamberX.Domain.Knowledge.CodeSymbolKind.Function);
     }
 
+    /// <summary>Test: CodebaseMemoryService indexes and searches workspace.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task CodebaseMemoryService_indexes_and_searches_workspace()
     {
@@ -398,6 +448,8 @@ public class CodeKnowledgeTests
         Assert.Equal(2, outline.Count);
     }
 
+    /// <summary>Test: MoeRouter selects topk and normalizes weights.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void MoeRouter_selects_topk_and_normalizes_weights()
     {
@@ -418,6 +470,8 @@ public class CodeKnowledgeTests
         }
     }
 
+    /// <summary>Test: MoeLayer forward computes expected dimensions.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void MoeLayer_forward_computes_expected_dimensions()
     {
@@ -432,6 +486,8 @@ public class CodeKnowledgeTests
         Assert.Equal(c, y.Cols);
     }
 
+    /// <summary>Test: MemoryMappedExpertStore saves and loads offloaded experts.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void MemoryMappedExpertStore_saves_and_loads_offloaded_experts()
     {
@@ -471,6 +527,8 @@ public class CodeKnowledgeTests
         }
     }
 
+    /// <summary>Test: LoraAdapter modulates forward and roundtrips binary stream.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void LoraAdapter_modulates_forward_and_roundtrips_binary_stream()
     {
@@ -511,6 +569,8 @@ public class CodeKnowledgeTests
         Assert.Equal(adapter.Weights["head"].Rank, loadedAdapter.Weights["head"].Rank);
     }
 
+    /// <summary>Test: FileSystemArtifactStorage encrypts and decrypts stream.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task FileSystemArtifactStorage_encrypts_and_decrypts_stream()
     {
@@ -539,6 +599,8 @@ public class CodeKnowledgeTests
         Assert.False(await storage.ExistsAsync(path));
     }
 
+    /// <summary>Test: MemoryDistributedCacheService sets gets and expires.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public async Task MemoryDistributedCacheService_sets_gets_and_expires()
     {
@@ -556,6 +618,8 @@ public class CodeKnowledgeTests
         Assert.Null(afterRemove);
     }
 
+    /// <summary>Test: StudioDiagnostics metrics initialize cleanly.</summary>
+    /// <remarks>How it works: Sets up the inputs, runs the code under test and asserts the expected result. Purpose: Guards this behaviour against regressions.</remarks>
     [Fact]
     public void StudioDiagnostics_metrics_initialize_cleanly()
     {

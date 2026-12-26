@@ -28,6 +28,8 @@ public static class BcxNative
 
     private static IntPtr _handle;
 
+    /// <summary>Finds the bcxcore native library for P/Invoke.</summary>
+    /// <remarks>How it works: Tries BCX_NATIVE_DIR, the app folder, runtimes/{rid}/native and the repo's native/bcx_core/build, then the default search. Purpose: Works in development, published builds and Docker.</remarks>
     private static IntPtr Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
         if (name != Lib) return IntPtr.Zero;
@@ -37,6 +39,8 @@ public static class BcxNative
         return NativeLibrary.TryLoad(Lib, assembly, path, out var any) ? (_handle = any) : IntPtr.Zero;
     }
 
+    /// <summary>Lists the places the native library may be.</summary>
+    /// <remarks>How it works: Builds file paths for the current OS. Purpose: Used by the resolver and status page.</remarks>
     private static IEnumerable<string> Candidates()
     {
         var file = OperatingSystem.IsWindows() ? "bcxcore.dll" : OperatingSystem.IsMacOS() ? "libbcxcore.dylib" : "libbcxcore.so";
@@ -55,6 +59,8 @@ public static class BcxNative
         return dirs.Select(x => Path.Combine(x, file));
     }
 
+    /// <summary>Checks whether the native library loads.</summary>
+    /// <remarks>How it works: Calls bcx_version and catches load errors. Purpose: Lets the app run (with fallbacks) when the engine is missing.</remarks>
     private static (bool, string?, string?) Probe()
     {
         try
@@ -68,6 +74,8 @@ public static class BcxNative
         }
     }
 
+    /// <summary>Throws a clear error when the native engine is missing.</summary>
+    /// <remarks>How it works: Checks IsAvailable. Purpose: Features that need C++ fail with instructions instead of crashing.</remarks>
     public static void EnsureAvailable()
     {
         if (!IsAvailable)
@@ -75,6 +83,8 @@ public static class BcxNative
     }
 
     // ------------------------------------------------------------------ helpers
+    /// <summary>Encodes a string as NUL-terminated UTF-8.</summary>
+    /// <remarks>How it works: UTF-8 bytes plus a zero byte. Purpose: Passing strings to C.</remarks>
     internal static byte[] Utf8(string? s)
     {
         var bytes = Encoding.UTF8.GetBytes(s ?? string.Empty);
@@ -91,6 +101,8 @@ public static class BcxNative
         return Encoding.UTF8.GetString(buf, 0, Math.Min(need, buf.Length));
     }
 
+    /// <summary>Reads bytes from a 'returns needed length' native function.</summary>
+    /// <remarks>How it works: Calls once, grows the buffer if needed and calls again. Purpose: Safe buffer handling.</remarks>
     internal static byte[] ReadBytes(Func<byte[]?, int, int> fill, int initial = 64)
     {
         var buf = new byte[initial];
@@ -99,6 +111,8 @@ public static class BcxNative
         return buf.AsSpan(0, Math.Min(need, buf.Length)).ToArray();
     }
 
+    /// <summary>Reads an error message from a native error buffer.</summary>
+    /// <remarks>How it works: Decodes UTF-8 up to the first zero byte. Purpose: Readable native errors.</remarks>
     internal static string Error(byte[] err) { var n = Array.IndexOf(err, (byte)0); return Encoding.UTF8.GetString(err, 0, n < 0 ? err.Length : n); }
 
     // ------------------------------------------------------------------ imports

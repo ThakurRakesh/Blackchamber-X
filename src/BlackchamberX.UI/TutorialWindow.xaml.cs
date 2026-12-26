@@ -13,6 +13,8 @@ public partial class TutorialWindow : Window
 
     private int _currentIndex = 0;
 
+    /// <summary>Creates the tutorial window.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public TutorialWindow(string? initialTopic = null)
     {
         InitializeComponent();
@@ -24,6 +26,8 @@ public partial class TutorialWindow : Window
         LoadTopic(_currentIndex);
     }
 
+    /// <summary>Opens the clicked topic.</summary>
+    /// <remarks>How it works: Reads the topic key from the button. Purpose: Tutorial navigation.</remarks>
     private void TopicButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button btn && btn.Tag is string tag)
@@ -33,21 +37,29 @@ public partial class TutorialWindow : Window
         }
     }
 
+    /// <summary>Shows the previous topic.</summary>
+    /// <remarks>How it works: LoadTopic(index - 1). Purpose: Tutorial navigation.</remarks>
     private void BtnPrevTopic_Click(object sender, RoutedEventArgs e)
     {
         if (_currentIndex > 0) LoadTopic(_currentIndex - 1);
     }
 
+    /// <summary>Shows the next topic.</summary>
+    /// <remarks>How it works: LoadTopic(index + 1). Purpose: Tutorial navigation.</remarks>
     private void BtnNextTopic_Click(object sender, RoutedEventArgs e)
     {
         if (_currentIndex < TopicKeys.Length - 1) LoadTopic(_currentIndex + 1);
     }
 
+    /// <summary>Closes the tutorial.</summary>
+    /// <remarks>How it works: Close(). Purpose: Close button.</remarks>
     private void BtnClose_Click(object sender, RoutedEventArgs e)
     {
         Close();
     }
 
+    /// <summary>Shows one tutorial topic.</summary>
+    /// <remarks>How it works: Fills the title and steps for the topic. Purpose: Built-in help.</remarks>
     public void LoadTopic(int index)
     {
         _currentIndex = Math.Clamp(index, 0, TopicKeys.Length - 1);

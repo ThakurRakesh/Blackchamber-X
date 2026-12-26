@@ -62,6 +62,8 @@ public sealed class StudioClient : IDisposable
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
 
+    /// <summary>Creates the studio client.</summary>
+    /// <remarks>How it works: Stores its dependencies (baseAddress, timeout). Purpose: Created by dependency injection or by its owner.</remarks>
     public StudioClient(Uri baseAddress, TimeSpan? timeout = null)
     {
         _http = new HttpClient { BaseAddress = baseAddress, Timeout = timeout ?? TimeSpan.FromMinutes(10) };
@@ -77,6 +79,8 @@ public sealed class StudioClient : IDisposable
     public bool IsSignedIn => Account is not null;
 
     // ------------------------------------------------------------------ session
+    /// <summary>Signs in and keeps the session token in memory.</summary>
+    /// <remarks>How it works: Posts credentials to /studio/auth/login and sets the bearer header. Purpose: Starts a desktop session.</remarks>
     public async Task<AccountInfo> SignInAsync(string email, string password, CancellationToken ct = default)
     {
         var r = await SendAsync<LoginResult>(HttpMethod.Post, "/studio/auth/login", new { email, password }, ct, anonymous: true);
@@ -84,6 +88,8 @@ public sealed class StudioClient : IDisposable
         return Account = r.Account;
     }
 
+    /// <summary>Signs out and forgets the token.</summary>
+    /// <remarks>How it works: Calls /studio/auth/logout and clears the header and account. Purpose: Ends a desktop session.</remarks>
     public async Task SignOutAsync(CancellationToken ct = default)
     {
         try { if (IsSignedIn) await SendAsync(HttpMethod.Post, "/studio/auth/logout", null, ct); }
@@ -96,36 +102,58 @@ public sealed class StudioClient : IDisposable
 
     private sealed record LoginResult(string Token, DateTime Expires, AccountInfo Account);
 
+    /// <summary>Reads product information.</summary>
+    /// <remarks>How it works: GET /studio/about without authentication. Purpose: Shown on the sign-in window.</remarks>
     public Task<AboutInfo> AboutAsync(CancellationToken ct = default) => SendAsync<AboutInfo>(HttpMethod.Get, "/studio/about", null, ct, anonymous: true);
+    /// <summary>Reads runtime health.</summary>
+    /// <remarks>How it works: GET /studio/health without authentication. Purpose: Dashboard status.</remarks>
     public Task<HealthInfo> HealthAsync(CancellationToken ct = default) => SendAsync<HealthInfo>(HttpMethod.Get, "/studio/health", null, ct, anonymous: true);
 
     // ------------------------------------------------------------------ agents + chat
+    /// <summary>Lists agents the user may use.</summary>
+    /// <remarks>How it works: GET /studio/agents. Purpose: Agent pickers.</remarks>
     public Task<List<AgentInfo>> AgentsAsync(CancellationToken ct = default) => SendAsync<List<AgentInfo>>(HttpMethod.Get, "/studio/agents", null, ct);
 
+    /// <summary>Reads one agent with its settings.</summary>
+    /// <remarks>How it works: GET /studio/agents/{id}. Purpose: Agent details screen.</remarks>
     public Task<AgentDetail> AgentAsync(string idOrSlug, CancellationToken ct = default)
         => SendAsync<AgentDetail>(HttpMethod.Get, $"/studio/agents/{Uri.EscapeDataString(idOrSlug)}", null, ct);
 
+    /// <summary>Searches the code graph.</summary>
+    /// <remarks>How it works: GET /studio/code/symbols?q=. Purpose: Code Graph screen.</remarks>
     public Task<List<CodeSymbolInfo>> CodeSymbolsAsync(string query, CancellationToken ct = default)
         => SendAsync<List<CodeSymbolInfo>>(HttpMethod.Get, $"/studio/code/symbols?q={Uri.EscapeDataString(query)}", null, ct);
 
+    /// <summary>Sends a chat turn to an agent.</summary>
+    /// <remarks>How it works: POST /studio/chat with the conversation. Purpose: Agent Chat screen.</remarks>
     public Task<ChatReply> ChatAsync(string agent, IReadOnlyList<ChatMessage> messages, string? sessionId = null, CancellationToken ct = default)
         => SendAsync<ChatReply>(HttpMethod.Post, "/studio/chat", new { agent, messages, sessionId }, ct);
 
     // ------------------------------------------------------------------ knowledge
+    /// <summary>Lists knowledge collections.</summary>
+    /// <remarks>How it works: GET /studio/collections. Purpose: Knowledge screen.</remarks>
     public Task<List<CollectionInfo>> CollectionsAsync(CancellationToken ct = default) => SendAsync<List<CollectionInfo>>(HttpMethod.Get, "/studio/collections", null, ct);
 
+    /// <summary>Creates a knowledge collection.</summary>
+    /// <remarks>How it works: POST /studio/collections. Purpose: Knowledge screen.</remarks>
     public Task<CollectionInfo> CreateCollectionAsync(string name, string classification = "Unclassified", CancellationToken ct = default)
         => SendAsync<CollectionInfo>(HttpMethod.Post, "/studio/collections", new { name, classification }, ct);
 
+    /// <summary>Lists documents in a collection.</summary>
+    /// <remarks>How it works: GET /studio/collections/{id}/documents. Purpose: Knowledge screen.</remarks>
     public Task<List<DocumentInfo>> DocumentsAsync(string collectionId, CancellationToken ct = default)
         => SendAsync<List<DocumentInfo>>(HttpMethod.Get, $"/studio/collections/{Uri.EscapeDataString(collectionId)}/documents", null, ct);
 
+    /// <summary>Uploads a document to a collection.</summary>
+    /// <remarks>How it works: Multipart POST of the file. Purpose: Knowledge ingestion.</remarks>
     public async Task<DocumentInfo> UploadDocumentAsync(string collectionId, string filePath, CancellationToken ct = default)
     {
         using var form = FileForm(filePath);
         return await SendAsync<DocumentInfo>(HttpMethod.Post, $"/studio/collections/{Uri.EscapeDataString(collectionId)}/upload", form, ct);
     }
 
+    /// <summary>Uploads audio to be transcribed into a collection.</summary>
+    /// <remarks>How it works: Multipart POST to the audio endpoint. Purpose: Audio knowledge ingestion.</remarks>
     public async Task<AudioIngestResult> IngestAudioAsync(string collectionId, string filePath, CancellationToken ct = default)
     {
         using var form = FileForm(filePath);
@@ -133,26 +161,56 @@ public sealed class StudioClient : IDisposable
     }
 
     // ------------------------------------------------------------------ models + training
+    /// <summary>Lists registered models.</summary>
+    /// <remarks>How it works: GET /studio/models. Purpose: Models screen.</remarks>
     public Task<List<ModelInfo>> ModelsAsync(CancellationToken ct = default) => SendAsync<List<ModelInfo>>(HttpMethod.Get, "/studio/models", null, ct);
+    /// <summary>Lists training jobs.</summary>
+    /// <remarks>How it works: GET /studio/training. Purpose: Models screen job list.</remarks>
     public Task<List<TrainingJobInfo>> TrainingJobsAsync(CancellationToken ct = default) => SendAsync<List<TrainingJobInfo>>(HttpMethod.Get, "/studio/training", null, ct);
+    /// <summary>Lists installed media models.</summary>
+    /// <remarks>How it works: GET /studio/media-models. Purpose: Models screen media panel.</remarks>
     public Task<MediaModelsInfo> MediaModelsAsync(CancellationToken ct = default) => SendAsync<MediaModelsInfo>(HttpMethod.Get, "/studio/media-models", null, ct);
 
     // ------------------------------------------------------------------ inbox + audit
+    /// <summary>Lists inbox chat sessions.</summary>
+    /// <remarks>How it works: GET /studio/inbox/sessions. Purpose: Inbox screen.</remarks>
     public Task<List<InboxSessionInfo>> InboxSessionsAsync(CancellationToken ct = default) => SendAsync<List<InboxSessionInfo>>(HttpMethod.Get, "/studio/inbox/sessions", null, ct);
+    /// <summary>Reads the newest audit events.</summary>
+    /// <remarks>How it works: GET /studio/audit?take=N (admins). Purpose: Audit screen.</remarks>
     public Task<List<AuditEntry>> AuditAsync(int take = 200, CancellationToken ct = default) => SendAsync<List<AuditEntry>>(HttpMethod.Get, $"/studio/audit?take={take}", null, ct);
+    /// <summary>Verifies the audit hash chain.</summary>
+    /// <remarks>How it works: GET /studio/audit/verify. Purpose: Shows whether the log was tampered with.</remarks>
     public Task<AuditCheck> VerifyAuditAsync(CancellationToken ct = default) => SendAsync<AuditCheck>(HttpMethod.Get, "/studio/audit/verify", null, ct);
 
     // ------------------------------------------------------------------ local models (C++ engine)
+    /// <summary>Reads the C++ engine status.</summary>
+    /// <remarks>How it works: GET /studio/native/status. Purpose: Local models screen header.</remarks>
     public Task<NativeStatus> NativeStatusAsync(CancellationToken ct = default) => SendAsync<NativeStatus>(HttpMethod.Get, "/studio/native/status", null, ct);
+    /// <summary>Lists local GGUF models.</summary>
+    /// <remarks>How it works: GET /studio/local-models. Purpose: Local models and playground pickers.</remarks>
     public Task<List<LocalModelInfo>> LocalModelsAsync(CancellationToken ct = default) => SendAsync<List<LocalModelInfo>>(HttpMethod.Get, "/studio/local-models", null, ct);
+    /// <summary>Lists model download jobs.</summary>
+    /// <remarks>How it works: GET /studio/local-models/jobs. Purpose: Pull progress.</remarks>
     public Task<List<PullJobInfo>> PullJobsAsync(CancellationToken ct = default) => SendAsync<List<PullJobInfo>>(HttpMethod.Get, "/studio/local-models/jobs", null, ct);
+    /// <summary>Starts downloading a model in the background.</summary>
+    /// <remarks>How it works: POST /studio/local-models/pull with the source and optional name. Purpose: Pull from Hugging Face or a .gguf link.</remarks>
     public Task StartPullAsync(string source, string? name = null, CancellationToken ct = default) => SendAsync(HttpMethod.Post, "/studio/local-models/pull", new { source, name }, ct);
+    /// <summary>Loads a local model into memory.</summary>
+    /// <remarks>How it works: POST /studio/local-models/{name}/load with context, threads and keep-alive. Purpose: Warm a model before chatting.</remarks>
     public Task<RunningModelInfo> LoadModelAsync(string name, int? context = null, int? threads = null, double? keepAliveMinutes = null, CancellationToken ct = default)
         => SendAsync<RunningModelInfo>(HttpMethod.Post, $"/studio/local-models/{Uri.EscapeDataString(name)}/load", new { context, threads, keepAliveMinutes }, ct);
+    /// <summary>Unloads a local model.</summary>
+    /// <remarks>How it works: POST /studio/local-models/{name}/unload. Purpose: Free memory.</remarks>
     public Task UnloadModelAsync(string name, CancellationToken ct = default) => SendAsync(HttpMethod.Post, $"/studio/local-models/{Uri.EscapeDataString(name)}/unload", new { }, ct);
+    /// <summary>Deletes a local model.</summary>
+    /// <remarks>How it works: DELETE /studio/local-models/{name}. Purpose: Remove a model and, if unused, its blob.</remarks>
     public Task DeleteLocalModelAsync(string name, CancellationToken ct = default) => SendAsync(HttpMethod.Delete, $"/studio/local-models/{Uri.EscapeDataString(name)}", null, ct);
+    /// <summary>Quantizes a local model with the C++ quantizer.</summary>
+    /// <remarks>How it works: POST /studio/local-models/{name}/quantize. Purpose: Make a smaller Q8_0, Q4_0 or F16 copy.</remarks>
     public Task QuantizeAsync(string name, string target, string? to = null, CancellationToken ct = default)
         => SendAsync(HttpMethod.Post, $"/studio/local-models/{Uri.EscapeDataString(name)}/quantize", new { target, to }, ct);
+    /// <summary>Installs the tiny demo model.</summary>
+    /// <remarks>How it works: POST /studio/local-models/demo. Purpose: Try the playground with no download.</remarks>
     public Task InstallDemoModelAsync(CancellationToken ct = default) => SendAsync(HttpMethod.Post, "/studio/local-models/demo", new { }, ct);
 
     /// <summary>Streams a .gguf file to the server, where it is checked and encrypted at rest.</summary>
@@ -179,29 +237,57 @@ public sealed class StudioClient : IDisposable
     }
 
     // ------------------------------------------------------------------ token saver, search, browser agent
+    /// <summary>Compresses context for a question (token saver).</summary>
+    /// <remarks>How it works: POST /studio/tokens/compress. Purpose: Token saver screen.</remarks>
     public Task<CompressionInfo> CompressAsync(string? query, string context, int budget, CancellationToken ct = default)
         => SendAsync<CompressionInfo>(HttpMethod.Post, "/studio/tokens/compress", new { query, context, budget }, ct);
+    /// <summary>Searches documents with highlighted snippets.</summary>
+    /// <remarks>How it works: POST /studio/search/readable. Purpose: Token saver screen search.</remarks>
     public Task<List<SearchHit>> SearchAsync(string query, IReadOnlyList<SearchDoc> documents, int k = 10, CancellationToken ct = default)
         => SendAsync<List<SearchHit>>(HttpMethod.Post, "/studio/search/readable", new { query, documents, k }, ct);
+    /// <summary>Runs a browser-agent test suite.</summary>
+    /// <remarks>How it works: POST /studio/browser/run with the suite text and optional fallback model. Purpose: Browser agent screen.</remarks>
     public Task<BrowserRunInfo> BrowserRunAsync(string suite, string? model = null, CancellationToken ct = default)
         => SendAsync<BrowserRunInfo>(HttpMethod.Post, "/studio/browser/run", new { suite, model }, ct);
 
     // ------------------------------------------------------------------ security lab
+    /// <summary>Lists security-lab lessons.</summary>
+    /// <remarks>How it works: GET /studio/lab/lessons. Purpose: Security lab screen.</remarks>
     public Task<List<LabLessonInfo>> LabLessonsAsync(CancellationToken ct = default) => SendAsync<List<LabLessonInfo>>(HttpMethod.Get, "/studio/lab/lessons", null, ct);
+    /// <summary>Runs a scored security suite.</summary>
+    /// <remarks>How it works: POST /studio/lab/run with target kind, target and categories. Purpose: Security lab screen.</remarks>
     public Task<LabRunInfo> LabRunAsync(string targetKind, string target, IReadOnlyList<string>? categories = null, CancellationToken ct = default)
         => SendAsync<LabRunInfo>(HttpMethod.Post, "/studio/lab/run", new { targetKind, target, categories }, ct);
+    /// <summary>Tries one attack prompt against a target.</summary>
+    /// <remarks>How it works: POST /studio/lab/practice. Purpose: Practice mode.</remarks>
     public Task<LabCaseInfo> LabPracticeAsync(string targetKind, string target, string category, string prompt, CancellationToken ct = default)
         => SendAsync<LabCaseInfo>(HttpMethod.Post, "/studio/lab/practice", new { targetKind, target, category, prompt }, ct);
+    /// <summary>Lists earlier security runs.</summary>
+    /// <remarks>How it works: GET /studio/lab/runs. Purpose: Lab history.</remarks>
     public Task<List<LabRunInfo>> LabRunsAsync(CancellationToken ct = default) => SendAsync<List<LabRunInfo>>(HttpMethod.Get, "/studio/lab/runs", null, ct);
+    /// <summary>Downloads a security report as .bcx.</summary>
+    /// <remarks>How it works: POST /studio/lab/runs/{id}/export with a password. Purpose: Password-protected reports.</remarks>
     public Task<byte[]> LabExportAsync(string id, string password, CancellationToken ct = default) => BytesAsync(HttpMethod.Post, $"/studio/lab/runs/{id}/export", new { password }, ct);
 
     // ------------------------------------------------------------------ encryption
+    /// <summary>Reads encryption settings and key status.</summary>
+    /// <remarks>How it works: GET /studio/crypto/settings (admins). Purpose: Encryption screen.</remarks>
     public Task<CryptoOverview> CryptoSettingsAsync(CancellationToken ct = default) => SendAsync<CryptoOverview>(HttpMethod.Get, "/studio/crypto/settings", null, ct);
+    /// <summary>Saves encryption settings.</summary>
+    /// <remarks>How it works: PUT /studio/crypto/settings. Purpose: Encryption screen.</remarks>
     public Task SaveCryptoSettingsAsync(CryptoSettingsInfo s, CancellationToken ct = default) => SendAsync(HttpMethod.Put, "/studio/crypto/settings", s, ct);
+    /// <summary>Password-protects a file.</summary>
+    /// <remarks>How it works: Uploads it to /studio/files/protect and returns the .bcx bytes. Purpose: Encryption screen.</remarks>
     public Task<byte[]> ProtectFileAsync(string filePath, string password, CancellationToken ct = default) => FileWithPasswordAsync("/studio/files/protect", filePath, password, ct);
+    /// <summary>Opens a .bcx file.</summary>
+    /// <remarks>How it works: Uploads it to /studio/files/unprotect and returns the original bytes. Purpose: Encryption screen.</remarks>
     public Task<byte[]> UnprotectFileAsync(string filePath, string password, CancellationToken ct = default) => FileWithPasswordAsync("/studio/files/unprotect", filePath, password, ct);
+    /// <summary>Exports the audit log as .bcx.</summary>
+    /// <remarks>How it works: POST /studio/audit/export with a password. Purpose: Encryption screen.</remarks>
     public Task<byte[]> ExportAuditAsync(string password, CancellationToken ct = default) => BytesAsync(HttpMethod.Post, "/studio/audit/export", new { password }, ct);
 
+    /// <summary>Uploads a file with a password and returns the response bytes.</summary>
+    /// <remarks>How it works: Builds a multipart form with 'file' and 'password'. Purpose: Shared by protect and unprotect.</remarks>
     private async Task<byte[]> FileWithPasswordAsync(string path, string filePath, string password, CancellationToken ct)
     {
         var form = FileForm(filePath);
@@ -210,12 +296,16 @@ public sealed class StudioClient : IDisposable
         return await resp.Content.ReadAsByteArrayAsync(ct);
     }
 
+    /// <summary>Sends a request and returns the raw response bytes.</summary>
+    /// <remarks>How it works: Uses SendRawAsync and reads the body as bytes. Purpose: File downloads.</remarks>
     private async Task<byte[]> BytesAsync(HttpMethod method, string path, object? body, CancellationToken ct)
     {
         using var resp = await SendRawAsync(method, path, body, ct, false);
         return await resp.Content.ReadAsByteArrayAsync(ct);
     }
 
+    /// <summary>Sends a request and reads a Server-Sent Events stream.</summary>
+    /// <remarks>How it works: Posts with Accept text/event-stream and calls onEvent for each 'data:' line. Purpose: Streaming playground replies.</remarks>
     private async Task StreamAsync(string path, object body, Action<JsonElement> onEvent, CancellationToken ct)
     {
         if (!IsSignedIn) throw new StudioApiException(HttpStatusCode.Unauthorized, "sign in first");
@@ -233,6 +323,8 @@ public sealed class StudioClient : IDisposable
     }
 
     // ------------------------------------------------------------------ plumbing
+    /// <summary>Builds a multipart form for one file.</summary>
+    /// <remarks>How it works: Adds the file stream with a guessed content type. Purpose: Uploads.</remarks>
     private static MultipartFormDataContent FileForm(string path)
     {
         var form = new MultipartFormDataContent();
@@ -242,6 +334,8 @@ public sealed class StudioClient : IDisposable
         return form;
     }
 
+    /// <summary>Guesses a MIME type from a file extension.</summary>
+    /// <remarks>How it works: Maps common audio, document and text extensions. Purpose: Correct upload headers.</remarks>
     public static string GuessContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".wav" => "audio/wav", ".mp3" => "audio/mpeg", ".m4a" => "audio/mp4", ".ogg" => "audio/ogg",
@@ -251,17 +345,23 @@ public sealed class StudioClient : IDisposable
         _ => "application/octet-stream"
     };
 
+    /// <summary>Sends a request and reads JSON.</summary>
+    /// <remarks>How it works: Uses SendRawAsync then deserialises the body. Purpose: Typed API calls.</remarks>
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct, bool anonymous = false)
     {
         using var resp = await SendRawAsync(method, path, body, ct, anonymous);
         return await resp.Content.ReadFromJsonAsync<T>(Json, ct) ?? throw new StudioApiException(resp.StatusCode, "the server returned an empty response");
     }
 
+    /// <summary>Sends a request and ignores the body.</summary>
+    /// <remarks>How it works: Uses SendRawAsync. Purpose: Calls with no useful response.</remarks>
     private async Task SendAsync(HttpMethod method, string path, object? body, CancellationToken ct)
     {
         using var _ = await SendRawAsync(method, path, body, ct, false);
     }
 
+    /// <summary>Sends a request and turns failures into StudioApiException.</summary>
+    /// <remarks>How it works: Adds JSON content, maps network errors and timeouts, reads the server's error text and signs out on 401. Purpose: One place for error handling.</remarks>
     private async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, object? body, CancellationToken ct, bool anonymous)
     {
         if (!anonymous && !IsSignedIn) throw new StudioApiException(HttpStatusCode.Unauthorized, "sign in first");
@@ -285,6 +385,8 @@ public sealed class StudioClient : IDisposable
         }
     }
 
+    /// <summary>Releases the HTTP client.</summary>
+    /// <remarks>How it works: Disposes it when this client created it. Purpose: Clean shutdown.</remarks>
     public void Dispose()
     {
         if (_ownsHttp) _http.Dispose();

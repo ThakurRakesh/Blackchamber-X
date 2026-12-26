@@ -5,7 +5,11 @@ namespace BlackchamberX.Domain.Agents;
 /// <summary>Result of a scope check. Deny-by-default.</summary>
 public readonly record struct ScopeDecision(bool Allowed, string Reason)
 {
+    /// <summary>Creates an allow decision.</summary>
+    /// <remarks>How it works: Returns allowed=true. Purpose: Policy results.</remarks>
     public static ScopeDecision Allow() => new(true, "allowed");
+    /// <summary>Creates a deny decision.</summary>
+    /// <remarks>How it works: Returns allowed=false with the reason. Purpose: Policy results.</remarks>
     public static ScopeDecision Deny(string reason) => new(false, reason);
 }
 
@@ -20,6 +24,8 @@ public readonly record struct ScopeDecision(bool Allowed, string Reason)
 /// </summary>
 public static class AgentScopePolicy
 {
+    /// <summary>Checks whether an agent may use a tool.</summary>
+    /// <remarks>How it works: Looks the tool up in the agent version's allow-list. Purpose: Keeps agents inside their tool scope.</remarks>
     public static ScopeDecision CanUseTool(AgentVersion agent, string requestedTool)
     {
         if (string.IsNullOrWhiteSpace(requestedTool))
@@ -30,11 +36,15 @@ public static class AgentScopePolicy
             : ScopeDecision.Deny($"tool '{requestedTool}' is not in the agent's allow-list");
     }
 
+    /// <summary>Checks whether an agent may read a collection.</summary>
+    /// <remarks>How it works: Looks the collection up in the agent's knowledge list. Purpose: Keeps agents inside their data scope.</remarks>
     public static ScopeDecision CanUseKnowledge(AgentVersion agent, string collectionId)
         => agent.KnowledgeCollectionIds.Contains(collectionId)
             ? ScopeDecision.Allow()
             : ScopeDecision.Deny($"knowledge collection '{collectionId}' is out of scope");
 
+    /// <summary>Checks whether an agent may query a database connection.</summary>
+    /// <remarks>How it works: Looks the connection up in the agent's allow-list. Purpose: Keeps agents inside their data scope.</remarks>
     public static ScopeDecision CanQueryDatabase(AgentVersion agent, string connectionId)
         => agent.AllowedDatabaseConnectionIds.Contains(connectionId)
             ? ScopeDecision.Allow()

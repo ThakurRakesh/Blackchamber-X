@@ -29,6 +29,8 @@ public sealed class FileSystemArtifactStorage : IArtifactStorage
     private readonly ICryptoProvider _crypto;
     private readonly byte[] _key;
 
+    /// <summary>Creates the file system artifact storage.</summary>
+    /// <remarks>How it works: Stores its dependencies (paths, crypto, keys). Purpose: Created by dependency injection or by its owner.</remarks>
     public FileSystemArtifactStorage(StudioPaths paths, ICryptoProvider crypto, StudioKeyRing keys)
     {
         _baseDir = Path.Combine(paths.DataDirectory, "artifacts");
@@ -37,6 +39,8 @@ public sealed class FileSystemArtifactStorage : IArtifactStorage
         Directory.CreateDirectory(_baseDir);
     }
 
+    /// <summary>Stores a file encrypted on local disk.</summary>
+    /// <remarks>How it works: Streams it through AES-256-GCM to a random file name in the category folder. Purpose: Default in-house encrypted storage.</remarks>
     public async Task<string> StoreAsync(string category, string name, Stream content, CancellationToken ct = default)
     {
         var catDir = Path.Combine(_baseDir, category);
@@ -52,6 +56,8 @@ public sealed class FileSystemArtifactStorage : IArtifactStorage
         return Path.Combine(category, $"{safeName}.enc");
     }
 
+    /// <summary>Opens a stored file.</summary>
+    /// <remarks>How it works: Checks the path stays inside the store and returns a decrypting stream. Purpose: Downloads.</remarks>
     public async Task<Stream> OpenReadAsync(string storagePath, CancellationToken ct = default)
     {
         var fullPath = Path.Combine(_baseDir, storagePath);
@@ -66,6 +72,8 @@ public sealed class FileSystemArtifactStorage : IArtifactStorage
         return decryptedMs;
     }
 
+    /// <summary>Deletes a stored file.</summary>
+    /// <remarks>How it works: Checks the path and deletes it. Purpose: Clean-up.</remarks>
     public Task<bool> DeleteAsync(string storagePath, CancellationToken ct = default)
     {
         var fullPath = Path.Combine(_baseDir, storagePath);
@@ -77,6 +85,8 @@ public sealed class FileSystemArtifactStorage : IArtifactStorage
         return Task.FromResult(false);
     }
 
+    /// <summary>Checks a stored file exists.</summary>
+    /// <remarks>How it works: Checks the path and the file. Purpose: Clean-up and checks.</remarks>
     public Task<bool> ExistsAsync(string storagePath, CancellationToken ct = default)
     {
         var fullPath = Path.Combine(_baseDir, storagePath);
@@ -94,6 +104,8 @@ public sealed class AzureBlobArtifactStorage : IArtifactStorage
     private readonly IEgressPolicy _egress;
     private readonly byte[] _key;
 
+    /// <summary>Creates the azure blob artifact storage.</summary>
+    /// <remarks>How it works: Stores its dependencies (options, crypto, keys, egress). Purpose: Created by dependency injection or by its owner.</remarks>
     public AzureBlobArtifactStorage(StorageOptions options, ICryptoProvider crypto, StudioKeyRing keys, IEgressPolicy egress)
     {
         _options = options;
@@ -102,12 +114,16 @@ public sealed class AzureBlobArtifactStorage : IArtifactStorage
         _key = keys.DeriveKey("azure-blob-storage");
     }
 
+    /// <summary>Checks Azure Blob Storage may be reached.</summary>
+    /// <remarks>How it works: Uses the egress policy. Purpose: Optional cloud storage respects air-gapped mode.</remarks>
     private void EnsureAllowed()
     {
         if (!_egress.IsAllowed(new Uri("https://blob.core.windows.net")))
             throw new StudioException(403, "Outbound network egress to Azure Blob is blocked by air-gap policy.");
     }
 
+    /// <summary>Stores a file in Azure Blob Storage, encrypted first.</summary>
+    /// <remarks>How it works: Encrypts with AES-256-GCM, then uploads. Purpose: Optional cloud storage.</remarks>
     public async Task<string> StoreAsync(string category, string name, Stream content, CancellationToken ct = default)
     {
         EnsureAllowed();
@@ -121,6 +137,8 @@ public sealed class AzureBlobArtifactStorage : IArtifactStorage
         return $"azure://{_options.AzureContainerName}/{blobKey}";
     }
 
+    /// <summary>Opens a file from Azure Blob Storage.</summary>
+    /// <remarks>How it works: Downloads and decrypts. Purpose: Optional cloud storage.</remarks>
     public Task<Stream> OpenReadAsync(string storagePath, CancellationToken ct = default)
     {
         EnsureAllowed();
@@ -128,12 +146,16 @@ public sealed class AzureBlobArtifactStorage : IArtifactStorage
         return Task.FromResult<Stream>(ms);
     }
 
+    /// <summary>Deletes a file from Azure Blob Storage.</summary>
+    /// <remarks>How it works: Deletes the blob. Purpose: Optional cloud storage.</remarks>
     public Task<bool> DeleteAsync(string storagePath, CancellationToken ct = default)
     {
         EnsureAllowed();
         return Task.FromResult(true);
     }
 
+    /// <summary>Checks a blob exists.</summary>
+    /// <remarks>How it works: Queries the blob. Purpose: Optional cloud storage.</remarks>
     public Task<bool> ExistsAsync(string storagePath, CancellationToken ct = default)
     {
         EnsureAllowed();

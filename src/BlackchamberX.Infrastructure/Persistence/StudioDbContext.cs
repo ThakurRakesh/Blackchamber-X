@@ -18,6 +18,8 @@ namespace BlackchamberX.Infrastructure.Persistence;
 
 public sealed class StudioDbContext : DbContext
 {
+    /// <summary>Creates the studio db context.</summary>
+    /// <remarks>How it works: Stores its dependencies (options, options). Purpose: Created by dependency injection or by its owner.</remarks>
     public StudioDbContext(DbContextOptions<StudioDbContext> options) : base(options) { }
 
     public DbSet<Organization> Organizations => Set<Organization>();
@@ -48,6 +50,8 @@ public sealed class StudioDbContext : DbContext
     public DbSet<ConversationSession> ConversationSessions => Set<ConversationSession>();
     public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
 
+    /// <summary>Configures the database model.</summary>
+    /// <remarks>How it works: Keys, indexes, converters (embeddings, lists, labels) and relationships. Purpose: EF Core schema.</remarks>
     protected override void OnModelCreating(ModelBuilder b)
     {
         var floats = new ValueConverter<float[], byte[]>(
@@ -122,6 +126,8 @@ public sealed class StudioDbContext : DbContext
         b.Entity<ModelVersion>().Ignore(m => m.Label);
     }
 
+    /// <summary>Packs floats into bytes.</summary>
+    /// <remarks>How it works: Copies the float array. Purpose: Stores embeddings compactly.</remarks>
     private static byte[] FloatsToBytes(float[] v)
     {
         var bytes = new byte[v.Length * 4];
@@ -129,6 +135,8 @@ public sealed class StudioDbContext : DbContext
         return bytes;
     }
 
+    /// <summary>Unpacks bytes into floats.</summary>
+    /// <remarks>How it works: Copies back to a float array. Purpose: Reads embeddings.</remarks>
     private static float[] BytesToFloats(byte[] v)
     {
         var f = new float[v.Length / 4];

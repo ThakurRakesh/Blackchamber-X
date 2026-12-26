@@ -45,6 +45,8 @@ public sealed class AgentAdminService
     private readonly IAuditSink _audit;
     private readonly IEnumerable<BlackchamberX.Application.Skills.ITool> _tools;
 
+    /// <summary>Creates the agent admin service.</summary>
+    /// <remarks>How it works: Stores its dependencies (db, audit, tools). Purpose: Created by dependency injection or by its owner.</remarks>
     public AgentAdminService(StudioDbContext db, IAuditSink audit, IEnumerable<BlackchamberX.Application.Skills.ITool> tools)
     {
         _db = db;
@@ -52,6 +54,8 @@ public sealed class AgentAdminService
         _tools = tools;
     }
 
+    /// <summary>Creates an agent and its first version.</summary>
+    /// <remarks>How it works: Checks the author's rights and builds the version with scope, tools and knowledge. Purpose: Agent builder.</remarks>
     public async Task<ResolvedAgent> CreateAsync(StudioPrincipal caller, AgentSpec spec, CancellationToken ct = default)
     {
         if (!caller.Account.CanAuthorAgents) throw StudioException.Forbidden("this account cannot author agents");
@@ -90,6 +94,8 @@ public sealed class AgentAdminService
         return new ResolvedAgent(agent, version, await _db.ModelVersions.FirstAsync(m => m.Id == version.ModelVersionId, ct));
     }
 
+    /// <summary>Publishes or unpublishes an agent.</summary>
+    /// <remarks>How it works: Owned by the caller's organisation; audited. Purpose: Release control.</remarks>
     public async Task PublishAsync(StudioPrincipal caller, string agentId, bool publish, CancellationToken ct = default)
     {
         var agent = await GetOwnedAsync(caller, agentId, ct);
@@ -101,6 +107,8 @@ public sealed class AgentAdminService
         await _audit.WriteAsync("Agent", publish ? "Publish" : "Unpublish", "Success", agent.Slug, caller.AccountId, agent.Id, caller.OrganizationId, ct);
     }
 
+    /// <summary>Enables or disables an agent.</summary>
+    /// <remarks>How it works: Owned by the caller's organisation; audited. Purpose: Kill switch.</remarks>
     public async Task SetDisabledAsync(StudioPrincipal caller, string agentId, bool disabled, CancellationToken ct = default)
     {
         var agent = await GetOwnedAsync(caller, agentId, ct);
@@ -148,6 +156,8 @@ public sealed class AgentAdminService
         return result;
     }
 
+    /// <summary>Loads an agent owned by the caller's organisation.</summary>
+    /// <remarks>How it works: 404 when not found. Purpose: Tenant isolation.</remarks>
     private async Task<Agent> GetOwnedAsync(StudioPrincipal caller, string agentId, CancellationToken ct)
     {
         var agent = await _db.Agents.FirstOrDefaultAsync(a => a.Id == agentId && a.OrganizationId == caller.OrganizationId, ct)
@@ -156,6 +166,8 @@ public sealed class AgentAdminService
         return agent;
     }
 
+    /// <summary>Builds a new agent version from a spec.</summary>
+    /// <remarks>How it works: Checks the model and collections are allowed and copies scope settings. Purpose: Versioned agents.</remarks>
     private async Task<AgentVersion> BuildVersionAsync(StudioPrincipal caller, Agent agent, AgentSpec spec, int versionNo, CancellationToken ct)
     {
         var model = await _db.ModelVersions.AsNoTracking()

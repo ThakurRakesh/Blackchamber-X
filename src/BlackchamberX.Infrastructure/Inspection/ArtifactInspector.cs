@@ -33,6 +33,8 @@ public static class ArtifactInspector
     private const int MaxGgufString = 1 << 20;
     private const long MaxGgufArray = 1 << 24;
 
+    /// <summary>Inspects a model or binary file before it is trusted.</summary>
+    /// <remarks>How it works: Detects the format, reads metadata and records risky findings (pickles, executables, high entropy). Purpose: Stops unsafe model files at import.</remarks>
     public static ArtifactReport Inspect(string path)
     {
         var info = new FileInfo(path);
@@ -74,6 +76,8 @@ public static class ArtifactInspector
         return new ArtifactReport(info.Name, info.Length, sha, kind, Math.Round(entropy, 3), meta, findings);
     }
 
+    /// <summary>Detects a file format from its first bytes.</summary>
+    /// <remarks>How it works: Checks magic numbers (GGUF, ZIP, PE, ELF, safetensors and others). Purpose: File type without trusting the extension.</remarks>
     public static string Sniff(byte[] h, string path)
     {
         bool Starts(params byte[] m) => h.Length >= m.Length && h.AsSpan(0, m.Length).SequenceEqual(m);
@@ -94,6 +98,8 @@ public static class ArtifactInspector
         return "unknown";
     }
 
+    /// <summary>Computes byte entropy.</summary>
+    /// <remarks>How it works: Shannon entropy in bits per byte. Purpose: Flags packed or encrypted payloads.</remarks>
     public static double Entropy(ReadOnlySpan<byte> data)
     {
         if (data.Length == 0) return 0;
@@ -111,6 +117,8 @@ public static class ArtifactInspector
 
     // ---------------------------------------------------------------- GGUF
 
+    /// <summary>Reads GGUF header metadata.</summary>
+    /// <remarks>How it works: Parses version, counts and key values with size limits. Purpose: Model metadata at import.</remarks>
     private static void InspectGguf(string path, Dictionary<string, string> meta, List<ArtifactFinding> findings)
     {
         using var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8);
@@ -173,6 +181,8 @@ public static class ArtifactInspector
 
     // ---------------------------------------------------------------- safetensors
 
+    /// <summary>Reads a safetensors header.</summary>
+    /// <remarks>How it works: Parses the JSON header length and contents. Purpose: Model metadata at import.</remarks>
     private static void InspectSafetensors(string path, Dictionary<string, string> meta, List<ArtifactFinding> findings)
     {
         using var r = new BinaryReader(File.OpenRead(path));
@@ -192,6 +202,8 @@ public static class ArtifactInspector
         "System.Runtime.InteropServices.Marshal", "Microsoft.Win32.Registry", "System.IO.Pipes", "System.Management"
     };
 
+    /// <summary>Reads a Windows executable header.</summary>
+    /// <remarks>How it works: Checks PE signatures and machine type. Purpose: Flags executables disguised as models.</remarks>
     private static void InspectPe(string path, Dictionary<string, string> meta, List<ArtifactFinding> findings)
     {
         using var fs = File.OpenRead(path);

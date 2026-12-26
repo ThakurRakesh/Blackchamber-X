@@ -12,6 +12,8 @@ public partial class PlaygroundView : UserControl
     private readonly List<ChatMessage> _history = new();
     private CancellationTokenSource? _cts;
 
+    /// <summary>Creates the playground view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public PlaygroundView(MainWindow w, string? model = null)
     {
         InitializeComponent();
@@ -25,6 +27,8 @@ public partial class PlaygroundView : UserControl
         });
     }
 
+    /// <summary>Sends the message and streams the reply.</summary>
+    /// <remarks>How it works: Builds the conversation, streams tokens into the chat box and shows speed stats. Purpose: LM Studio-style chat.</remarks>
     private async void BtnSend_Click(object sender, RoutedEventArgs e)
     {
         var text = TxtMessage.Text.Trim();
@@ -61,8 +65,12 @@ public partial class PlaygroundView : UserControl
         BtnSend.IsEnabled = true;
     }
 
+    /// <summary>Stops the current reply.</summary>
+    /// <remarks>How it works: Cancels the token. Purpose: Stop button.</remarks>
     private void BtnStop_Click(object sender, RoutedEventArgs e) => _cts?.Cancel();
 
+    /// <summary>Starts a new chat.</summary>
+    /// <remarks>How it works: Clears history and text. Purpose: New chat button.</remarks>
     private void BtnNew_Click(object sender, RoutedEventArgs e)
     {
         _history.Clear();

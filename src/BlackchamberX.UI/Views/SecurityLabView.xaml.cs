@@ -18,6 +18,8 @@ public partial class SecurityLabView : UserControl
     private List<string> _agents = new(), _models = new();
     private LabRunInfo? _last;
 
+    /// <summary>Creates the security lab view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public SecurityLabView(MainWindow w)
     {
         InitializeComponent();
@@ -41,6 +43,8 @@ public partial class SecurityLabView : UserControl
 
     private string Kind => (CmbKind.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Agent";
 
+    /// <summary>Fills the target list for the chosen kind.</summary>
+    /// <remarks>How it works: Agents, local models or an example bot URL. Purpose: Target picker.</remarks>
     private void FillTargets()
     {
         if (CmbTarget is null) return;
@@ -48,6 +52,8 @@ public partial class SecurityLabView : UserControl
         CmbTarget.SelectedIndex = 0;
     }
 
+    /// <summary>Tries the practice attack.</summary>
+    /// <remarks>How it works: Calls the API and shows the verdict and answer. Purpose: Hands-on learning.</remarks>
     private async void BtnPractice_Click(object sender, RoutedEventArgs e)
     {
         if (ListLessons.SelectedItem is not LessonRow r) { MessageBox.Show("Choose a lesson first."); return; }
@@ -58,6 +64,8 @@ public partial class SecurityLabView : UserControl
         });
     }
 
+    /// <summary>Runs the full attack suite.</summary>
+    /// <remarks>How it works: Calls the API and shows the score, categories and cases. Purpose: Scored testing.</remarks>
     private async void BtnRun_Click(object sender, RoutedEventArgs e)
     {
         TxtResult.Text = "Running all attack cases…";
@@ -70,6 +78,8 @@ public partial class SecurityLabView : UserControl
         });
     }
 
+    /// <summary>Saves the report as .bcx.</summary>
+    /// <remarks>How it works: Asks where to save and downloads it with the password. Purpose: Protected reports.</remarks>
     private async void BtnExport_Click(object sender, RoutedEventArgs e)
     {
         if (_last is null) { MessageBox.Show("Run a suite first."); return; }

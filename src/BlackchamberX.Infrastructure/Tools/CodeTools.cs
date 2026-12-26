@@ -10,6 +10,8 @@ public sealed class CodeSymbolsTool(WorkspaceOptions options, CodebaseMemoryServ
     public override string Name => "code.symbols";
     public override string Description => "Finds code symbols (classes, functions, methods) in indexed workspaces. Input: query [in workspace]";
 
+    /// <summary>Searches code symbols for an agent.</summary>
+    /// <remarks>How it works: Queries the code graph within the agent's clearance. Purpose: Code questions answered from the index.</remarks>
     public override async Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default)
     {
         var msg = invocation.Message.Trim();
@@ -41,6 +43,8 @@ public sealed class CodeCallersTool(WorkspaceOptions options, CodebaseMemoryServ
     public override string Name => "code.callers";
     public override string Description => "Finds functions or methods that call a given symbol. Input: calleeSymbol [in workspace]";
 
+    /// <summary>Finds callers of a symbol for an agent.</summary>
+    /// <remarks>How it works: Queries call edges within clearance. Purpose: Impact questions.</remarks>
     public override async Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default)
     {
         var msg = invocation.Message.Trim();
@@ -71,6 +75,8 @@ public sealed class CodeOutlineTool(WorkspaceOptions options, CodebaseMemoryServ
     public override string Name => "code.outline";
     public override string Description => "Extracts the structural symbol outline of a source code file. Input: path [in workspace]";
 
+    /// <summary>Outlines a file for an agent.</summary>
+    /// <remarks>How it works: Lists the file's symbols within clearance. Purpose: File overviews.</remarks>
     public override async Task<ToolResult> InvokeAsync(ToolInvocation invocation, CancellationToken ct = default)
     {
         var msg = invocation.Message.Trim().Trim('"', '\'', '`');

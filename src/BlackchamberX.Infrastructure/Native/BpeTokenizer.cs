@@ -23,6 +23,8 @@ public sealed class BpeTokenizer
 
     public int VocabSize => FirstMergeId + Merges.Count;
 
+    /// <summary>Trains a byte-level BPE tokenizer on a corpus.</summary>
+    /// <remarks>How it works: Repeatedly merges the most frequent pair until the vocabulary size is reached. Purpose: Tokenizers that know only the approved data.</remarks>
     public static BpeTokenizer Train(string corpus, int targetVocab, int minPairCount = 2)
     {
         var tok = new BpeTokenizer();
@@ -58,6 +60,8 @@ public sealed class BpeTokenizer
         return tok;
     }
 
+    /// <summary>Rebuilds a tokenizer from saved merges.</summary>
+    /// <remarks>How it works: Adds the merges and builds the rank table. Purpose: Loading saved models.</remarks>
     public static BpeTokenizer FromMerges(IEnumerable<int[]> merges)
     {
         var tok = new BpeTokenizer();
@@ -66,6 +70,8 @@ public sealed class BpeTokenizer
         return tok;
     }
 
+    /// <summary>Builds the merge rank table.</summary>
+    /// <remarks>How it works: Maps each pair to its order. Purpose: Fast encoding.</remarks>
     private void Build()
     {
         _rank = new Dictionary<(int, int), int>();
@@ -79,6 +85,8 @@ public sealed class BpeTokenizer
         _cache.Clear();
     }
 
+    /// <summary>Encodes text into token ids.</summary>
+    /// <remarks>How it works: UTF-8 bytes, then the lowest-ranked merges applied repeatedly. Purpose: Model input.</remarks>
     public List<int> Encode(string text)
     {
         var result = new List<int>();
@@ -108,6 +116,8 @@ public sealed class BpeTokenizer
         return result;
     }
 
+    /// <summary>Decodes token ids back into text.</summary>
+    /// <remarks>How it works: Expands each id to its bytes and decodes UTF-8. Purpose: Model output.</remarks>
     public string Decode(IEnumerable<int> ids)
     {
         var bytes = new List<byte>();
@@ -116,6 +126,8 @@ public sealed class BpeTokenizer
         return Encoding.UTF8.GetString(bytes.ToArray());
     }
 
+    /// <summary>Replaces every occurrence of a pair with a merged id.</summary>
+    /// <remarks>How it works: One pass with a write pointer. Purpose: BPE training and encoding.</remarks>
     private static void MergeInPlace(List<int> ids, (int, int) pair, int newId)
     {
         var w = 0;

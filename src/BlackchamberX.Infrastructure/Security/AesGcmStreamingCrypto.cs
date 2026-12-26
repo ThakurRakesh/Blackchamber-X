@@ -20,6 +20,8 @@ public sealed class AesGcmStreamingCrypto : ICryptoProvider
     private const int ChunkSize = 64 * 1024;
     private const int TagSize = 16;
 
+    /// <summary>Encrypts a stream with AES-256-GCM in chunks.</summary>
+    /// <remarks>How it works: Random nonce prefix, per-chunk counter nonce, AAD with the counter and final flag. Purpose: Large files encrypted at rest without loading them in memory.</remarks>
     public async Task EncryptAsync(Stream plaintext, Stream ciphertext, ReadOnlyMemory<byte> key, CancellationToken ct = default)
     {
         if (key.Length != 32) throw new ArgumentException("AES-256 requires a 32-byte key.", nameof(key));
@@ -59,6 +61,8 @@ public sealed class AesGcmStreamingCrypto : ICryptoProvider
         }
     }
 
+    /// <summary>Decrypts a chunked AES-256-GCM stream.</summary>
+    /// <remarks>How it works: Checks every chunk's tag and the final flag, so truncation and reordering fail. Purpose: Reading encrypted files.</remarks>
     public async Task DecryptAsync(Stream ciphertext, Stream plaintext, ReadOnlyMemory<byte> key, CancellationToken ct = default)
     {
         if (key.Length != 32) throw new ArgumentException("AES-256 requires a 32-byte key.", nameof(key));
@@ -106,6 +110,8 @@ public sealed class AesGcmStreamingCrypto : ICryptoProvider
         if (!sawFinal) throw new CryptographicException("Stream ended before a final chunk (possible truncation).");
     }
 
+    /// <summary>Builds a chunk's additional data.</summary>
+    /// <remarks>How it works: Counter and final flag. Purpose: Binds chunk order.</remarks>
     private static byte[] BuildAad(long counter, bool isFinal)
     {
         var aad = new byte[9];
@@ -114,6 +120,8 @@ public sealed class AesGcmStreamingCrypto : ICryptoProvider
         return aad;
     }
 
+    /// <summary>Reads until the buffer is full or the stream ends.</summary>
+    /// <remarks>How it works: Loops over ReadAsync. Purpose: Exact chunk reads.</remarks>
     private static async Task<int> ReadFullyAsync(Stream s, byte[] buffer, CancellationToken ct)
     {
         var total = 0;

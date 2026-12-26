@@ -23,6 +23,8 @@ public static class SecurityEndpoints
 {
     private const string BcxType = "application/x-blackchamber-protected";
 
+    /// <summary>Maps encryption settings, protected-file, protected-share, audit-export and security-lab endpoints.</summary>
+    /// <remarks>How it works: Registers minimal-API routes over CryptoSettingsStore, BcxFileCrypto, ProtectedShareService and SecurityLabService. Purpose: Puts AES-256 file protection and guided security testing behind one API.</remarks>
     public static void MapSecurityEndpoints(this WebApplication app)
     {
         var g = app.MapGroup("/studio");
@@ -148,6 +150,8 @@ public static class SecurityEndpoints
             Results.File(await lab.ExportAsync(ctx.Principal(), id, dto.Password, ctx.RequestAborted), BcxType, $"security-report-{id}.md{BcxFileCrypto.Extension}"));
     }
 
+    /// <summary>Returns the caller when they are an administrator.</summary>
+    /// <remarks>How it works: Calls Principal() and throws 403 for non-privileged accounts. Purpose: Guards admin-only settings and exports.</remarks>
     private static Infrastructure.Services.StudioPrincipal RequireAdmin(HttpContext ctx)
     {
         var p = ctx.Principal();
@@ -155,12 +159,16 @@ public static class SecurityEndpoints
         return p;
     }
 
+    /// <summary>Encrypts a stream into the .bcx format.</summary>
+    /// <remarks>How it works: Calls BcxFileCrypto.EncryptAsync and turns a weak-password ArgumentException into 400. Purpose: Shared by every endpoint that hands out protected files.</remarks>
     private static async Task Encrypt(Stream input, Stream output, string? password, CryptoSettings settings, CancellationToken ct)
     {
         try { await BcxFileCrypto.EncryptAsync(input, output, password ?? "", settings, ct); }
         catch (ArgumentException e) { throw StudioException.BadRequest(e.Message); }
     }
 
+    /// <summary>Reads 'file' and 'password' from a multipart form.</summary>
+    /// <remarks>How it works: Validates the content type and that a file is attached. Purpose: Shared by the protect and unprotect endpoints.</remarks>
     private static async Task<(IFormFile file, string password)> ReadFileAndPassword(HttpContext ctx)
     {
         if (!ctx.Request.HasFormContentType) throw StudioException.BadRequest("send multipart/form-data with 'file' and 'password'");
@@ -169,6 +177,8 @@ public static class SecurityEndpoints
         return (file, form["password"].ToString());
     }
 
+    /// <summary>Writes one Server-Sent Events message and flushes it.</summary>
+    /// <remarks>How it works: Sends 'data: {json}' and a blank line. Purpose: Streams security-lab results case by case.</remarks>
     private static async Task Sse(HttpContext ctx, object payload)
     {
         await ctx.Response.WriteAsync("data: " + JsonSerializer.Serialize(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web)) + "\n\n", ctx.RequestAborted);

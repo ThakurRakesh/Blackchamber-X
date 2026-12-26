@@ -9,12 +9,16 @@ public partial class CodeGraphView : UserControl
 {
     private readonly MainWindow _mainWindow;
 
+    /// <summary>Creates the code graph view.</summary>
+    /// <remarks>How it works: Loads the XAML and starts loading its data. Purpose: Desktop screen.</remarks>
     public CodeGraphView(MainWindow mainWindow)
     {
         InitializeComponent();
         _mainWindow = mainWindow;
     }
 
+    /// <summary>Searches code symbols.</summary>
+    /// <remarks>How it works: Calls the API and fills the list. Purpose: Code graph.</remarks>
     private async void BtnSearch_Click(object sender, RoutedEventArgs e)
     {
         var q = TxtSymbolQuery.Text.Trim();
@@ -34,5 +38,7 @@ public partial class CodeGraphView : UserControl
         });
     }
 
+    /// <summary>Opens this page's tutorial.</summary>
+    /// <remarks>How it works: ShowTutorial("code"). Purpose: Help.</remarks>
     private void BtnPageTutorial_Click(object sender, RoutedEventArgs e) => _mainWindow.ShowTutorial("code");
 }

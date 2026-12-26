@@ -11,6 +11,8 @@ public sealed class Bm25
     public double K1 { get; init; } = 1.2;
     public double B { get; init; } = 0.75;
 
+    /// <summary>Builds a BM25 index.</summary>
+    /// <remarks>How it works: Tokenises documents and counts term frequencies. Purpose: Keyword ranking.</remarks>
     public Bm25(IEnumerable<string> documents)
     {
         _docs = documents.Select(Tokenize).ToList();
@@ -19,10 +21,14 @@ public sealed class Bm25
         _avgLen = _docs.Count == 0 ? 0 : _docs.Average(d => d.Length);
     }
 
+    /// <summary>Splits text into lower-case terms.</summary>
+    /// <remarks>How it works: Regex on letters and digits (hyphens kept). Purpose: Shared by the BM25 ranker.</remarks>
     public static string[] Tokenize(string text)
         => Regex.Matches(text.ToLowerInvariant(), @"[\p{L}\p{N}][\p{L}\p{N}\-]*")
             .Select(m => Stem(m.Value)).Where(t => t.Length > 1 && !StopWords.Contains(t)).ToArray();
 
+    /// <summary>Scores every document for a query with BM25.</summary>
+    /// <remarks>How it works: Uses term frequency, document frequency and length normalisation. Purpose: Keyword half of hybrid retrieval.</remarks>
     public double[] Score(string query)
     {
         var q = Tokenize(query).Distinct().ToArray();
@@ -43,6 +49,8 @@ public sealed class Bm25
         return scores;
     }
 
+    /// <summary>Strips common English suffixes.</summary>
+    /// <remarks>How it works: Removes -ing, -ed, -s and similar endings. Purpose: Matches word forms such as test and testing.</remarks>
     private static string Stem(string w)
     {
         if (w.Length > 5 && w.EndsWith("ing")) return w[..^3];

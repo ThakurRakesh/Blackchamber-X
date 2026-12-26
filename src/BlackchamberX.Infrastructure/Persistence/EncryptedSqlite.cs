@@ -15,11 +15,15 @@ public static class EncryptedSqlite
 {
     private static int _initialized;
 
+    /// <summary>Initialises the SQLCipher provider once.</summary>
+    /// <remarks>How it works: Calls Batteries_V2.Init the first time. Purpose: Encrypted databases.</remarks>
     public static void Init()
     {
         if (Interlocked.Exchange(ref _initialized, 1) == 0) SQLitePCL.Batteries_V2.Init();
     }
 
+    /// <summary>Derives a database key.</summary>
+    /// <remarks>How it works: HKDF from the master key with the database name. Purpose: One key per database.</remarks>
     public static string KeyHex(StudioKeyRing keys, string databaseName)
         => Convert.ToHexString(keys.DeriveKey("sqlcipher:" + databaseName));
 
@@ -30,6 +34,8 @@ public static class EncryptedSqlite
         Pooling = false
     }.ToString();
 
+    /// <summary>Unlocks an SQLCipher connection.</summary>
+    /// <remarks>How it works: Runs PRAGMA key with the raw hex key. Purpose: Every connection opens encrypted.</remarks>
     public static void ApplyKey(DbConnection connection, string keyHex)
     {
         using var cmd = connection.CreateCommand();
@@ -37,6 +43,8 @@ public static class EncryptedSqlite
         cmd.ExecuteNonQuery();
     }
 
+    /// <summary>Opens an encrypted SQLite file.</summary>
+    /// <remarks>How it works: Creates the connection, applies the key and opens it. Purpose: Maintenance and conversion.</remarks>
     public static SqliteConnection Open(string path, string keyHex)
     {
         Init();
@@ -112,9 +120,13 @@ public static class EncryptedSqlite
 /// <summary>EF Core hook: sends the SQLCipher key on every connection the context opens.</summary>
 public sealed class SqlCipherKeyInterceptor(string keyHex) : DbConnectionInterceptor
 {
+    /// <summary>Applies the key when EF Core opens a connection.</summary>
+    /// <remarks>How it works: Calls ApplyKey. Purpose: Transparent encryption for EF Core.</remarks>
     public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
         => EncryptedSqlite.ApplyKey(connection, keyHex);
 
+    /// <summary>Applies the key when EF Core opens a connection asynchronously.</summary>
+    /// <remarks>How it works: Calls ApplyKey. Purpose: Transparent encryption for EF Core.</remarks>
     public override Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData, CancellationToken cancellationToken = default)
     {
         EncryptedSqlite.ApplyKey(connection, keyHex);

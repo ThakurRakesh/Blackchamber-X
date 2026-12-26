@@ -36,6 +36,8 @@ public sealed class MemoryManager
     private readonly IMemoryStore _store;
     private readonly IEmbeddingProvider _embedder;
 
+    /// <summary>Creates the memory manager.</summary>
+    /// <remarks>How it works: Stores its dependencies (store, embedder). Purpose: Created by dependency injection or by its owner.</remarks>
     public MemoryManager(IMemoryStore store, IEmbeddingProvider embedder)
     {
         _store = store;
@@ -115,11 +117,15 @@ public sealed class MemoryManager
         return decisions;
     }
 
+    /// <summary>Recalls memories relevant to a query.</summary>
+    /// <remarks>How it works: Searches the memory store by embedding within the caller's clearance and returns the top matches. Purpose: Gives agents long-term memory without leaking above clearance.</remarks>
     public async Task<IReadOnlyList<RecalledMemory>> RecallAsync(
         string agentId, string? accountId, float[] query, SecurityLabel label, int topK = 5, CancellationToken ct = default)
         => (await _store.SearchAsync(agentId, accountId, query, topK, label, ct))
             .Where(m => m.Score > 0.2)
             .ToList();
 
+    /// <summary>Hashes a string with SHA-256.</summary>
+    /// <remarks>How it works: Returns the hex digest. Purpose: Used to de-duplicate stored memories.</remarks>
     private static string Sha256(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
 }

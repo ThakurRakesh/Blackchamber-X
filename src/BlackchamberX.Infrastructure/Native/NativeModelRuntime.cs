@@ -9,12 +9,18 @@ public sealed class NativeModelRuntime : IModelRuntime
 {
     private readonly NativeModelStore _store;
 
+    /// <summary>Creates the native model runtime.</summary>
+    /// <remarks>How it works: Stores its dependencies (store). Purpose: Created by dependency injection or by its owner.</remarks>
     public NativeModelRuntime(NativeModelStore store) => _store = store;
 
     public string Name => RuntimeNames.Native;
 
+    /// <summary>Reports the in-house runtime as available.</summary>
+    /// <remarks>How it works: Always true: it is pure .NET. Purpose: Runtime health.</remarks>
     public Task<bool> IsAvailableAsync(CancellationToken ct = default) => Task.FromResult(true);
 
+    /// <summary>Generates text with an in-house model.</summary>
+    /// <remarks>How it works: Loads the encrypted model and streams sampled tokens. Purpose: Agents built on scratch-trained models.</remarks>
     public async IAsyncEnumerable<string> GenerateAsync(GenerationRequest request, [EnumeratorCancellation] CancellationToken ct = default)
     {
         var model = await _store.LoadAsync(request.ModelRef, ct);

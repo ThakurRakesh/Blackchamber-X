@@ -35,6 +35,8 @@ public sealed class SkillRouter
     private readonly SkillRoutingTable _table;
     private readonly Dictionary<string, Regex[]> _compiled;
 
+    /// <summary>Creates the skill router.</summary>
+    /// <remarks>How it works: Stores its dependencies (table). Purpose: Created by dependency injection or by its owner.</remarks>
     public SkillRouter(SkillRoutingTable table)
     {
         _table = table;
@@ -73,6 +75,8 @@ public sealed record ToolInvocation(
 
 public sealed record ToolResult(bool Success, string Output, string Source, SecurityLabel Label)
 {
+    /// <summary>Creates a failed tool result.</summary>
+    /// <remarks>How it works: Sets ok=false, the reason and an Unclassified label. Purpose: Uniform error shape for tools.</remarks>
     public static ToolResult Fail(string source, string reason) => new(false, reason, source, SecurityLabel.Unclassified);
 }
 

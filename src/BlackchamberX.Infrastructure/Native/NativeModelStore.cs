@@ -18,12 +18,16 @@ public sealed class NativeModelStore
     private readonly byte[] _key;
     private readonly ConcurrentDictionary<string, (DateTime Stamp, GptModel Model)> _cache = new();
 
+    /// <summary>Creates the native model store.</summary>
+    /// <remarks>How it works: Stores its dependencies (crypto, keys). Purpose: Created by dependency injection or by its owner.</remarks>
     public NativeModelStore(ICryptoProvider crypto, StudioKeyRing keys)
     {
         _crypto = crypto;
         _key = keys.DeriveKey("native-model-storage");
     }
 
+    /// <summary>Saves a model encrypted with AES-256-GCM.</summary>
+    /// <remarks>How it works: Serialises the model and streams it through the crypto provider. Purpose: Models are never stored in plain.</remarks>
     public async Task<string> SaveAsync(GptModel model, string path, CancellationToken ct = default)
     {
         if (!path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) path += Extension;
@@ -39,6 +43,8 @@ public sealed class NativeModelStore
         return path;
     }
 
+    /// <summary>Loads an encrypted model.</summary>
+    /// <remarks>How it works: Decrypts the file in memory and deserialises it. Purpose: Running in-house models.</remarks>
     public async Task<GptModel> LoadAsync(string path, CancellationToken ct = default)
     {
         var full = Path.GetFullPath(path);

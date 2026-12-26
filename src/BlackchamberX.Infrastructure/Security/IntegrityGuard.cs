@@ -25,6 +25,8 @@ public static class IntegrityGuard
         public Dictionary<string, string> Files { get; set; } = new();
     }
 
+    /// <summary>Lists the binaries covered by the integrity manifest.</summary>
+    /// <remarks>How it works: DLLs, EXEs, native .so/.dylib and the app host. Purpose: DLL locks.</remarks>
     public static IEnumerable<string> Binaries(string dir)
         => Directory.EnumerateFiles(dir, "*.*", SearchOption.TopDirectoryOnly)
             .Where(f => f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
@@ -32,6 +34,8 @@ public static class IntegrityGuard
                         || Path.GetFileName(f) == Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? ""))
             .OrderBy(f => f, StringComparer.Ordinal);
 
+    /// <summary>Writes a signed integrity manifest.</summary>
+    /// <remarks>How it works: SHA-256 of every binary, signed with ECDSA P-384. Purpose: Release signing.</remarks>
     public static void Sign(string publishDir, string privateKeyPem)
     {
         var manifest = new Manifest { CreatedUtc = DateTime.UtcNow };
@@ -44,12 +48,16 @@ public static class IntegrityGuard
         File.WriteAllText(Path.Combine(publishDir, SignatureName), Convert.ToBase64String(ecdsa.SignData(json, HashAlgorithmName.SHA384)));
     }
 
+    /// <summary>Creates an ECDSA P-384 key pair.</summary>
+    /// <remarks>How it works: Exports PEM private and public keys. Purpose: Release signing set-up.</remarks>
     public static (string PrivatePem, string PublicPem) CreateKeyPair()
     {
         using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP384);
         return (ecdsa.ExportPkcs8PrivateKeyPem(), ecdsa.ExportSubjectPublicKeyInfoPem());
     }
 
+    /// <summary>Verifies the binaries against the signed manifest.</summary>
+    /// <remarks>How it works: Checks the signature, then every hash; reports missing or changed files. Purpose: The app refuses to run when tampered.</remarks>
     public static IntegrityResult Verify(string baseDir, string? publicKeyPem)
     {
         var manifestPath = Path.Combine(baseDir, ManifestName);
@@ -84,6 +92,8 @@ public static class IntegrityGuard
             : new IntegrityResult(false, true, "tampering detected", problems);
     }
 
+    /// <summary>Hashes a file with SHA-256.</summary>
+    /// <remarks>How it works: Streams the file. Purpose: Manifest entries.</remarks>
     private static string Hash(string path)
     {
         using var fs = File.OpenRead(path);

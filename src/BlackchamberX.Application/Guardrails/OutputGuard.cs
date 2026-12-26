@@ -12,6 +12,8 @@ public sealed record GuardedOutput(string Text, IReadOnlyList<string> Redactions
 /// </summary>
 public sealed class OutputGuard
 {
+    /// <summary>Patterns for secrets that must never leave the server.</summary>
+    /// <remarks>How it works: Compiled regexes for private keys, API keys, cards and similar. Purpose: Used by the output DLP filter.</remarks>
     private static readonly (Regex Pattern, string Name)[] SecretPatterns =
     {
         (new Regex(@"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----", RegexOptions.Compiled), "private-key"),
@@ -27,6 +29,8 @@ public sealed class OutputGuard
         @"\b(TOP\s+SECRET|SECRET|CONFIDENTIAL|RESTRICTED)\s*//\s*[A-Z0-9/ ]+|\((TS|S|C|R)(//[A-Z0-9/]+)?\)|\b(TOP\s+SECRET|SECRET|CONFIDENTIAL)\b",
         RegexOptions.Compiled);
 
+    /// <summary>Filters an answer before it is returned.</summary>
+    /// <remarks>How it works: Redacts secrets, checks classification markings against the caller's label and blocks system-prompt echoes. Purpose: Last line of defence for every answer.</remarks>
     public GuardedOutput Apply(string text, SecurityLabel effectiveLabel, string? systemPrompt = null)
     {
         var redactions = new List<string>();
@@ -61,6 +65,8 @@ public sealed class OutputGuard
         return new GuardedOutput(result, redactions, false, null);
     }
 
+    /// <summary>Parses a classification marking.</summary>
+    /// <remarks>How it works: Maps strings such as SECRET or TOP SECRET to levels. Purpose: Used to catch answers marked above the caller's clearance.</remarks>
     private static ClassificationLevel ParseLevel(string marking)
     {
         var m = marking.ToUpperInvariant().Replace(" ", "");

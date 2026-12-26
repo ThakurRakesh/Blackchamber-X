@@ -41,6 +41,8 @@ internal static class Cli
                                                         MCP stdio server for Claude Desktop / Claude Code
         """;
 
+    /// <summary>Runs the clms command line.</summary>
+    /// <remarks>How it works: Dispatches the first argument to a command and turns expected errors into exit code 2. Purpose: Entry point for every CLI command.</remarks>
     public static async Task<int> RunAsync(string[] args)
     {
         try
@@ -70,21 +72,29 @@ internal static class Cli
         }
     }
 
+    /// <summary>Prints a line and returns an exit code.</summary>
+    /// <remarks>How it works: Writes to stdout. Purpose: Keeps command methods short.</remarks>
     private static int Print(string s, int code = 0)
     {
         Console.WriteLine(s);
         return code;
     }
 
+    /// <summary>Reads the config key from the environment.</summary>
+    /// <remarks>How it works: Uses ConfigProtector and fails when CLMS_CONFIG_KEY is missing. Purpose: Needed by protect and reveal.</remarks>
     private static byte[] RequireKey()
         => ConfigProtector.KeyFromEnvironment() ?? throw new InvalidOperationException($"set {ConfigProtector.KeyVariable} first (clms keygen)");
 
+    /// <summary>Reads a --name value option.</summary>
+    /// <remarks>How it works: Finds the option and returns the next argument, or the fallback. Purpose: Simple option parsing.</remarks>
     private static string Opt(string[] args, string name, string fallback)
     {
         var i = Array.IndexOf(args, name);
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
     }
 
+    /// <summary>Checks the Studio is reachable.</summary>
+    /// <remarks>How it works: Calls /studio/about and /studio/health and prints them. Purpose: Quick connectivity test.</remarks>
     private static async Task<int> StatusAsync(string[] args)
     {
         var url = Opt(args, "--url", BlackchamberX.Domain.Common.Env.Get("API_URL") ?? "http://127.0.0.1:5000").TrimEnd('/');
@@ -102,6 +112,8 @@ internal static class Cli
         }
     }
 
+    /// <summary>Runs an MCP stdio server.</summary>
+    /// <remarks>How it works: Reads JSON-RPC lines from stdin and forwards them to the Studio's /mcp endpoint. Purpose: Connects Claude Desktop and Claude Code to the Studio.</remarks>
     private static async Task<int> McpAsync(string[] args)
     {
         var url = Opt(args, "--url", BlackchamberX.Domain.Common.Env.Get("API_URL") ?? "http://127.0.0.1:5000").TrimEnd('/');
@@ -139,6 +151,8 @@ internal static class Cli
         return 0;
     }
 
+    /// <summary>Runs the gguf sub-commands.</summary>
+    /// <remarks>How it works: info prints metadata, quantize writes a new file, run generates text in-process with the C++ engine. Purpose: Ollama-like model tools from the terminal.</remarks>
     private static int Gguf(string[] args)
     {
         switch (args.ElementAtOrDefault(1))
@@ -157,6 +171,8 @@ internal static class Cli
         }
     }
 
+    /// <summary>Reads a secret without echoing it.</summary>
+    /// <remarks>How it works: Uses the named environment variable when set, otherwise reads keys from the console. Purpose: Passwords never appear in shell history.</remarks>
     private static string ReadSecret(string label, string envName)
     {
         var env = Environment.GetEnvironmentVariable(envName);
@@ -175,6 +191,8 @@ internal static class Cli
         return sb.ToString();
     }
 
+    /// <summary>Encrypts or decrypts a .bcx file.</summary>
+    /// <remarks>How it works: Asks for the password and streams the file through BcxFileCrypto. Purpose: Password-protects files offline.</remarks>
     private static async Task<int> FileAsync(string[] args)
     {
         var input = args[2];
@@ -205,6 +223,8 @@ internal static class Cli
         }
     }
 
+    /// <summary>Re-wraps the master key under a new passphrase.</summary>
+    /// <remarks>How it works: Reads the current and new passphrases and calls StudioKeyRing.ChangePassphrase. Purpose: Rotates the passphrase that protects all data.</remarks>
     private static int KeyPassphrase(string[] args)
     {
         var file = Path.Combine(Opt(args, "--data-dir", "data"), "keys", "master.key");
@@ -216,6 +236,8 @@ internal static class Cli
         return Print("master key re-wrapped; set BCX_MASTER_PASSPHRASE to the new passphrase before starting the studio");
     }
 
+    /// <summary>Compresses a file for a question.</summary>
+    /// <remarks>How it works: Runs TokenSaver.Compress and prints the text and the savings. Purpose: Token saver from the terminal.</remarks>
     private static int Compress(string[] args)
     {
         var r = BlackchamberX.Infrastructure.LocalModels.TokenSaver.Compress(args[1], File.ReadAllText(args[2]), int.Parse(Opt(args, "--budget", "512")));
@@ -224,6 +246,8 @@ internal static class Cli
         return 0;
     }
 
+    /// <summary>Runs the integrity sub-commands.</summary>
+    /// <remarks>How it works: keygen creates ECDSA keys, sign writes the manifest, verify checks it. Purpose: DLL locks for release builds.</remarks>
     private static int Integrity(string[] args)
     {
         switch (args.ElementAtOrDefault(1))
@@ -247,6 +271,8 @@ internal static class Cli
         }
     }
 
+    /// <summary>Opens the encrypted native model store.</summary>
+    /// <remarks>How it works: Loads the master key ring from the data directory. Purpose: Used by train and run.</remarks>
     private static NativeModelStore Store(string[] args)
     {
         var dataDir = Opt(args, "--data-dir", "data");
@@ -254,6 +280,8 @@ internal static class Cli
         return new NativeModelStore(new AesGcmStreamingCrypto(), keys);
     }
 
+    /// <summary>Trains a new model from scratch on one dataset.</summary>
+    /// <remarks>How it works: Reads the data, trains the in-house GPT and saves it encrypted. Purpose: Offline, data-scoped models.</remarks>
     private static async Task<int> TrainAsync(string[] args)
     {
         var dataPath = args[1];
@@ -284,6 +312,8 @@ internal static class Cli
         return 0;
     }
 
+    /// <summary>Runs a trained in-house model on one question.</summary>
+    /// <remarks>How it works: Loads the encrypted model and generates an answer. Purpose: Quick model check.</remarks>
     private static async Task<int> RunModelAsync(string[] args)
     {
         var path = args[1];
@@ -298,6 +328,8 @@ internal static class Cli
         return 0;
     }
 
+    /// <summary>Chats with a Studio agent from the terminal.</summary>
+    /// <remarks>How it works: Signs in with an API key and loops over /studio/chat. Purpose: Agent access without the browser.</remarks>
     private static async Task<int> ChatAsync(string[] args)
     {
         var url = Opt(args, "--url", "http://127.0.0.1:5000");
