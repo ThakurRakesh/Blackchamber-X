@@ -666,12 +666,34 @@ public class ApiIntegrationTests(StudioFactory factory)
         var id = (string)rec["id"]!;
         var list = (await Ok(await c.GetAsync("/studio/media?kind=Recording"))).AsArray();
         Assert.Contains(list, x => (string)x!["id"]! == id);
-        var share = await Ok(await c.PostAsJsonAsync($"/studio/media/{id}/share", new { hours = 1 }));
+        // share links need a password by default; the file is served still encrypted (.bcx)
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/studio/media/{id}/share", new { hours = 1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/studio/media/{id}/share-protected", new { password = "short", hours = 1 })).StatusCode);
+        var share = await Ok(await c.PostAsJsonAsync($"/studio/media/{id}/share-protected", new { password = "correct horse battery", hours = 1 }));
         var url = (string)share["url"]!;
         var anon = Client();
-        var bytes = await anon.GetByteArrayAsync(url);
-        Assert.Equal(CreateDummyWav(16000), bytes);
-        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync(url[..^2] + "xx")).StatusCode);
+        Assert.Contains("bcx.js", await anon.GetStringAsync(url));
+        Assert.Equal("standup.wav", (string?)(await Ok(await anon.GetAsync(url + "/info")))["fileName"]);
+        var bcx = await anon.GetByteArrayAsync(url + "/file");
+        Assert.NotEqual(CreateDummyWav(16000), bcx);
+        Assert.Equal(CreateDummyWav(16000), await BlackchamberX.Infrastructure.Security.BcxFileCrypto.DecryptAsync(bcx, "correct horse battery"));
+        await Assert.ThrowsAnyAsync<System.Security.Cryptography.CryptographicException>(() => BlackchamberX.Infrastructure.Security.BcxFileCrypto.DecryptAsync(bcx, "wrong password!!"));
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync(url[..^2] + "xx/info")).StatusCode);
+
+        // an admin can allow plain links in Encryption settings
+        var settings = (await Ok(await c.GetAsync("/studio/crypto/settings")))["settings"]!.AsObject();
+        settings["shareLinksRequirePassword"] = false;
+        await Ok(await c.PutAsJsonAsync("/studio/crypto/settings", settings));
+        try
+        {
+            var plain = await Ok(await c.PostAsJsonAsync($"/studio/media/{id}/share", new { hours = 1 }));
+            Assert.Equal(CreateDummyWav(16000), await anon.GetByteArrayAsync((string)plain["url"]!));
+        }
+        finally
+        {
+            settings["shareLinksRequirePassword"] = true;
+            await Ok(await c.PutAsJsonAsync("/studio/crypto/settings", settings));
+        }
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/studio/media/missing")).StatusCode);
     }
 

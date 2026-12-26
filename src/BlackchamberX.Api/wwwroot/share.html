@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Protected file · Blackchamber-X</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><span class="shield">🛡</span> <strong>Blackchamber-X</strong> <span class="motto">Protected file</span></div>
+    <div class="bar-actions"><a class="button ghost" href="/">🏠 Home</a></div>
+  </header>
+  <main id="share">
+    <div class="card">
+      <h1 id="sh-name">Loading…</h1>
+      <p id="sh-meta" class="muted"></p>
+      <p>This file is encrypted with AES-256. Enter the password you were given. It is checked in your browser and never sent to the server.</p>
+      <form id="sh-form" class="hidden">
+        <label for="sh-pw">Password</label>
+        <input id="sh-pw" type="password" autocomplete="off" required>
+        <div class="row"><button id="sh-open" type="submit">Open file</button></div>
+        <div id="sh-busy" class="loader hidden" role="status"><span class="spin"></span>Decrypting…</div>
+      </form>
+      <div id="sh-err" class="err"></div>
+      <div id="sh-out"></div>
+    </div>
+  </main>
+  <footer class="foot">Blackchamber-X · © 2026 Rakesh Kumar</footer>
+  <script src="/bcx.js"></script>
+</body>
+</html>

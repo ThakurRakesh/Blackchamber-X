@@ -541,7 +541,9 @@ const screens = {
       recs.map(r => {
         const share = el("button", { class: "ghost" }, "Copy link");
         share.addEventListener("click", () => guarded(share, async () => {
-          const s = await api("POST", `/studio/media/${r.id}/share`, { hours: 72 });
+          const pw = prompt("Choose a password for this link (at least 10 characters). Share the password separately.");
+          if (!pw) return;
+          const s = await api("POST", `/studio/media/${r.id}/share-protected`, { password: pw, hours: 72 });
           const url = location.origin + s.url;
           try { await navigator.clipboard.writeText(url); share.textContent = "Copied"; } catch { prompt("Share link", url); }
         }));

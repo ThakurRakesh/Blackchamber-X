@@ -34,6 +34,9 @@ internal static class Cli
                                                         run a GGUF model in-process (like "ollama run")
           clms gguf quantize <in.gguf> <out.gguf> Q8_0|Q4_0|F16
           clms compress "<question>" <file> [--budget N] keep only what answers the question (token saver)
+          clms file encrypt <in> [out.bcx]               password-protect a file (AES-256; password asked, or BCX_FILE_PASSWORD)
+          clms file decrypt <in.bcx> [out]               open a .bcx file
+          clms key passphrase [--data-dir DIR]          wrap the master key with a new passphrase
           clms mcp [--url http://127.0.0.1:5000] [--key clms_...]
                                                         MCP stdio server for Claude Desktop / Claude Code
         """;
@@ -55,6 +58,8 @@ internal static class Cli
                 "mcp" => await McpAsync(args),
                 "gguf" => Gguf(args),
                 "compress" when args.Length >= 3 => Compress(args),
+                "file" when args.Length >= 3 => await FileAsync(args),
+                "key" when args.ElementAtOrDefault(1) == "passphrase" => KeyPassphrase(args),
                 _ => Print(Usage, 1)
             };
         }
@@ -150,6 +155,65 @@ internal static class Cli
             default:
                 return Print(Usage, 1);
         }
+    }
+
+    private static string ReadSecret(string label, string envName)
+    {
+        var env = Environment.GetEnvironmentVariable(envName);
+        if (!string.IsNullOrEmpty(env)) return env;
+        Console.Error.Write(label + ": ");
+        var sb = new System.Text.StringBuilder();
+        if (Console.IsInputRedirected) return Console.ReadLine() ?? "";
+        while (true)
+        {
+            var k = Console.ReadKey(intercept: true);
+            if (k.Key == ConsoleKey.Enter) break;
+            if (k.Key == ConsoleKey.Backspace) { if (sb.Length > 0) sb.Length--; continue; }
+            sb.Append(k.KeyChar);
+        }
+        Console.Error.WriteLine();
+        return sb.ToString();
+    }
+
+    private static async Task<int> FileAsync(string[] args)
+    {
+        var input = args[2];
+        switch (args[1])
+        {
+            case "encrypt":
+            {
+                var output = args.ElementAtOrDefault(3) is { Length: > 0 } o && !o.StartsWith("--") ? o : input + BcxFileCrypto.Extension;
+                var pw = ReadSecret("Password", "BCX_FILE_PASSWORD");
+                await using var src = File.OpenRead(input);
+                await using var dst = File.Create(output);
+                try { await BcxFileCrypto.EncryptAsync(src, dst, pw, new CryptoSettings()); }
+                catch (ArgumentException e) { dst.Close(); File.Delete(output); throw new InvalidOperationException(e.Message); }
+                return Print($"wrote {output}");
+            }
+            case "decrypt":
+            {
+                var output = args.ElementAtOrDefault(3) is { Length: > 0 } o && !o.StartsWith("--") ? o
+                    : input.EndsWith(BcxFileCrypto.Extension, StringComparison.OrdinalIgnoreCase) ? input[..^4] : input + ".out";
+                var pw = ReadSecret("Password", "BCX_FILE_PASSWORD");
+                await using var src = File.OpenRead(input);
+                var ms = new MemoryStream();
+                await BcxFileCrypto.DecryptAsync(src, ms, pw);
+                await File.WriteAllBytesAsync(output, ms.ToArray());
+                return Print($"wrote {output}");
+            }
+            default: return Print(Usage, 1);
+        }
+    }
+
+    private static int KeyPassphrase(string[] args)
+    {
+        var file = Path.Combine(Opt(args, "--data-dir", "data"), "keys", "master.key");
+        if (!File.Exists(file)) throw new InvalidOperationException($"no key file at {file}");
+        var current = ReadSecret("Current passphrase (empty if none)", "BCX_MASTER_PASSPHRASE");
+        var next = ReadSecret("New passphrase (12+ characters)", "BCX_NEW_MASTER_PASSPHRASE");
+        try { StudioKeyRing.ChangePassphrase(file, current.Length == 0 ? null : current, next); }
+        catch (ArgumentException e) { throw new InvalidOperationException(e.Message); }
+        return Print("master key re-wrapped; set BCX_MASTER_PASSPHRASE to the new passphrase before starting the studio");
     }
 
     private static int Compress(string[] args)

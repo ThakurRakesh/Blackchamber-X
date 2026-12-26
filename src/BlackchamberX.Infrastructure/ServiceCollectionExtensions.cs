@@ -73,6 +73,7 @@ public static class ServiceCollectionExtensions
         Bind<BotProtectionOptions>("BotProtection");
         Bind<LocalModels.LocalModelOptions>("LocalModels");
         Bind<Browser.BrowserAgentOptions>("BrowserAgent");
+        Bind<Lab.SecurityLabOptions>("SecurityLab");
         _ = egress; _ = ollama;
 
         // security primitives: the master key comes first because every database is encrypted with it
@@ -134,6 +135,10 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient("local-models", c => { c.Timeout = Timeout.InfiniteTimeSpan; c.DefaultRequestHeaders.UserAgent.ParseAdd("BlackchamberX-LocalModels/2.0"); });
         // Magnitude-style browser agent (in-house Chrome DevTools Protocol client)
         services.AddSingleton<Browser.BrowserAgentService>();
+        // guided security testing lab + password-protected share links
+        services.AddScoped<Lab.SecurityLabService>();
+        services.AddHttpClient("security-lab", c => c.Timeout = TimeSpan.FromMinutes(2));
+        services.AddSingleton<Workspace.ProtectedShareService>();
         services.AddSingleton<IAudioTranscriptionService, AudioTranscriptionService>();
         services.AddScoped<MemoryManager>();
 

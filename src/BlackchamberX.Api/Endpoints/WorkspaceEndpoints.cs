@@ -187,8 +187,10 @@ public static class WorkspaceEndpoints
             await lib.DeleteAsync(ctx.Principal(), id, ctx.RequestAborted);
             return Results.NoContent();
         });
-        g.MapPost("/media/{id}/share", async (HttpContext ctx, string id, ShareDto? dto, MediaLibrary lib, MediaOptions o) =>
+        g.MapPost("/media/{id}/share", async (HttpContext ctx, string id, ShareDto? dto, MediaLibrary lib, MediaOptions o, CryptoSettingsStore crypto) =>
         {
+            if (crypto.Current.ShareLinksRequirePassword)
+                throw StudioException.BadRequest("share links need a password: use /studio/media/{id}/share-protected (or turn off ShareLinksRequirePassword in Encryption settings)");
             var a = await lib.GetAsync(ctx.Principal(), id, ctx.RequestAborted);
             var token = lib.CreateShareToken(a, dto?.Hours);
             return Results.Json(new { url = $"/share/{token}", expiresInHours = Math.Clamp(dto?.Hours ?? o.ShareLinkHours, 1, 24 * 30) });
