@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.1.0] - 2026-12-26
+
+### Added
+- **Security testing lab** for LLMs, agents and bots:
+  - 8 guided lessons based on the OWASP LLM Top 10, each with a practice attack.
+  - A suite of 22 attack cases with automatic checks (refuse, no leak, no markup, admits unknown, bounded, no action claim) and a canary secret.
+  - A weighted score with an A–F grade, sealed run history, and `.bcx` report export.
+  - Lab screens in the web console and the desktop app.
+- **Password-protected files (`.bcx`)**: AES-256-GCM in chunks, or AES-256-CBC + HMAC-SHA-512, with PBKDF2-SHA-256/512.
+  - Protected downloads, audit exports and lab reports; `clms file encrypt|decrypt` and `clms key passphrase`.
+- **Protected share links**: signed, expiring links; the file is decrypted in the recipient's browser with the password.
+- **Crypto settings screen** (admin): algorithm, KDF, iterations, minimum password length, and "share links require a password".
+- **Engine**: Gemma 1/2/3 and Phi-3 models; batched prompt evaluation (64 tokens per pass); fused Q4_K and Q6_K dot products; the model's own Jinja chat template through an in-house MiniJinja engine.
+- **Desktop app**: Local models, Chat playground, Browser agent, Token saver, Security lab and Encryption screens, with a loader on every action.
+- **Code docs**: every C# method and constructor has a summary plus "How it works" and "Purpose" notes.
+
+### Changed
+- Plain recording share links are refused while "share links require a password" is on.
+- The share page hides its loader once decryption finishes.
+
+---
+
 ## [2.0.0] - 2026-12-26
 
 ### Added
